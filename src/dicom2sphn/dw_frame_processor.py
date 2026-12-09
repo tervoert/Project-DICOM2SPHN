@@ -86,7 +86,6 @@ class DWFrameProcessor:
         # Merge the ImageType, Shared FrameType and PerFrame FrameType SPHN ImagingFrame_type ValueSet members (unique values only)
         self._merge_imagingframe_type_lists(context, indent=indent+4)
 
-
         # ToDo: Edwin: Currently SPHN only allows one contrast agent administration event per imaging frame, change with the new SPHN schema version
         # Reference for DICOM UIDs: https://pydicom.github.io/pydicom/stable/reference/uid.html
 

@@ -178,8 +178,27 @@ class DataStore:
     #
     current_frame_number: int|None=None
     sphn_imaging_frame: SPHNImagingFrame|None=None
-    sphn_pixel_dimensions: SPHNPixelDimensions|None=None
-    sphn_image_dimensions: SPHNImageDimensions|None=None
+    sphn_pixel_dimensions: SPHNPixelDimensions|None=None    # Created for every frame from the values below
+    sphn_image_dimensions: SPHNImageDimensions|None=None    # Created for every frame from the values below
+
+    # Image dimension values: Instance level (read once per instance by dicom_instance_reader.py)
+    instance_level_rows: int|None=None
+    instance_level_columns: int|None=None
+    instance_level_samples_per_pixel: int|None=None
+    instance_level_pixel_spacing: tuple[float,float]|None=None
+    instance_level_slice_thickness: float|None=None
+    instance_level_spacing_between_slices: float|None=None
+
+    # Image dimension values: SharedFunctionalGroupsSequence > PixelMeasuresSequence (read once per instance by dicom_frame_reader.py)
+    shared_frame_pixel_measures_read: bool=False
+    shared_frame_pixel_spacing: tuple[float,float]|None=None
+    shared_frame_slice_thickness: float|None=None
+    shared_frame_spacing_between_slices: float|None=None
+
+    # Image dimension values: PerFrameFunctionalGroupsSequence > PixelMeasuresSequence (read for every frame by dicom_frame_reader.py)
+    perframe_frame_pixel_spacing: tuple[float,float]|None=None
+    perframe_frame_slice_thickness: float|None=None
+    perframe_frame_spacing_between_slices: float|None=None
     sphn_imagingframe_content_qualification_valueset_member: str|None=None
 
     sphn_body_site_list_procedure: list[SPHNBodySite]|None=None
@@ -458,6 +477,21 @@ class DataStore:
         self.image_types_sphn_valueset_members_list = None
         self.shared_frame_types_sphn_valuesset_members_list = None
 
+        # Read once per instance (by dicom_instance_reader.py, and the Shared frame values by dicom_frame_reader.py) and used by all frames of the instance
+        self.instance_level_rows = None
+        self.instance_level_columns = None
+        self.instance_level_samples_per_pixel = None
+        self.instance_level_pixel_spacing = None
+        self.instance_level_slice_thickness = None
+        self.instance_level_spacing_between_slices = None
+        self.shared_frame_pixel_measures_read = False
+        self.shared_frame_pixel_spacing = None
+        self.shared_frame_slice_thickness = None
+        self.shared_frame_spacing_between_slices = None
+        self.sphn_imagingframe_content_qualification_valueset_member = None
+        self.sphn_body_site_list_frame = None
+        self.sphn_data_compression_algorithm_list = None
+
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Frame level - SPHNImagingFrame
     # -----------------------------------------------------------------------------------------------------------------
@@ -473,9 +507,9 @@ class DataStore:
         self.current_frame_number = None
         self.sphn_pixel_dimensions = None
         self.sphn_image_dimensions = None
-        self.sphn_imagingframe_content_qualification_valueset_member = None
-        self.sphn_body_site_list_frame = None
-        self.sphn_data_compression_algorithm_list = None
+        self.perframe_frame_pixel_spacing = None
+        self.perframe_frame_slice_thickness = None
+        self.perframe_frame_spacing_between_slices = None
 
         self.perframe_frame_types_sphn_valuesset_members_list = None
         self.sphn_imagingframe_type_valueset_member_list = None
