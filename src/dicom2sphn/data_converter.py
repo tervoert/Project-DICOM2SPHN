@@ -197,7 +197,178 @@ class DataConverter:
       # 4:  ""                                                      # Unknown               # No SPHN use
     }
 
-    # 
+    #
+    # Patient Position
+    #
+
+    # Related attribute tag: PatientPosition (0018,5100)
+    # Links:
+    # - DICOM defined terms: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.7.3.html#sect_C.7.3.1.1.2
+    # - DICOM CID 20 Patient Orientation Modifier:   https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_20.html
+    # - DICOM CID 21 Patient Equipment Relationship: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_21.html
+    #
+    # A DICOM PatientPosition term (e.g. "HFS") combines two concepts, each converted to a separate code for an SPHN BodyPosition:
+    # - The first part (e.g. "HF") is the patient-equipment relationship: SNOMED-CT (headfirst, feet first) or DICOM DCM (left/right/anterior/posterior first)
+    # - The second part (e.g. "S") is the body position: SNOMED-CT (prone, supine, right/left lateral decubitus)
+
+    # The codes for the first part of the DICOM PatientPosition term (patient-equipment relationship, DICOM CID 21)
+    _patient_position_head_first: ClassVar[tuple[str,str,str]]      = ("SNOMED", "102540008", "| Headfirst position (finding) |")                      # DICOM: "headfirst"
+    _patient_position_feet_first: ClassVar[tuple[str,str,str]]      = ("SNOMED", "102541007", "| Feet first position (finding) |")                     # DICOM: "feet-first"
+    _patient_position_left_first: ClassVar[tuple[str,str,str]]      = ("DCM",    "126830",    "| left first |")                                        # DICOM: "left first"
+    _patient_position_right_first: ClassVar[tuple[str,str,str]]     = ("DCM",    "126831",    "| right first |")                                       # DICOM: "right first"
+    _patient_position_posterior_first: ClassVar[tuple[str,str,str]] = ("DCM",    "126832",    "| posterior first |")                                   # DICOM: "posterior first"
+    _patient_position_anterior_first: ClassVar[tuple[str,str,str]]  = ("DCM",    "126833",    "| anterior first |")                                    # DICOM: "anterior first"
+
+    # The codes for the second part of the DICOM PatientPosition term (body position, DICOM CID 20)
+    _patient_position_prone: ClassVar[tuple[str,str,str]]           = ("SNOMED", "1240000",   "| Prone body position (finding) |")                     # DICOM: "prone"
+    _patient_position_supine: ClassVar[tuple[str,str,str]]          = ("SNOMED", "40199007",  "| Supine body position (finding) |")                    # DICOM: "supine"
+    _patient_position_decubitus_right: ClassVar[tuple[str,str,str]] = ("SNOMED", "102535000", "| Right lateral decubitus position (finding) |")        # DICOM: "right lateral decubitus"
+    _patient_position_decubitus_left: ClassVar[tuple[str,str,str]]  = ("SNOMED", "102536004", "| Left lateral decubitus position (finding) |")         # DICOM: "left lateral decubitus"
+    _patient_position_inverted: ClassVar[tuple[str,str,str]]        = ("SNOMED", "272587006", "| Position with tilt (finding) |")                      # DICOM: "inverted"
+
+    # Note: The DICOM terms with I (Inverted: the patient's head in a downward (gravity) direction) are converted to 
+    #       SNOMED-CT 272587006 | Position with tilt (finding) |, as SNOMED-CT has no body position finding for an inverted body position
+    # Note: The DICOM terms with V (Vertical: the patient's feet in a downward (gravity) direction) are not converted:
+    #       Vertical is ambiguous, as it could mean standing or sitting:
+    #       SNOMED-CT 10904000 | Orthostatic body position (finding) | or SNOMED-CT 33586001 | Sitting position (finding) |
+
+    # A dictionary mapping a DICOM PatientPosition tag value to the corresponding codes for SPHN BodyPosition
+    # Key: DICOM PatientPosition tag value (e.g. "HFS")
+    # Value: a tuple containing two code tuples (coding scheme designator, code value, and human-readable description):
+    #        - the code for the patient-equipment relationship (e.g. Headfirst position)
+    #        - the code for the body position (e.g. Supine body position)
+    dicom_patient_position_code_dict: ClassVar[ReadOnly[dict[str, tuple[tuple[str,str,str], tuple[str,str,str]]]]] = {
+        "HFP":  (_patient_position_head_first,      _patient_position_prone),              # Head First-Prone
+        "HFS":  (_patient_position_head_first,      _patient_position_supine),             # Head First-Supine
+        "HFDR": (_patient_position_head_first,      _patient_position_decubitus_right),    # Head First-Decubitus Right
+        "HFDL": (_patient_position_head_first,      _patient_position_decubitus_left),     # Head First-Decubitus Left
+        "FFDR": (_patient_position_feet_first,      _patient_position_decubitus_right),    # Feet First-Decubitus Right
+        "FFDL": (_patient_position_feet_first,      _patient_position_decubitus_left),     # Feet First-Decubitus Left
+        "FFP":  (_patient_position_feet_first,      _patient_position_prone),              # Feet First-Prone
+        "FFS":  (_patient_position_feet_first,      _patient_position_supine),             # Feet First-Supine
+        "LFP":  (_patient_position_left_first,      _patient_position_prone),              # Left First-Prone
+        "LFS":  (_patient_position_left_first,      _patient_position_supine),             # Left First-Supine
+        "RFP":  (_patient_position_right_first,     _patient_position_prone),              # Right First-Prone
+        "RFS":  (_patient_position_right_first,     _patient_position_supine),             # Right First-Supine
+        "LFDR": (_patient_position_left_first,      _patient_position_decubitus_right),    # Left First-Decubitus Right
+        "LFDL": (_patient_position_left_first,      _patient_position_decubitus_left),     # Left First-Decubitus Left
+        "RFDR": (_patient_position_right_first,     _patient_position_decubitus_right),    # Right First-Decubitus Right
+        "RFDL": (_patient_position_right_first,     _patient_position_decubitus_left),     # Right First-Decubitus Left
+        "AFP":  (_patient_position_anterior_first,  _patient_position_prone),              # Anterior First-Prone
+        "AFS":  (_patient_position_anterior_first,  _patient_position_supine),             # Anterior First-Supine
+        "AFDR": (_patient_position_anterior_first,  _patient_position_decubitus_right),    # Anterior First-Decubitus Right
+        "AFDL": (_patient_position_anterior_first,  _patient_position_decubitus_left),     # Anterior First-Decubitus Left
+        "PFP":  (_patient_position_posterior_first, _patient_position_prone),              # Posterior First-Prone
+        "PFS":  (_patient_position_posterior_first, _patient_position_supine),             # Posterior First-Supine
+        "PFDR": (_patient_position_posterior_first, _patient_position_decubitus_right),    # Posterior First-Decubitus Right
+        "PFDL": (_patient_position_posterior_first, _patient_position_decubitus_left),     # Posterior First-Decubitus Left
+        "HFI":  (_patient_position_head_first,      _patient_position_inverted),           # Head First-Inverted
+        "FFI":  (_patient_position_feet_first,      _patient_position_inverted),           # Feet First-Inverted
+        # Not converted (vertical is ambiguous, see notes above):
+        # "HFV", "FFV"
+    }
+
+    #
+    # Patient Orientation
+    #
+
+    # Related attribute tags:
+    # - PatientOrientationCodeSequence (0054,0410)          (DICOM CID 19 Patient Orientation)
+    # - PatientOrientationModifierCodeSequence (0054,0412)  (DICOM CID 20 Patient Orientation Modifier), nested in a PatientOrientationCodeSequence item
+    # Links:
+    # - DICOM CID 19: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_19.html
+    # - DICOM CID 20: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_20.html
+
+    # A dictionary mapping DICOM coded patient orientations and orientation modifiers to SNOMED-CT codes for SPHN BodyPosition
+    # Key: Tuple of DICOM coding scheme designator and code value (e.g., ("SCT", "40199007")),
+    #      including the legacy SNOMED-RT codes (e.g., ("SRT", "F-10340")) used in older DICOM data
+    # Value: Tuple of SNOMED coding scheme designator, code value, and description (e.g., ("SNOMED", "40199007", "| Supine body position (finding) |"))
+    # Note: The human-readable descriptions are the SNOMED-CT Fully Specified Names (SNOMED CT International Edition 2026-07-01),
+    #       the DICOM provided descriptions (Code Meaning) are added as comments
+    # Note: Allowed SPHN BodyPosition codes: descendants of SNOMED-CT 9851009 | Body position finding (finding) |,
+    #       or the DICOM DCM codes 126830, 126831, 126832, 126833 (left/right/posterior/anterior first)
+    # Note: CID 20 "lordotic" (SCT 260450008, legacy SRT R-40799) is not converted:
+    #       SNOMED-CT 260450008 | Lordotic projection (qualifier value) | is a qualifier value and not a body position finding
+    # Note: CID 19 "erect" (NCIt C86043) is not converted: erect is ambiguous, as it could mean standing or sitting:
+    #       SNOMED-CT 10904000 | Orthostatic body position (finding) | or SNOMED-CT 33586001 | Sitting position (finding) |
+    dicom_patient_orientation_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+        # CID 19 Patient Orientation
+        ("SCT", "102538003"):   ("SNOMED", "102538003", "| Recumbent body position (finding) |"),        # DICOM: "recumbent"
+        ("SRT", "F-10450"):     ("SNOMED", "102538003", "| Recumbent body position (finding) |"),        # DICOM: "recumbent"
+        ("SCT", "102539006"):   ("SNOMED", "102539006", "| Semi-erect body position (finding) |"),       # DICOM: "semi-erect"
+        ("SRT", "F-10460"):     ("SNOMED", "102539006", "| Semi-erect body position (finding) |"),       # DICOM: "semi-erect"
+        # CID 20 Patient Orientation Modifier
+        ("SCT", "1240000"):     ("SNOMED", "1240000",  "| Prone body position (finding) |"),             # DICOM: "prone"
+        ("SRT", "F-10310"):     ("SNOMED", "1240000",  "| Prone body position (finding) |"),             # DICOM: "prone"
+        ("SCT", "34026001"):    ("SNOMED", "34026001", "| Semiprone position (finding) |"),              # DICOM: "semi-prone"
+        ("SRT", "F-10316"):     ("SNOMED", "34026001", "| Semiprone position (finding) |"),              # DICOM: "semi-prone"
+        ("SCT", "32185000"):    ("SNOMED", "32185000", "| Lateral decubitus position (finding) |"),      # DICOM: "lateral decubitus"
+        ("SRT", "F-10318"):     ("SNOMED", "32185000", "| Lateral decubitus position (finding) |"),      # DICOM: "lateral decubitus"
+        ("SCT", "10904000"):    ("SNOMED", "10904000", "| Orthostatic body position (finding) |"),       # DICOM: "standing"
+        ("SRT", "F-10320"):     ("SNOMED", "10904000", "| Orthostatic body position (finding) |"),       # DICOM: "standing"
+        ("SCT", "51845000"):    ("SNOMED", "51845000", "| Anatomical position (finding) |"),             # DICOM: "anatomical"
+        ("SRT", "F-10326"):     ("SNOMED", "51845000", "| Anatomical position (finding) |"),             # DICOM: "anatomical"
+        ("SCT", "55864004"):    ("SNOMED", "55864004", "| Kneeling (finding) |"),                        # DICOM: "kneeling"
+        ("SRT", "F-10330"):     ("SNOMED", "55864004", "| Kneeling (finding) |"),                        # DICOM: "kneeling"
+        ("SCT", "23242002"):    ("SNOMED", "23242002", "| Knee-chest position (finding) |"),             # DICOM: "knee-chest"
+        ("SRT", "F-10336"):     ("SNOMED", "23242002", "| Knee-chest position (finding) |"),             # DICOM: "knee-chest"
+        ("SCT", "40199007"):    ("SNOMED", "40199007", "| Supine body position (finding) |"),            # DICOM: "supine"
+        ("SRT", "F-10340"):     ("SNOMED", "40199007", "| Supine body position (finding) |"),            # DICOM: "supine"
+        ("SCT", "14205002"):    ("SNOMED", "14205002", "| Lithotomy position (finding) |"),              # DICOM: "lithotomy"
+        ("SRT", "F-10346"):     ("SNOMED", "14205002", "| Lithotomy position (finding) |"),              # DICOM: "lithotomy"
+        ("SCT", "34106002"):    ("SNOMED", "34106002", "| Trendelenburg position (finding) |"),          # DICOM: "Trendelenburg"
+        ("SRT", "F-10348"):     ("SNOMED", "34106002", "| Trendelenburg position (finding) |"),          # DICOM: "Trendelenburg"
+        ("SCT", "26527006"):    ("SNOMED", "26527006", "| Inverse Trendelenburg position (finding) |"),  # DICOM: "inverse Trendelenburg"
+        ("SRT", "F-10349"):     ("SNOMED", "26527006", "| Inverse Trendelenburg position (finding) |"),  # DICOM: "inverse Trendelenburg"
+        ("SCT", "34296003"):    ("SNOMED", "34296003", "| Frog-like posture (finding) |"),               # DICOM: "frog"
+        ("SRT", "F-10380"):     ("SNOMED", "34296003", "| Frog-like posture (finding) |"),               # DICOM: "frog"
+        ("SCT", "87068006"):    ("SNOMED", "87068006", "| Stooped-over position (finding) |"),           # DICOM: "stooped-over"
+        ("SRT", "F-10390"):     ("SNOMED", "87068006", "| Stooped-over position (finding) |"),           # DICOM: "stooped-over"
+        ("SCT", "33586001"):    ("SNOMED", "33586001", "| Sitting position (finding) |"),                # DICOM: "sitting"
+        ("SRT", "F-103A0"):     ("SNOMED", "33586001", "| Sitting position (finding) |"),                # DICOM: "sitting"
+        ("SCT", "34108001"):    ("SNOMED", "34108001", "| Coiled position (finding) |"),                 # DICOM: "curled-up"
+        ("SRT", "F-10410"):     ("SNOMED", "34108001", "| Coiled position (finding) |"),                 # DICOM: "curled-up"
+        ("SCT", "102535000"):   ("SNOMED", "102535000", "| Right lateral decubitus position (finding) |"), # DICOM: "right lateral decubitus"
+        ("SRT", "F-10317"):     ("SNOMED", "102535000", "| Right lateral decubitus position (finding) |"), # DICOM: "right lateral decubitus"
+        ("SCT", "102536004"):   ("SNOMED", "102536004", "| Left lateral decubitus position (finding) |"), # DICOM: "left lateral decubitus"
+        ("SRT", "F-10319"):     ("SNOMED", "102536004", "| Left lateral decubitus position (finding) |"), # DICOM: "left lateral decubitus"
+    }
+
+    #
+    # Patient Gantry Relationship
+    #
+
+    # Related attribute tags (both DICOM CID 21 Patient Equipment Relationship):
+    # - PatientGantryRelationshipCodeSequence (0054,0414)     (NM/PET Patient Orientation Module)
+    # - PatientEquipmentRelationshipCodeSequence (3010,0030)  (Enhanced Patient Orientation Module)
+    # Link:
+    # - DICOM CID 21: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_21.html
+
+    # A dictionary mapping DICOM coded patient-equipment relationships to codes for SPHN BodyPosition
+    # Key: Tuple of DICOM coding scheme designator and code value (e.g., ("SCT", "102540008")),
+    #      including the legacy SNOMED-RT codes (e.g., ("SRT", "F-10470")) used in older DICOM data
+    # Value: Tuple of coding scheme designator, code value, and description (e.g., ("SNOMED", "102540008", "| Headfirst position (finding) |"))
+    # Note: The SNOMED-CT human-readable descriptions are the SNOMED-CT Fully Specified Names (SNOMED CT International Edition 2026-07-01),
+    #       the DICOM provided descriptions (Code Meaning) are added as comments
+    # Note: All SNOMED-CT codes are descendants of 9851009 | Body position finding (finding) |,
+    #       the DICOM DCM codes are the four allowed DCM codes for SPHN BodyPosition
+    # Note: The retired codes G-5190 (headfirst) and G-5191 (feet-first) of older DICOM versions are not converted (they are not SNOMED codes)
+    dicom_patient_gantry_relationship_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+        ("SCT", "399366008"):   ("SNOMED", "399366008", "| Oblique body position (finding) |"),          # DICOM: "oblique"
+        ("SRT", "R-10516"):     ("SNOMED", "399366008", "| Oblique body position (finding) |"),          # DICOM: "oblique"
+        ("SCT", "102540008"):   _patient_position_head_first,                                            # DICOM: "headfirst"
+        ("SRT", "F-10470"):     _patient_position_head_first,                                            # DICOM: "headfirst"
+        ("SCT", "102541007"):   _patient_position_feet_first,                                            # DICOM: "feet-first"
+        ("SRT", "F-10480"):     _patient_position_feet_first,                                            # DICOM: "feet-first"
+        ("SCT", "399220000"):   ("SNOMED", "399220000", "| Transverse body position (finding) |"),       # DICOM: "transverse"
+        ("SRT", "R-10515"):     ("SNOMED", "399220000", "| Transverse body position (finding) |"),       # DICOM: "transverse"
+        ("DCM", "126830"):      _patient_position_left_first,                                            # DICOM: "left first"
+        ("DCM", "126831"):      _patient_position_right_first,                                           # DICOM: "right first"
+        ("DCM", "126832"):      _patient_position_posterior_first,                                       # DICOM: "posterior first"
+        ("DCM", "126833"):      _patient_position_anterior_first,                                        # DICOM: "anterior first"
+    }
+
+    #
     # Content Qualification
     #
 

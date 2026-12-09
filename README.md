@@ -217,6 +217,7 @@ Project-DICOM2SPHN/
 ├── Contrast-Agents.md                Background on contrast agents
 ├── Contrast-Agent-Trade-Names-and-Ingredients.md
 ├── Radiopharmaceuticals.md           Background on radiopharmaceuticals
+├── BodyPosition.md                   Extraction of the SPHN BodyPosition
 ├── Supported_DICOM_SOP_Classes.md    The DICOM SOP Classes that can be processed
 ├── scripts/
 │   └── run_patient_list.py           Runs DICOM2SPHN for every PatientID in a text file
@@ -238,6 +239,7 @@ Project-DICOM2SPHN/
 - [Contrast-Agents.md](Contrast-Agents.md): how contrast agents, their ingredients and administrations are represented.
 - [Contrast-Agent-Trade-Names-and-Ingredients.md](Contrast-Agent-Trade-Names-and-Ingredients.md): trade names and active ingredients of contrast agents.
 - [Radiopharmaceuticals.md](Radiopharmaceuticals.md): how radiopharmaceuticals, their radionuclides and administrations are represented.
+- [BodyPosition.md](BodyPosition.md): how the body position of the patient is extracted from DICOM (Patient Position, Patient Orientation, Patient Gantry Relationship and Patient Equipment Relationship) and mapped to SNOMED CT and DCM codes.
 - [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
 
 ---

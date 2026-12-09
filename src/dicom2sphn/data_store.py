@@ -185,6 +185,10 @@ class DataStore:
     sphn_body_site_list_procedure: list[SPHNBodySite]|None=None
     sphn_body_site_list_frame: list[SPHNBodySite]|None=None
     sphn_data_compression_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None
+
+    image_types_sphn_valueset_members_list: list[str]|None=None
+    shared_frame_types_sphn_valuesset_members_list: list[str]|None=None
+    perframe_frame_types_sphn_valuesset_members_list: list[str]|None=None
     sphn_imagingframe_type_valueset_member_list: list[str]|None=None
 
     sphn_contrast_agent_administration_event_list: list[SPHNContrastAgentAdministrationEvent]|None=None
@@ -451,6 +455,9 @@ class DataStore:
 
         self.acquisition_start_datetime = None
 
+        self.image_types_sphn_valueset_members_list = None
+        self.shared_frame_types_sphn_valuesset_members_list = None
+
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Frame level - SPHNImagingFrame
     # -----------------------------------------------------------------------------------------------------------------
@@ -468,8 +475,10 @@ class DataStore:
         self.sphn_image_dimensions = None
         self.sphn_imagingframe_content_qualification_valueset_member = None
         self.sphn_body_site_list_frame = None
-        self.sphn_imagingframe_type_valueset_member_list = None
         self.sphn_data_compression_algorithm_list = None
+
+        self.perframe_frame_types_sphn_valuesset_members_list = None
+        self.sphn_imagingframe_type_valueset_member_list = None
 
     # -----------------------------------------------------------------------------------------------------------------
     # Functions for adding to lists

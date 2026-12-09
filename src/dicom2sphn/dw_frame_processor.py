@@ -83,6 +83,9 @@ class DWFrameProcessor:
         assert data_store.sphn_schema is not None
         assert sop_class_uid is not None
 
+        # Merge the ImageType, Shared FrameType and PerFrame FrameType SPHN ImagingFrame_type ValueSet members (unique values only)
+        self._merge_imagingframe_type_lists(context, indent=indent+4)
+
 
         # ToDo: Edwin: Currently SPHN only allows one contrast agent administration event per imaging frame, change with the new SPHN schema version
         # Reference for DICOM UIDs: https://pydicom.github.io/pydicom/stable/reference/uid.html
@@ -228,3 +231,41 @@ class DWFrameProcessor:
     # -----------------------------------------------------------------------------------------------------------------
     # Private functions - related to processing the DICOM Instance dataset and collecting the metadata related to the SPHN ImagingFrame and its related SPHN concepts
     # -----------------------------------------------------------------------------------------------------------------
+
+    #
+    # Edwin 2026-12-07
+    #
+    def _merge_imagingframe_type_lists(self, context: Context, indent: int=0) -> None:
+        """
+        Merges the SPHN ImagingFrame_type ValueSet members found in the DICOM ImageType, Shared FrameType and PerFrame FrameType
+        tags into data_store.sphn_imagingframe_type_valueset_member_list (unique values only, None when empty)
+        Parameters:
+            - context: The Context object that holds the data_store, logger and other relevant information
+            - indent: The indentation level for logging (default is 0)
+        """
+
+        # Checks
+        assert isinstance(context, Context)
+        assert isinstance(indent,int) and indent>=0
+
+        logger = context.logger
+        data_store = context.data_store
+
+        merged_type_list: list[str] = []
+
+        for type_list in (
+            data_store.image_types_sphn_valueset_members_list,
+            data_store.shared_frame_types_sphn_valuesset_members_list,
+            data_store.perframe_frame_types_sphn_valuesset_members_list,
+        ):
+            if type_list is None:
+                continue
+
+            for type_item in type_list:
+                if type_item not in merged_type_list:
+                    merged_type_list.append(type_item)
+
+        data_store.sphn_imagingframe_type_valueset_member_list = merged_type_list if len(merged_type_list) > 0 else None
+
+        logger.debug(" "*(indent+0) + "Merged SPHN ImagingFrame_type ValueSet member list:" +
+                     f" '{data_store.sphn_imagingframe_type_valueset_member_list}'")

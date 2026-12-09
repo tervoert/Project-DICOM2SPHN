@@ -12,6 +12,7 @@ from pydicom.uid import UID
 
 from .context import Context
 from .dicom_imaging_device_reader import get_imaging_device_metadata_from_dicom
+from .dicom_instance_reader import get_instance_metadata_from_dicom
 from .dicom_series_reader import get_series_metadata_from_dicom
 from .dicom_study_reader import get_study_metadata_from_dicom
 from .dw_frame_processor import DWFrameProcessor
@@ -487,6 +488,9 @@ class DWInstanceProcessor:
 
         # Get SPHN ImagingSeries metadata from the entire DICOM SOP Instance Header
         get_series_metadata_from_dicom(instance_ds, context, indent=indent+4)
+
+        # Get SPHN ImagingFrame metadata that applies to the whole instance (only read once per instance)
+        get_instance_metadata_from_dicom(instance_ds, context, indent=indent+4)
 
         logger.debug(" "*(indent+2) + "Done  collecting more DICOM metadata from instance_ds for the current ImagingStudy and ImagingSeries")
 

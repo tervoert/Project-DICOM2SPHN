@@ -1,7 +1,7 @@
 """
-dicom_instance_reader.py: 
+dicom_frame_reader.py: 
     Part of the example dicom2sphn package.
-    It contains functions for reading DICOM Instance metadata for the SPHN ImagingFrame concept.
+    It contains functions for reading DICOM Frame metadata for the SPHN ImagingFrame concept.
 """
 
 import itertools
@@ -14,6 +14,9 @@ from pydicom.sequence import Sequence
 from .context import Context
 from .data_converter import DataConverter
 from .dicom_contrast_bolus_module_reader import process_dicom_contrast_information
+from .dicom_instance_reader import (
+    convert_dicom_type_values_to_sphn_imagingframe_type_list,
+)
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
 from .sphn_concepts.sphn_body_site import SPHNBodySite
 from .sphn_concepts.sphn_code import SPHNCode
@@ -23,37 +26,15 @@ from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
 from .sphn_concepts.sphn_quantity import SPHNQuantity
 from .sphn_concepts.sphn_unit import SPHNUnit
 from .tools import (
-    combine_dicom_date_and_time,
-    complete_dicom_datetime,
-    get_dicom_timezone,
     is_clean_string,
     is_valid_string,
 )
 
 type SPHN_ImagingFrame_type_ValueSet_Member = str
 type SPHN_ImageFrame_content_qualification_ValueSet_Member = str
-type UnitCode = tuple[str,str,str]  # (coding_scheme_designator, code_value, code_meaning)
 
-type UnitUCUMCode = str  # UCUM unit code as a string
-type PixelSizeRow = tuple[float, UnitCode]  # (value, unit_ucum_code)
-type PixelSizeColumn = tuple[float, UnitCode]  # (value, unit_ucum_code)
-type PixelSize = tuple[PixelSizeRow, PixelSizeColumn]  # ((row_value, row_unit_code), (column_value, column_unit_code))
-
-type NumOfRows = tuple[float, UnitUCUMCode]  # (value, unit_ucum_code)
-type NumOfColumns = tuple[float, UnitUCUMCode]  # (value, unit_ucum_code)
-type SliceSpacing = tuple[float, UnitUCUMCode]  # (value, unit_ucum_code)
-type SliceThickness = tuple[float, UnitUCUMCode]  # (value, unit_ucum_code)
-type NumOfSamples =  tuple[int, UnitUCUMCode]  # (value, unit_ucum_code)
-type SnomedCTCode = str  # SNOMED-CT code as a string
 type ImagePosition = tuple[tuple[float, float, float], str]  # ((x, y, z), unit)
 type ImageOrientation = tuple[tuple[float, float, float], tuple[float, float, float]]  # ((row_x, row_y, row_z), (column_x, column_y, column_z))
-
-type CodeValue = str  # Code value as a string
-type CodingSchemeDesignator = str  # Code scheme designator as a string
-type CodingSchemeVersion = str  # Coding scheme version as a string
-type CodeMeaning = str  # Code meaning as a string
-type LongCodeValue = str  # Long code value as a string
-type URNCodeValue = str  # URN code value as a string
 
 #
 # Edwin 2026-08-09
@@ -80,89 +61,30 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 
     # -------------------------------------------------------------------------------------------------------------
 
-    #
-    # Timezone
-    #
+    # 
+    # SharedFunctionalGroupsSequence
+    # 
 
-    # DICOM dates and times are local times: get the timezone (TimezoneOffsetFromUTC or the configured local timezone)
-    assert context.local_timezone is not None
-    dicom_timezone = get_dicom_timezone(dataset, context.local_timezone, logger, indent=indent+2)
+    shared_functional_groups_sequence_dataset = get_shared_functional_groups_sequence_dataset_from_dicom(dataset, context, indent=indent)
+    
+    if shared_functional_groups_sequence_dataset is not None:
+        logger.debug(" "*(indent+0) + "Found SharedFunctionalGroupsSequence dataset")
+    else:
+        logger.debug(" "*(indent+0) + "No SharedFunctionalGroupsSequence dataset found")
 
-    #
-    # AcquisitionDateTime
-    #
-
-    if data_store.acquisition_start_datetime is None:
-
-        acquisition_datetime_str = get_acquisition_datetime_from_dicom(dataset, context, indent=indent+2)
-        
-        if acquisition_datetime_str is not None:
-
-            assert isinstance(acquisition_datetime_str, str)
-
-            logger.debug(" "*(indent+0) + f"AcquisitionDateTime string from DICOM: '{acquisition_datetime_str}'")
-
-            # Convert the AcquisitionDateTime string into a complete DICOM datetime (DT) object
-            # - acquisition datetime is completed by filling in missing components for Month, Day, Hour, Minute, Second
-            acquisition_datetime_obj = complete_dicom_datetime(acquisition_datetime_str, dicom_timezone, logger=logger, indent=indent+2)
-
-            if acquisition_datetime_obj is not None:
-                # Set the acquisition start datetime in the data store
-                data_store.acquisition_start_datetime = acquisition_datetime_obj
-
-                logger.debug(" "*(indent+2) + f"AcquisitionDateTime: '{acquisition_datetime_obj!s}'")
-            else:
-                logger.debug(" "*(indent+2) + "AcquisitionDateTime could not be created")
-        else:
-            logger.debug(" "*(indent+0) + "AcquisitionDateTime not found")
+    # -------------------------------------------------------------------------------------------------------------
 
     # 
-    # AcquisitionDate and AcquisitionTime
-    #
-    
-    if data_store.acquisition_start_datetime is None:
+    # PerFrameFunctionalGroupsSequence
+    # 
 
-        # Date
-        acquisition_date = get_acquisition_date_from_dicom(dataset, context, indent=indent+2)
-        
-        if acquisition_date is not None:
-            assert isinstance(acquisition_date, str)
-            logger.debug(" "*(indent+0) + f"AcquisitionDate string from DICOM: '{acquisition_date}'")
-        else:
-            logger.debug(" "*(indent+0) + "AcquisitionDate not found")
+    per_frame_functional_groups_sequence_dataset = get_perframe_functional_groups_sequence_dataset_from_dicom(dataset, frame_number, context, indent=indent)
 
-        # Time
-        acquisition_time = get_acquisition_time_from_dicom(dataset, context, indent=indent+2)
-        
-        if acquisition_time is not None:
-            assert isinstance(acquisition_time, str)
-            logger.debug(" "*(indent+0) + f"AcquisitionTime string from DICOM: '{acquisition_time}'")
-        else:
-            logger.debug(" "*(indent+0) + "AcquisitionTime not found")
+    if per_frame_functional_groups_sequence_dataset is not None:
+        logger.debug(" "*(indent+0) + f"Found PerFrameFunctionalGroupsSequence dataset for frame {frame_number}")
+    else:
+        logger.debug(" "*(indent+0) + f"No PerFrameFunctionalGroupsSequence dataset found for frame {frame_number}")
 
-        # Combine AcquisitionDate and AcquisitionTime
-        acquisition_start_datetime_obj = None
-        if acquisition_date and acquisition_time:
-
-            # Combine the AcquisitionDate and AcquisitionTime strings into a single complete DICOM datetime (DT) object
-            # - acquisition datetime is completed by filling in missing components for Month, Day, Hour, Minute, Second
-            acquisition_start_datetime_obj = combine_dicom_date_and_time(acquisition_date, acquisition_time, dicom_timezone, logger, indent=indent+2)
-        
-        elif acquisition_date and not acquisition_time:
-
-            # Combine the AcquisitionDate and a missing or empty AcquisitionTime strings into a single complete DICOM datetime (DT) object
-            # - acquisition datetime is completed by filling in missing components for Month, Day, Hour, Minute, Second
-            acquisition_start_datetime_obj = combine_dicom_date_and_time(acquisition_date, "", dicom_timezone, logger, indent=indent+2)
-        else:
-            logger.debug(" "*(indent+0) + "Could not combine AcquisitionDate and AcquisitionTime: Acquisition Date not defined")
-        
-        if acquisition_start_datetime_obj is not None:
-            # Set the acquisition start datetime in the data store
-            data_store.acquisition_start_datetime = acquisition_start_datetime_obj
-
-            logger.debug(" "*(indent+0) + f"Combined Acquisition Date and Time: '{acquisition_start_datetime_obj!s}'")
-        else:
-            logger.debug(" "*(indent+0) + "Could not combine AcquisitionDate and AcquisitionTime")
 
     # -------------------------------------------------------------------------------------------------------------
 
@@ -185,45 +107,59 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
-    # FrameType
+    #
+    # Shared FrameType (multi-frame instances)
     #
 
-    # ToDo by Edwin:
+    # Only read when not yet read for this instance (the list is reset to None for every instance)
+    if data_store.shared_frame_types_sphn_valuesset_members_list is None \
+       and shared_functional_groups_sequence_dataset is not None:
 
-    # frame_type_list = self.get_frame_type_from_dicom_instance(file_dataset, indent=indent)
+        type_list = get_frame_type_list_from_functional_group_item(shared_functional_groups_sequence_dataset, "SharedFunctionalGroupsSequence",context, indent=indent+2)
 
-    # if frame_type_list is not None:
-    #     # Log
-    #     logger.debug(" "*(indent+0) + f"FrameType valueset value: '{frame_type_list}'")
-    #     logger.debug("")
-    # else:
-    #     # Log
-    #     logger.debug(" "*(indent+0) + f"FrameType not defined")
-    #     logger.debug("")
+        # Set to an (empty) list, so the Shared FrameType is not read again for this instance
+        data_store.shared_frame_types_sphn_valuesset_members_list = []
 
-    # 
-    # ImageType
-    #
+        if type_list is not None:
 
-    type_list = get_image_type_list_from_dicom(dataset, context, indent=indent+2)
+            assert len(type_list) > 0
 
-    if type_list is not None:
-
-        assert len(type_list) > 0
-        
-        logger.debug(" "*(indent+0) + f"Found SPHN ImageFrame_type ValueSet Member list: '{type_list}'")
-
-        if data_store.sphn_imagingframe_type_valueset_member_list is None:
-            data_store.sphn_imagingframe_type_valueset_member_list = type_list
-            n = len(type_list)
-        else:
-            n = 0
+            # Add only unique values
             for type_item in type_list:
-                if type_item not in data_store.sphn_imagingframe_type_valueset_member_list:
-                    data_store.sphn_imagingframe_type_valueset_member_list.append(type_item)
-                    n += 1
-        logger.debug(" "*(indent+0) + f"Added {n} ImageType ValueSet member(s) to the data_store.")
+                if type_item not in data_store.shared_frame_types_sphn_valuesset_members_list:
+                    data_store.shared_frame_types_sphn_valuesset_members_list.append(type_item)
+
+            logger.debug(" "*(indent+0) + "Found SPHN ImagingFrame_type ValueSet member list from Shared FrameType:" +
+                         f" '{data_store.shared_frame_types_sphn_valuesset_members_list}'")
+        else:
+            logger.debug(" "*(indent+0) + "No SPHN ImagingFrame_type ValueSet members found from Shared FrameType")
+
+    #
+    # PerFrame FrameType (multi-frame instances)
+    #
+
+    # Only read when not yet read for this frame (the list is reset to None for every frame)
+    if data_store.perframe_frame_types_sphn_valuesset_members_list is None \
+       and per_frame_functional_groups_sequence_dataset is not None:
+
+        type_list = get_frame_type_list_from_functional_group_item(per_frame_functional_groups_sequence_dataset, "PerFrameFunctionalGroupsSequence", context, indent=indent+2)
+
+        # Set to an (empty) list, so the PerFrame FrameType is not read again for this frame
+        data_store.perframe_frame_types_sphn_valuesset_members_list = []
+
+        if type_list is not None:
+
+            assert len(type_list) > 0
+
+            # Add only unique values
+            for type_item in type_list:
+                if type_item not in data_store.perframe_frame_types_sphn_valuesset_members_list:
+                    data_store.perframe_frame_types_sphn_valuesset_members_list.append(type_item)
+
+            logger.debug(" "*(indent+0) + "Found SPHN ImagingFrame_type ValueSet member list from PerFrame FrameType:" +
+                         f" '{data_store.perframe_frame_types_sphn_valuesset_members_list}'")
+        else:
+            logger.debug(" "*(indent+0) + "No SPHN ImagingFrame_type ValueSet members found from PerFrame FrameType")
 
 
     # -------------------------------------------------------------------------------------------------------------
@@ -259,7 +195,7 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
     # -------------------------------------------------------------------------------------------------------------
     
 
-    # Will be used later to create the SPHN ImageDimensions instance
+    # Will be used further down to create the SPHN ImageDimensions instance
     sphn_quantity_rows = None
     sphn_quantity_columns = None
     sphn_quantity_slice_spacing = None
@@ -826,20 +762,26 @@ def create_sphn_body_site_for_body_part_examined_term(body_part_examined_term: s
 # -----------------------------------------------------------------------------------------------------------------
 
 #
-# Edwin 2026-07-30
+# Edwin 2026-12-07
 #
-def get_image_type_list_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> list[SPHN_ImagingFrame_type_ValueSet_Member]|None:
+def get_shared_functional_groups_sequence_dataset_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> Dataset|None:
     """
-    Returns a list with SPHN ImagingFrame_type ValueSet members corresponding to the values of the DICOM ImageType tag
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context is the Context object that contains the logger and other relevant information
-        - indent is the indentation level for logging messages
+    Returns the DICOM functional group item (Dataset) from the SharedFunctionalGroupsSequence, or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
     """
 
-    # Keyword:              ImageType
-    # Value Representation: Code String (CS)
-    # Type:	                Optional (3)
-    # Value Multiplicity:   2-n
+    # Tag:                  (5200,9229)
+    # Keyword:              SharedFunctionalGroupsSequence
+    # Value Representation: Sequence (SQ)
+    # Type:	                Required (1) for enhanced multi-frame instances
+    # Value Multiplicity:   1 (exactly one item)
+
+    # Note:
+    #   Not available in single-frame instances (CR, DX, CT, MR, PT)
+    #   Available in enhanced CT, enhanced MR, enhanced PT
 
     # Check
     assert isinstance(dataset, Dataset)
@@ -847,68 +789,156 @@ def get_image_type_list_from_dicom(dataset: Dataset, context: Context, indent: i
     assert isinstance(indent,int) and indent>=0
 
     logger = context.logger
-    data_store = context.data_store
-    sphn_schema = context.sphn_schema
+
+    value = dataset.get("SharedFunctionalGroupsSequence", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM SharedFunctionalGroupsSequence tag was not found or empty")
+        return None
+
+    # It should be a sequence with exactly one item
+    if not isinstance(value, Sequence) or len(value) != 1:
+        logger.warning(" "*(indent+0) + "DICOM SharedFunctionalGroupsSequence tag has an unknown format")
+        return None
+
+    return value[0]
+
+#
+# Edwin 2026-12-07
+#
+def get_perframe_functional_groups_sequence_dataset_from_dicom(dataset: Dataset, frame_number: int, context: Context, indent: int=0) -> Dataset|None:
+    """
+    Returns a DICOM functional group item (Dataset) from the PerFrameFunctionalGroupsSequence corresponding to the given frame number, or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - frame_number: The frame number (1-based index) for single- and multi-frame DICOM instances
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (5200,9230)
+    # Keyword:              PerFrameFunctionalGroupsSequence
+    # Value Representation: Sequence (SQ)
+    # Type:	                Required (1) for enhanced multi-frame instances
+    # Value Multiplicity:   1 (one item per frame)
+
+    # Note:
+    #   Not available in single-frame instances (CR, DX, CT, MR, PT)
+    #   Available in enhanced CT, enhanced MR, enhanced PT
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(frame_number, int) and frame_number>0
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("PerFrameFunctionalGroupsSequence", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM PerFrameFunctionalGroupsSequence tag was not found or empty")
+        return None
+
+    # It should be a sequence with one item per frame
+    if not isinstance(value, Sequence):
+        logger.warning(" "*(indent+0) + "DICOM PerFrameFunctionalGroupsSequence tag has an unknown format")
+        return None
+
+    if frame_number > len(value):
+        logger.warning(" "*(indent+0) + f"DICOM PerFrameFunctionalGroupsSequence tag has no item for frame number: '{frame_number}'")
+        return None
+
+    return value[frame_number-1]
+
+
+#
+# Edwin 2026-12-07
+#
+# The functional group macros that contain the FrameType tag, per (enhanced) modality
+FRAME_TYPE_SEQUENCE_KEYWORDS: tuple[str, ...] = (
+    "MRImageFrameTypeSequence",                     #   - MR Image Frame Type Sequence                      (0018,9226)
+    "CTImageFrameTypeSequence",                     #   - CT Image Frame Type Sequence                      (0018,9329)
+    "PETFrameTypeSequence",                         #   - PET Frame Type Sequence                           (0018,9751)
+    "FramePixelDataPropertiesSequence",             #   - Frame Pixel Data Properties Sequence              (0028,9443) # X-rax related like: Enhanced XRF Image CIOD
+    "MRSpectroscopyFrameTypeSequence",              #   - MR Spectroscopy Frame Type Sequence               (0018,9227)
+    "ParametricMapFrameTypeSequence",               #   - Parametric Map Frame Type Sequence                (0040,9092)
+    "USImageDescriptionSequence",                   #   - US Image Description Sequence                     (0018,9806)
+    "XRay3DFrameTypeSequence",                      #   - X-Ray 3D Frame Type Sequence                      (0018,9504)
+    "RTImageFrameGeneralContentSequence",           #   - RT Image Frame General Content Sequence           (3002,0102)
+    "ConfocalMicroscopyImageFrameTypeSequence",     #   - Confocal Microscopy Image Frame Type Sequence     (0048,0116)
+    "WholeSlideMicroscopyImageFrameTypeSequence",   #   - Whole Slide Microscopy Image Frame Type Sequence  (0040,0710)
+    "IntravascularOCTFrameTypeSequence",            #   - Intravascular OCT Frame Type Sequence             (0052,0025)
+)
+
+#
+# Edwin 2026-12-07
+#
+def get_frame_type_list_from_functional_group_item(
+        functional_group_item: Dataset,
+        functional_group_keyword: str,
+        context: Context,
+        indent: int=0
+    ) -> list[SPHN_ImagingFrame_type_ValueSet_Member]|None:
+    """
+    Returns a list with unique SPHN ImagingFrame_type ValueSet members corresponding to the values of the DICOM FrameType tag(s)
+        found in the frame type sequences (e.g. MRImageFrameTypeSequence) of a Shared or Per-Frame functional group item
+    Parameters:
+        - functional_group_item: An item of the SharedFunctionalGroupsSequence or PerFrameFunctionalGroupsSequence
+        - functional_group_keyword: The keyword of the functional groups sequence (used for logging)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0008,9007)
+    # Keyword:              FrameType
+    # Value Representation: Code String (CS)
+    # Type:	                Required (1)
+    # Value Multiplicity:   4
+
+    # Location:
+    #   [Shared|PerFrame]FunctionalGroupsSequence > [MR|CT|PET] FrameTypeSequence > FrameType
+
+    # Check
+    assert isinstance(functional_group_item, Dataset)
+    assert is_valid_string(functional_group_keyword)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
 
     # Set initial value
     type_value_set_member_list = []
 
-    if "ImageType" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM ImageType tag was not found")  
-        return None
+    for frame_type_sequence_keyword in FRAME_TYPE_SEQUENCE_KEYWORDS:
 
-    # Get the DataElement
-    data_element = dataset["ImageType"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-    
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM ImageType tag value was not provided")
-        return None
-    
-    # It should be a multi-valued tag
-    if value_multiplicity < 2 or not isinstance(value, pydicom.multival.MultiValue):
-        logger.warning(" "*(indent+0) + "DICOM ImageType tag has an unknown format")
-        return None
-    
-    # For each value in the multi-value list
-    for value_item in value:
-
-        if not isinstance(value_item, str):
-            logger.warning(" "*(indent+0) + "DICOM ImageType tag value-item has an unknown format")
+        frame_type_sequence = functional_group_item.get(frame_type_sequence_keyword, None)
+        if frame_type_sequence is None:
             continue
 
-        # Remove whitespace
-        image_type_item = value_item.strip()
-
-        # Check if not empty
-        if len(image_type_item) == 0:
-            logger.debug(" "*(indent+0) + "DICOM ImageType tag value-item contains only whitespace")
+        # It should be a sequence with exactly one item
+        if not isinstance(frame_type_sequence, Sequence) or len(frame_type_sequence) != 1:
+            logger.warning(" "*(indent+0) + f"DICOM {functional_group_keyword} > {frame_type_sequence_keyword} tag has an unknown format")
             continue
 
-        # Convert to SPHN ImagingFrame_type ValueSet member (using lower case key)
-        type_value_set_member = DataConverter.dicom_image_and_frame_type_dict_lower_case_key.get(image_type_item.lower(), None)
-
-        if type_value_set_member is None:
-            logger.debug(" "*(indent+0) + f"DICOM ImageType tag value-item: '{image_type_item}' could not be converted to a corresponding SPHN ImagingFrame_type ValueSet member.")
-            data_store.add_skipped_frame_type_to_dict(image_type_item)
+        value = frame_type_sequence[0].get("FrameType", None)
+        if value is None:
+            logger.debug(" "*(indent+0) + f"DICOM {functional_group_keyword} > {frame_type_sequence_keyword} > FrameType tag was not found or empty")
             continue
 
-        # Check if it is a valid SPHN ImagingFrame_type ValueSet member
-        assert is_clean_string(type_value_set_member)
-        assert sphn_schema.is_sphn_imaging_frame_type_value_set_member(type_value_set_member)
+        # It should be a multi-valued tag with 4 values
+        if not isinstance(value, pydicom.multival.MultiValue) or len(value) != 4:
+            logger.warning(" "*(indent+0) + f"DICOM {functional_group_keyword} > {frame_type_sequence_keyword} > FrameType tag has an unknown format")
+            continue
 
-        # Add to the list
-        if type_value_set_member not in type_value_set_member_list:
-            type_value_set_member_list.append(type_value_set_member)
+        type_list = convert_dicom_type_values_to_sphn_imagingframe_type_list(value, "FrameType", context, indent=indent)
+        if type_list is None:
+            continue
+
+        # Add to the list (unique values only)
+        for type_item in type_list:
+            if type_item not in type_value_set_member_list:
+                type_value_set_member_list.append(type_item)
 
     return type_value_set_member_list if len(type_value_set_member_list)>0 else None
-
 
 
 #
@@ -1267,11 +1297,12 @@ def get_lossy_image_compression_from_dicom(dataset: Dataset, context: Context, i
     """
     Returns the boolean value corresponding to the value of the DICOM LossyImageCompression tag
     Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
     """
 
+    # Tag:                  (0028,2110)
     # Keyword:              LossyImageCompression
     # Value Representation: Code String (CS)
     # Type:	                Optional (3)
@@ -1284,26 +1315,13 @@ def get_lossy_image_compression_from_dicom(dataset: Dataset, context: Context, i
 
     logger = context.logger
 
-    if "LossyImageCompression" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM LossyImageCompression tag was not found")
+    value = dataset.get("LossyImageCompression", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM LossyImageCompression tag was not found or empty")
         return None
 
-    # Get the DataElement
-    data_element = dataset["LossyImageCompression"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-    
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM LossyImageCompression tag value was not provided")
-        return None
-    
-    # It should be a single-valued tag, a string
-    if value_multiplicity != 1 or not isinstance(value, str):
+    # It should be a string
+    if not isinstance(value, str):
         logger.warning(" "*(indent+0) + "DICOM LossyImageCompression tag has an unknown format")
         return None
 
@@ -1334,13 +1352,14 @@ def get_lossy_image_compression_method_list_from_dicom(dataset: Dataset, context
     """
     Returns a list with method strings corresponding to the values of the DICOM LossyImageCompressionMethod tag
     Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
-    Note: The output list with methods can have a corresponding list with ratios. Therefore, 
+    Note: The output list with methods can have a corresponding list with ratios. Therefore,
           the order of methods in this list should correspond to the order of ratios in the other list
     """
 
+    # Tag:                  (0028,2114)
     # Keyword:              LossyImageCompressionMethod
     # Value Representation: Code String (CS)
     # Type:	                Optional (3)
@@ -1356,26 +1375,13 @@ def get_lossy_image_compression_method_list_from_dicom(dataset: Dataset, context
     # Set initial value
     method_str_list = []
 
-    if "LossyImageCompressionMethod" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionMethod tag was not found")  
+    value = dataset.get("LossyImageCompressionMethod", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionMethod tag was not found or empty")
         return None
 
-    # Get the DataElement
-    data_element = dataset["LossyImageCompressionMethod"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-    
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionMethod tag value was not provided")
-        return None
-    
     # It could be a multi-valued tag
-    if value_multiplicity >= 1 and isinstance(value, pydicom.multival.MultiValue):
+    if isinstance(value, pydicom.multival.MultiValue):
 
         # For each value in the multi-value list
         for value_item in value:
@@ -1402,7 +1408,7 @@ def get_lossy_image_compression_method_list_from_dicom(dataset: Dataset, context
             method_str_list.append(compression_method)
 
     # It could be a single-valued tag, a string
-    elif value_multiplicity == 1 and isinstance(value, str):
+    elif isinstance(value, str):
 
         # Remove whitespace
         compression_method = value.strip()
@@ -1428,13 +1434,14 @@ def get_lossy_image_compression_ratio_list_from_dicom(dataset: Dataset, context:
     """
     Returns a list of ratios corresponding to the values of the DICOM LossyImageCompressionRatio tag
     Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
-    Note: The output list with ratios can have a corresponding list with methods. Therefore, 
+    Note: The output list with ratios can have a corresponding list with methods. Therefore,
           the order of ratios in this list should correspond to the order of methods in the other list
     """
 
+    # Tag:                  (0028,2112)
     # Keyword:              LossyImageCompressionRatio
     # Value Representation: Decimal String (DS)
     # Type:	                Optional (3)
@@ -1450,26 +1457,13 @@ def get_lossy_image_compression_ratio_list_from_dicom(dataset: Dataset, context:
     # Set initial value
     ratio_float_list = []
 
-    if "LossyImageCompressionRatio" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionRatio tag was not found")
+    value = dataset.get("LossyImageCompressionRatio", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionRatio tag was not found or empty")
         return None
 
-    # Get the DataElement
-    data_element = dataset["LossyImageCompressionRatio"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-    
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionRatio tag value was not provided")
-        return None
-    
     # It could be a multi-valued tag
-    if value_multiplicity > 1 and isinstance(value, pydicom.multival.MultiValue):
+    if isinstance(value, pydicom.multival.MultiValue):
 
         # For each value in the multi-value list
         for value_item in value:
@@ -1495,7 +1489,7 @@ def get_lossy_image_compression_ratio_list_from_dicom(dataset: Dataset, context:
             ratio_float_list.append(algorithm_ratio)
 
     # It could be a single-valued tag, a DSfloat
-    elif value_multiplicity == 1 and isinstance(value, pydicom.valuerep.DSfloat):
+    elif isinstance(value, pydicom.valuerep.DSfloat):
 
         # Try to convert DSfloat to float
         try:
@@ -1673,11 +1667,12 @@ def get_content_qualification_from_dicom(dataset: Dataset, context: Context, ind
     Returns the SPHN ImagingSeries_contentQualification ValueSet member corresponding to 
         the value of the DICOM ContentQualification tag
     Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
     """
 
+    # Tag:                  (0018,9004)
     # Keyword:              ContentQualification
     # Value Representation: Code String (CS)
     # Type:	                Optional (3)
@@ -1691,26 +1686,13 @@ def get_content_qualification_from_dicom(dataset: Dataset, context: Context, ind
     logger = context.logger
     sphn_schema = context.sphn_schema
 
-    if "ContentQualification" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM ContentQualification tag was not found")  
+    value = dataset.get("ContentQualification", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM ContentQualification tag was not found or empty")
         return None
 
-    # Get the DataElement
-    data_element = dataset["ContentQualification"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-    
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM ContentQualification tag value was not provided")
-        return None
-    
-    # It should be a single-valued tag, a string
-    if value_multiplicity != 1 or not isinstance(value, str):
+    # It should be a string
+    if not isinstance(value, str):
         logger.warning(" "*(indent+0) + "DICOM ContentQualification tag has an unknown format")
         return None
 
@@ -1745,11 +1727,12 @@ def get_image_position_from_dicom(dataset: Dataset, context: Context, indent: in
     Returns the values corresponding to the values of the DICOM ImagePositionPatient tag,
         it specifies the x, y, and z coordinates of the upper left hand corner of the image; it is the center of the first voxel transmitted,
     Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
     """
 
+    # Tag:                  (0020,0032)
     # Keyword:              ImagePositionPatient
     # Value Representation: Decimal String (DS)
     # Type:	                Required (1)
@@ -1769,26 +1752,13 @@ def get_image_position_from_dicom(dataset: Dataset, context: Context, indent: in
     # Set initial value
     ucum_unit = "mm"    # The DICOM unit for ImagePositionPatient is always "mm"
 
-    if "ImagePositionPatient" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM ImagePositionPatient tag was not found")
+    value = dataset.get("ImagePositionPatient", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM ImagePositionPatient tag was not found or empty")
         return None
 
-    # Get the DataElement
-    data_element = dataset["ImagePositionPatient"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM ImagePositionPatient tag value was not provided")
-        return None
-    
-    # It should be a multi-valued tag
-    if value_multiplicity != 3 or not isinstance(value, pydicom.multival.MultiValue) or \
+    # It should be a multi-valued tag with 3 values
+    if not isinstance(value, pydicom.multival.MultiValue) or len(value) != 3 or \
         not isinstance(value[0], pydicom.valuerep.DSfloat) or \
         not isinstance(value[1], pydicom.valuerep.DSfloat) or \
         not isinstance(value[2], pydicom.valuerep.DSfloat):
@@ -1815,11 +1785,12 @@ def get_image_orientation_from_dicom(dataset: Dataset, context: Context, indent:
     Returns the values corresponding to the values of the DICOM ImageOrientationPatient tag,
         specifies the direction cosines of the first row and the first column with respect to the patient,
     Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
     """
 
+    # Tag:                  (0020,0037)
     # Keyword:              ImageOrientationPatient
     # Value Representation: Decimal String (DS)
     # Type:	                Required (1)
@@ -1836,26 +1807,13 @@ def get_image_orientation_from_dicom(dataset: Dataset, context: Context, indent:
 
     logger = context.logger
 
-    if "ImageOrientationPatient" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM ImageOrientationPatient tag was not found")
+    value = dataset.get("ImageOrientationPatient", None)
+    if value is None:
+        logger.debug(" "*(indent+0) + "DICOM ImageOrientationPatient tag was not found or empty")
         return None
-    
-    # Get the DataElement
-    data_element = dataset["ImageOrientationPatient"]
 
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM ImageOrientationPatient tag value was not provided")
-        return None
-    
-    # It should be a multi-valued tag
-    if value_multiplicity != 6 or not isinstance(value, pydicom.multival.MultiValue) or \
+    # It should be a multi-valued tag with 6 values
+    if not isinstance(value, pydicom.multival.MultiValue) or len(value) != 6 or \
         not isinstance(value[0], pydicom.valuerep.DSfloat) or \
         not isinstance(value[1], pydicom.valuerep.DSfloat) or \
         not isinstance(value[2], pydicom.valuerep.DSfloat) or \
@@ -1878,468 +1836,3 @@ def get_image_orientation_from_dicom(dataset: Dataset, context: Context, indent:
         return None
 
     return ((row_x_value, row_y_value, row_z_value), (column_x_value, column_y_value, column_z_value))
-
-
-#
-# Edwin 2026-10-13
-#
-def get_acquisition_date_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
-    """
-    Returns the value corresponding to the value of the DICOM AcquisitionDate tag
-    Parameters:
-        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context: The Context object that holds the data_store, logger and other relevant information
-        - indent: The indentation level for logging (default is 0)
-    """
-
-    # Tag:                  (0008,0022)
-    # Type:	                Optional (3)
-    # Keyword:              AcquisitionDate
-    # Value Multiplicity:   1
-    # Value Representation: Date (DA)
-
-    # Note:
-    # The DICOM date format is specified in the DICOM standard as Date (DA) in:
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
-
-    # Check
-    assert isinstance(dataset, Dataset)
-    assert isinstance(context, Context)
-    assert isinstance(indent,int) and indent>=0
-
-    logger = context.logger
-
-    # Get the value of the DICOM AcquisitionDate tag
-    aq_date = dataset.get("AcquisitionDate", None)
-
-    if aq_date is None:
-        logger.debug(" "*(indent+0) + "DICOM AcquisitionDate tag was not found or empty")  
-        return None
-
-    # Convert a possible DICOM DA object to a string representation
-    aq_date_str = str(aq_date)
-
-    return aq_date_str
-
-
-#
-# Edwin 2026-10-13
-#
-def get_acquisition_time_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
-    """
-    Returns the value corresponding to the value of the DICOM AcquisitionTime tag
-    Parameters:
-        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context: The Context object that holds the data_store, logger and other relevant information
-        - indent: The indentation level for logging (default is 0)
-    """
-
-    # Keyword:              AcquisitionTime
-    # Tag:                  (0008,0032)
-    # Value Representation: Time (TM)
-    # Type:	                Optional (3)
-    # Value Multiplicity:   1
-
-    # Note:
-    # The DICOM time format is specified in the DICOM standard as Time (TM) in:
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
-
-    # Check
-    assert isinstance(dataset, Dataset)
-    assert isinstance(context, Context)
-    assert isinstance(indent,int) and indent>=0
-
-    logger = context.logger
-
-    # Get the value of the DICOM AcquisitionTime tag
-    aq_time = dataset.get("AcquisitionTime", None)
-
-    if aq_time is None:
-        logger.debug(" "*(indent+0) + "DICOM AcquisitionTime tag was not found or empty")  
-        return None
-
-    # Convert a possible DICOM TM object to a string representation
-    aq_time_str = str(aq_time)
-
-    # The string could be in various DICOM TM formats such as HHMMSS.frac, HHMMSS, HHMM, or HH
-    # if len(aq_time_str)<6:
-    #     logger.debug(" "*(indent+0) + f"DICOM AcquisitionTime string shorter than expected (6 char) HHMMSS format: '{aq_time_str}'. Padding with zeros.")
-    #     aq_time_str = aq_time_str.ljust(6, '0')
-
-    return aq_time_str
-
-
-#
-# Edwin 2026-10-13
-#
-def get_acquisition_datetime_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
-    """
-    Returns the value corresponding to the value of the DICOM AcquisitionDateTime tag
-    Parameters:
-        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context: The Context object that holds the data_store, logger and other relevant information
-        - indent: The indentation level for logging (default is 0)
-    """
-
-    # Keyword:              AcquisitionDateTime
-    # Tag:                  (0008,002A)
-    # Value Representation: DateTime (DT)
-    # Type:	                Optional (3)
-    # Value Multiplicity:   1
-
-    # Note:
-    # The DICOM datetime format is specified in the DICOM standard as Date Time (DT) in:
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
-
-    # Check
-    assert isinstance(dataset, Dataset)
-    assert isinstance(context, Context)
-    assert isinstance(indent,int) and indent>=0
-
-    logger = context.logger
-
-    # Get the value of the DICOM AcquisitionDateTime tag
-    dt_obj = dataset.get("AcquisitionDateTime", None)
-
-    if dt_obj is None:
-        logger.debug(" "*(indent+0) + "DICOM AcquisitionDateTime tag was not found or empty")  
-        return None
-
-    # Convert a possible DICOM DT object to a string representation
-    dt_str = str(dt_obj)
-
-    return dt_str
-
-# ---------------------------------------------------------------------------------------------------------------------
-# Old and/or unused functions
-# ---------------------------------------------------------------------------------------------------------------------
-
-#
-#  Edwin 2026-07-31
-#  Old
-def get_contrast_bolus_agent_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str | None:
-    """
-    Returns the string corresponding to the value of the DICOM ContrastBolusAgent tag
-    Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context: The Context object that holds the data_store, logger and other relevant information
-        - indent: The indentation level for logging (default is 0)
-    """
-
-    # Tag:                  (0018,0010)
-    # Type:	                Required, Empty if Unknown (2)
-    # Keyword:	            ContrastBolusAgent
-    # Value Multiplicity	1
-    # Value Representation:	Long String (LO)
-    
-    # Check
-    assert isinstance(dataset, Dataset)
-    assert isinstance(context, Context)
-    assert isinstance(indent,int) and indent>=0
-
-    logger = context.logger
-
-    if "ContrastBolusAgent" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM ContrastBolusAgent tag was not found")  
-        return None
-
-    # Get the DataElement
-    data_element = dataset["ContrastBolusAgent"]
-
-    # Get the value
-    value = data_element.value
-    
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-    
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM ContrastBolusAgent tag value was not provided")
-        return None
-
-    # It should be a single-valued tag, a string
-    if value_multiplicity != 1 or not isinstance(value, str):
-        logger.warning(" "*(indent+0) + "DICOM ContrastBolusAgent tag has an unknown format")
-        return None
-
-    # Remove whitespace
-    contrast_bolus_agent = value.strip()
-
-    # Check if value is not empty
-    if len(contrast_bolus_agent) == 0:
-        logger.debug(" "*(indent+0) + "DICOM ContrastBolusAgent tag value contains only whitespace")
-        return None
-
-    return contrast_bolus_agent
-
-#
-# Edwin 2026-08-27
-# Old
-def get_contrast_bolus_agent_sequence_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> Sequence|None:
-    """
-    Returns the list of Datasets in the DICOM ContrastBolusAgentSequence tag
-    Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context: The Context object that holds the data_store, logger and other relevant information
-        - indent: The indentation level for logging (default is 0)
-    """
-
-    # Keyword:              ContrastBolusAgentSequence
-    # Tag:                  (0018,0012)
-    # Value Representation: Sequence (SQ)
-    # Type:	                Optional (3)
-    # Value Multiplicity:   1
-
-
-    # Check
-    assert isinstance(dataset, Dataset)
-    assert isinstance(context, Context)
-    assert isinstance(indent,int) and indent>=0
-
-    logger = context.logger
-
-    if "ContrastBolusAgentSequence" not in dataset:
-        logger.debug(" "*(indent+0) + "DICOM ContrastBolusAgentSequence tag was not found")  
-        return None
-
-    # Get the DataElement
-    data_element = dataset["ContrastBolusAgentSequence"]
-
-    if data_element is None:
-        logger.debug(" "*(indent+0) + "DICOM ContrastBolusAgentSequence tag was not found")
-        return None
-
-    # Get the Value Multiplicity
-    value_multiplicity = data_element.VM
-
-    # Get the Value Representation
-    value_representation = data_element.VR
-
-    # Get the value
-    value = data_element.value
-
-    # Check if it is empty
-    if value_multiplicity == 0 or value is None:
-        logger.debug(" "*(indent+0) + "DICOM ContrastBolusAgentSequence tag value was not provided")
-        return None
-    
-    # It should be a single-valued tag, a Sequence
-    if value_multiplicity != 1 or not isinstance(value, Sequence) or value_representation != "SQ":
-        logger.warning(" "*(indent+0) + "DICOM ContrastBolusAgentSequence tag has an unknown format")
-        return None
-
-    assert isinstance(value, Sequence)
-
-    return value
-
-
-#
-# Edwin 2026-08-11
-# ToDo: Not finished yet
-def get_real_world_value_mapping_sequence_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> Sequence|None:
-    """
-    Returns the list of Datasets in the DICOM Real World Value Mapping Sequence tag
-    Parameters:
-        - dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-        - context: The Context object that holds the data_store, logger and other relevant information
-        - indent: The indentation level for logging (default is 0)
-    """
-
-    # Keyword:              RealWorldValueMappingSequence
-    # Tag:                  (0040,9096)
-    # Value Representation: Sequence (SQ)
-    # Type:	                Optional (3)
-    # Value Multiplicity:   1
-
-    # Check
-    assert isinstance(dataset, Dataset)
-    assert isinstance(context, Context)
-    assert isinstance(indent,int) and indent>=0
-
-    # logger = context.logger
-
-    # # Get the DataElement
-    # sequence = dataset.get("DeidentificationMethodCodeSequence", None)
-    # data_element = dataset["DeidentificationMethodCodeSequence"]
-
-    # if data_element is None:
-    #     logger.debug(" "*(indent+0) + "DICOM RealWorldValueMappingSequence tag was not found")
-    #     return None
-
-    # # Get the Value Multiplicity
-    # value_multiplicity = data_element.VM
-
-    # # Get the Value Representation
-    # value_representation = data_element.VR
-
-    # # Get the value
-    # value = data_element.value
-
-    # # Check if it is empty
-    # if value_multiplicity == 0 or value is None:
-    #     logger.debug(" "*(indent+0) + "DICOM RealWorldValueMappingSequence tag value was not provided")
-    #     return None
-    
-    # # It should be a single-valued tag, a Sequence
-    # if value_multiplicity != 1 or not isinstance(value, Sequence) or value_representation != "SQ":
-    #     logger.warning(" "*(indent+0) + "DICOM RealWorldValueMappingSequence tag has an unknown format")
-    #     return None
-
-    # return value
-
-
-# -----------------------------------------------------------------------------------------------------------------
-# Unused Functions
-# -----------------------------------------------------------------------------------------------------------------
-
-# 
-# Edwin 2025-05-13: Not Used
-#
-# ToDo by Edwin:
-#  - Doesn't work as it is in a sequence
-#
-# def to_do_get_frame_acquisition_datetime_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str | None:
-#     """
-#     Returns the value of the DICOM FrameAcquisitionDateTime tag
-#         dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-#     """
-
-#     # Keyword:              FrameAcquisitionDateTime
-#     # Value Representation: Date Time (DT)
-#     # Type:	                Conditionally Required (1C)
-#     # Value Multiplicity:   1
-
-#     # Check
-#     assert isinstance(dataset, Dataset)
-#     assert isinstance(context, Context)
-#     assert isinstance(indent,int) and indent>=0
-
-#     logger = context.logger
-
-#     # Set initial value
-#     frame_acquisition_datetime_str = None
-
-#     if "FrameAcquisitionDateTime" in dataset:
-
-#         # Get the DataElement
-#         data_element = dataset["FrameAcquisitionDateTime"]
-
-#         # Get the value
-#         value = data_element.value
-        
-#         # Get the Value Multiplicity
-#         value_multiplicity = data_element.VM
-        
-#         # Check if it is empty
-#         if value_multiplicity == 0 or value is None:
-#             logger.debug(" "*(indent+0) + "DICOM FrameAcquisitionDateTime tag value is not provided")
-        
-#         # It should be a single-valued tag, a string
-#         elif value_multiplicity == 1 and isinstance(value, str):
-
-#             # Should already be str and remove whitespace
-#             frame_acquisition_datetime_str = value.strip()
-
-#             # Check if value is not empty
-#             if len(frame_acquisition_datetime_str) == 0:
-#                 logger.debug(" "*(indent+0) + "DICOM FrameAcquisitionDateTime tag contains only whitespace.")
-#                 frame_acquisition_datetime_str = None
-
-#         else:
-#             logger.error(" "*(indent+0) + "DICOM FrameAcquisitionDateTime tag has unknown format")
-#             raise ValueError("DICOM FrameAcquisitionDateTime tag has unknown format")
-
-#     return frame_acquisition_datetime_str
-
-# 
-# Edwin 2025-05-13: Not Used
-#
-# ToDo by Edwin:
-#  - Doesn't work as it is in a sequence
-#
-# def to_do_get_frame_type_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> list | None:
-#     """
-#     Returns a list with value_set values corresponding to values of the DICOM FrameType tag
-#         dataset is the DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
-#     """
-
-#     # Keyword:              FrameType
-#     # Value Representation: Code String (CS)
-#     # Type:	                Required (1)
-#     # Value Multiplicity:   4-5
-
-#     # Check
-#     assert isinstance(dataset, Dataset)
-#     assert isinstance(context, Context)
-#     assert isinstance(indent,int) and indent>=0
-
-#     logger = context.logger
-
-#     # Set initial value
-#     frame_type_list = None
-
-#     if "FrameType" in dataset:
-
-#         # Get the DataElement
-#         data_element = dataset["FrameType"]
-
-#         # Get the value
-#         value = data_element.value
-        
-#         # Get the Value Multiplicity
-#         value_multiplicity = data_element.VM
-        
-#         # Check if it is empty
-#         if value_multiplicity == 0 or value is None:
-#             logger.debug(" "*(indent+0) + "DICOM FrameType tag value is not provided")
-
-#         # It should be a multi-valued tag
-#         elif value_multiplicity >= 4 and isinstance(value, pydicom.multival.MultiValue):
-
-#             # Set initial value
-#             frame_type_list = []
-
-#             # For each value in the multi-value list
-#             for value_item in value:
-
-#                 # Set initial value
-#                 valueset_value_str = None
-
-#                 if isinstance(value_item, str):
-
-#                     # Should already be a string, remove whitespace
-#                     frame_type_str = value_item.strip()
-
-#                     # Check if value is not empty
-#                     if len(frame_type_str) > 0:
-
-#                         # Convert to upper case
-#                         frame_type_str_upper_case = frame_type_str.upper()
-
-#                         # Check if it is a know SPHN ImagingSeries_type
-#                         if frame_type_str_upper_case in Omniscient.sphn_imaging_frame_type_value_set_dict:
-
-#                             # Get the ValueSet value
-#                             valueset_value_str = Omniscient.sphn_imaging_frame_type_value_set_dict[frame_type_str_upper_case]
-
-#                         else:
-#                             logger.debug(" "*(indent+0) + f"DICOM FrameType tag value: '{frame_type_str}' not in the SPHN ImagingSeries_type list (ValueSet).")
-#                             # raise ValueError(f"DICOM FrameType tag value: '{image_type_str}' not in the SPHN ImagingSeries_type list (ValueSet).")
-#                     else:
-#                         logger.debug(" "*(indent+0) + "DICOM FrameType tag contains values that are only whitespace.")
-#                 else:
-#                     logger.error(" "*(indent+0) + "DICOM FrameType tag has unknown format")
-#                     raise TypeError("DICOM FrameType tag has unknown format")
-                
-#                 # Add to the list
-#                 frame_type_list.append(valueset_value_str)
-
-#         else:
-#             logger.error(" "*(indent+0) + "DICOM FrameType tag has unknown format")
-#             raise TypeError("DICOM FrameType tag has unknown format")
-
-#     else:
-#         logger.error(" "*(indent+0) + "DICOM FrameType tag is Required (1), but not found")
-#         raise ValueError("DICOM FrameType tag value is Required (1), but not found")
-
-#     return frame_type_list
