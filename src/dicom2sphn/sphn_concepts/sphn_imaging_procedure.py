@@ -42,7 +42,7 @@ class SPHNImagingProcedure(SPHNConcept):
     has_subject_pregnancy_status_code: SPHNCode|None=None               # (0:1) SPHN Code or SPHN Terminology
     has_intent: SPHNIntent|None=None                                    # (0:1) SPHN Intent                 # Not Implemented
     
-    has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)        # Not Implemented
+    has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)
     has_code_list: list[SPHNCode]                                       # (1:n) SPHN Code or SPHN Terminology (list)
     has_imaging_series_list: list[SPHNImagingSeries]|None=None          # (0:n) SPHN ImagingSeries (list)
 
@@ -150,7 +150,7 @@ class SPHNImagingProcedure(SPHNConcept):
 
     #
     # Edwin 2026-08-05
-    # (Not used)
+    #
     def add_body_site(self, body_site: SPHNBodySite) -> None:
         """ 
         Adds the body_site to the list

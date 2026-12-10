@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .api_users import DatabaseAPIUser, DicomwebAPIUser, OrthancRestAPIUser
 from .data_store import DataStore
 from .protocols import LoggerProtocol
+from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_schema_graph import SPHNSchemaGraph
 
 
@@ -20,6 +21,8 @@ class Context(BaseModel):
     logger: LoggerProtocol = Field(..., description="Logger for the application")
     
     sphn_schema: SPHNSchemaGraph | None = Field(None, description="SPHN RDF schema graph")
+
+    snomed_ct: SNOMEDCTTerminology | None = Field(None, description="SNOMED CT terminology (concept hierarchy), None if not configured")
 
     data_store: DataStore | None = Field(None, description="Data store for storing collected data")
 

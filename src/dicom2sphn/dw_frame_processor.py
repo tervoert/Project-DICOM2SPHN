@@ -83,7 +83,7 @@ class DWFrameProcessor:
         assert data_store.sphn_schema is not None
         assert sop_class_uid is not None
 
-        # Merge the ImageType, Shared FrameType and PerFrame FrameType SPHN ImagingFrame_type ValueSet members (unique values only)
+        # The SPHN ImagingFrame_type ValueSet members: from the Shared and PerFrame FrameType when available, otherwise from the ImageType
         self._merge_imagingframe_type_lists(context, indent=indent+4)
 
         # ToDo: Edwin: Currently SPHN only allows one contrast agent administration event per imaging frame, change with the new SPHN schema version
@@ -107,7 +107,7 @@ class DWFrameProcessor:
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = None,
-                has_anatomical_projection = None,
+                has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
                         and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None
@@ -130,7 +130,7 @@ class DWFrameProcessor:
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = None,
-                has_anatomical_projection = None,
+                has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
                         and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None
@@ -152,7 +152,7 @@ class DWFrameProcessor:
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = None,
-                has_anatomical_projection = None,
+                has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_radiopharmaceutical_administration_event = data_store.sphn_radiopharmaceutical_administration_event_list[0] \
                     if data_store.sphn_radiopharmaceutical_administration_event_list is not None \
                         and len(data_store.sphn_radiopharmaceutical_administration_event_list) > 0 else None
@@ -187,7 +187,7 @@ class DWFrameProcessor:
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = None,
-                has_anatomical_projection = None,
+                has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
                         and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None
@@ -205,7 +205,7 @@ class DWFrameProcessor:
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = None,
-                has_anatomical_projection = None
+                has_anatomical_projection = data_store.sphn_anatomical_projection
             )
 
         # Add the SPHN ImagingFrame to the DataStore
@@ -236,8 +236,12 @@ class DWFrameProcessor:
     #
     def _merge_imagingframe_type_lists(self, context: Context, indent: int=0) -> None:
         """
-        Merges the SPHN ImagingFrame_type ValueSet members found in the DICOM ImageType, Shared FrameType and PerFrame FrameType
-        tags into data_store.sphn_imagingframe_type_valueset_member_list (unique values only, None when empty)
+        Sets data_store.sphn_imagingframe_type_valueset_member_list (unique values only, None when empty) for the current frame:
+            - the SPHN ImagingFrame_type ValueSet members of the DICOM Shared and PerFrame FrameType, when a FrameType was found
+              (None when none of its values could be converted),
+            - otherwise the SPHN ImagingFrame_type ValueSet members of the DICOM ImageType of the instance.
+        The ImageType of an enhanced multi-frame instance summarizes all its frames (e.g. MIXED),
+            the FrameType describes the frame itself.
         Parameters:
             - context: The Context object that holds the data_store, logger and other relevant information
             - indent: The indentation level for logging (default is 0)
@@ -250,13 +254,22 @@ class DWFrameProcessor:
         logger = context.logger
         data_store = context.data_store
 
-        merged_type_list: list[str] = []
-
-        for type_list in (
-            data_store.image_types_sphn_valueset_members_list,
+        frame_type_lists = (
             data_store.shared_frame_types_sphn_valuesset_members_list,
             data_store.perframe_frame_types_sphn_valuesset_members_list,
-        ):
+        )
+
+        # The FrameType is used when it was found, even if none of its values could be converted (the frame then has no type)
+        if data_store.shared_frame_type_found or data_store.perframe_frame_type_found:
+            selected_type_lists = frame_type_lists
+            logger.debug(" "*(indent+0) + "Using the SPHN ImagingFrame_type ValueSet members of the Shared and PerFrame FrameType")
+        else:
+            selected_type_lists = (data_store.image_types_sphn_valueset_members_list,)
+            logger.debug(" "*(indent+0) + "No FrameType found: using the SPHN ImagingFrame_type ValueSet members of the ImageType")
+
+        merged_type_list: list[str] = []
+
+        for type_list in selected_type_lists:
             if type_list is None:
                 continue
 

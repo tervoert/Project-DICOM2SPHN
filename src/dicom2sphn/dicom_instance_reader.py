@@ -6,16 +6,29 @@ dicom_instance_reader.py:
 """
 
 import itertools
+from collections.abc import Mapping
 
 import numpy as np
 import pydicom
 from pydicom import Dataset
+from pydicom.sequence import Sequence
 
 from .context import Context
-from .data_converter import DataConverter
+from .data_converter import DataConverter, normalize_dicom_term
+from .dicom_code_sequence_tags_reader import (
+    get_code_meaning_from_dicom,
+    get_code_value_from_dicom,
+    get_coding_scheme_designator_from_dicom,
+)
 from .dicom_contrast_bolus_module_reader import process_dicom_contrast_information
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
-from .sphn_concepts.sphn_body_site import SPHNBodySite
+from .dicom_series_reader import (
+    convert_patient_equipment_relationship_code_sequence_to_codes,
+    convert_patient_gantry_relationship_code_sequence_to_codes,
+    get_patient_equipment_relationship_code_sequence_from_dicom,
+    get_patient_gantry_relationship_code_sequence_from_dicom,
+    get_patient_position_from_dicom,
+)
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_data_compression_algorithm import SPHNDataCompressionAlgorithm
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
@@ -25,10 +38,12 @@ from .tools import (
     combine_dicom_date_and_time,
     complete_dicom_datetime,
     get_dicom_timezone,
+    get_lookup_coding_scheme_designator,
     is_clean_string,
     is_valid_string,
 )
 
+type CodeTuple = tuple[str, str, str]  # (coding scheme designator, code value, description) as used in the DataConverter dictionaries
 type SPHN_ImagingFrame_type_ValueSet_Member = str
 type SPHN_ImageFrame_content_qualification_ValueSet_Member = str
 
@@ -200,39 +215,35 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
-    # BodyPartExamined
-    # 
-    
+    #
+    # Body site: BodyPartExamined, Anatomic Region Sequence, Primary Anatomic Structure Sequence and Laterality
+    #
+
+    # Note:
+    #   Stored as codes in the data_store: the SPHN BodySites are created per frame in dicom_frame_reader.py
+    #   Enhanced multi-frame: the FrameAnatomySequence (0020,9071) in the Shared or PerFrame functional groups is read in dicom_frame_reader.py
+
     body_part_examined_term = get_body_part_examined_from_dicom(dataset, context, indent=indent+2)
 
     if body_part_examined_term is not None:
         logger.debug(" "*(indent+0) + f"BodyPartExamined term: '{body_part_examined_term}'")
+        data_store.instance_level_body_part_examined_code = convert_body_part_examined_term_to_code(body_part_examined_term, context, indent=indent+2)
 
-        sphn_body_site = create_sphn_body_site_for_body_part_examined_term(body_part_examined_term, context, indent=indent+2)
+    data_store.instance_level_anatomic_region_list = get_anatomy_code_list_from_dicom(
+        dataset, "AnatomicRegionSequence", "AnatomicRegionModifierSequence", context, indent=indent+2)
 
-        if sphn_body_site is None:
-            logger.debug(" "*(indent+0) + "SPHN BodySite could not be created for the given BodyPartExamined term")
-        else:
-            logger.debug(" "*(indent+0) + "SPHN BodySite created for the given BodyPartExamined term")
-            data_store.add_sphn_body_site_to_list(sphn_body_site, logger, indent=indent+2)
-            
-    
-    #
-    # Anatomic Region Sequence
-    #
+    data_store.instance_level_primary_anatomic_structure_list = get_anatomy_code_list_from_dicom(
+        dataset, "PrimaryAnatomicStructureSequence", "PrimaryAnatomicStructureModifierSequence", context, indent=indent+2)
 
-    # ToDo by Edwin:
-    #  - Not implemented yet
-    #  - Adds to the self.body_site_list
+    # The Image Laterality of the image, else the Laterality of the series (an ImageLaterality "U" (unpaired) is also used)
+    data_store.instance_level_laterality = get_laterality_from_dicom(dataset, "ImageLaterality", context, indent=indent+2)
+    if data_store.instance_level_laterality is None:
+        data_store.instance_level_laterality = get_laterality_from_dicom(dataset, "Laterality", context, indent=indent+2)
 
-    #
-    # Primary Anatomic Structure Sequence
-    #
-
-    # ToDo by Edwin:
-    #  - Not implemented yet
-    #  - Adds to the self.body_site_list
+    logger.debug(" "*(indent+0) + f"Instance level BodyPartExamined code: '{data_store.instance_level_body_part_examined_code}'" +
+                 f", anatomic regions: '{data_store.instance_level_anatomic_region_list}'" +
+                 f", primary anatomic structures: '{data_store.instance_level_primary_anatomic_structure_list}'" +
+                 f", laterality: '{data_store.instance_level_laterality}'")
 
     # -------------------------------------------------------------------------------------------------------------
 
@@ -324,14 +335,6 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     # -------------------------------------------------------------------------------------------------------------
 
-    #
-    # SPHN Anatomical Projection
-    #
-
-    # Not implemented
-
-    # -------------------------------------------------------------------------------------------------------------
-
     # 
     # Image Position (Patient)
     #
@@ -361,7 +364,10 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     #   Not available in CR, DX
     #   Available in CT, MR, PT, enhanced CT, enhanced MR, enhanced PT
 
-    image_orientation = get_image_orientation_from_dicom(dataset, context, indent=indent+2) 
+    image_orientation = get_image_orientation_from_dicom(dataset, context, indent=indent+2)
+
+    # Store for the SPHN AnatomicalProjection (the imaging plane is derived per frame in dicom_frame_reader.py)
+    data_store.instance_level_image_orientation = image_orientation
 
     if image_orientation is not None:
     
@@ -401,6 +407,142 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     else:
         logger.debug(" "*(indent+0) + "SliceLocation could not be calculated")
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # View Code Sequence and View Modifier Code Sequence (Anatomical Projection)
+    #
+
+    # Note:
+    #   Available in DX, MG, IO, CR (optional), CT, MR, PET, NM, US and others
+    #   The SPHN AnatomicalProjection is created per frame in dicom_frame_reader.py
+
+    view_code_sequence = get_view_code_sequence_from_dicom(dataset, context, indent=indent+2)
+
+    if view_code_sequence is not None:
+
+        view_code_item = view_code_sequence[0]
+
+        data_store.instance_level_view_code = convert_code_sequence_item_to_code(
+            view_code_item, DataConverter.dicom_view_code_dict, "ViewCodeSequence", context, indent=indent+2)
+
+        view_modifier_code_sequence = get_view_modifier_code_sequence_from_dicom(view_code_item, context, indent=indent+2)
+
+        if view_modifier_code_sequence is not None:
+
+            view_modifier_code_list = []
+
+            for view_modifier_code_item in view_modifier_code_sequence:
+                code = convert_code_sequence_item_to_code(
+                    view_modifier_code_item, DataConverter.dicom_view_modifier_code_dict, "ViewModifierCodeSequence", context, indent=indent+2)
+                if code is not None and code not in view_modifier_code_list:
+                    view_modifier_code_list.append(code)
+
+            data_store.instance_level_view_modifier_code_list = view_modifier_code_list if len(view_modifier_code_list) > 0 else None
+
+    logger.debug(" "*(indent+0) + f"Instance level view code: '{data_store.instance_level_view_code}'" +
+                 f", view modifier codes: '{data_store.instance_level_view_modifier_code_list}'")
+
+    #
+    # View Position (Anatomical Projection)
+    #
+
+    # Note:
+    #   Available in CR and DX: the ViewCodeSequence replaces the function of the ViewPosition
+
+    view_position = get_view_position_from_dicom(dataset, context, indent=indent+2)
+
+    if view_position is not None:
+
+        data_store.instance_level_view_position_code = DataConverter.dicom_view_position_dict.get(view_position.upper(), None)
+
+        if data_store.instance_level_view_position_code is None:
+            logger.warning(" "*(indent+0) + f"DICOM ViewPosition: '{view_position}' could not be mapped to a known code")
+
+    logger.debug(" "*(indent+0) + f"Instance level view position code: '{data_store.instance_level_view_position_code}'")
+
+    #
+    # Positioner Primary Angle and Positioner Secondary Angle (Anatomical Projection)
+    #
+
+    # Note:
+    #   The C-arm angles with respect to the patient: XA Positioner Module (XA, RF) and DX Positioning Module (Positioner Type CARM)
+    #   Not used for MG and Positioner Type MAMMOGRAPHIC: the same tags then have a different meaning (DICOM PS3.3 C.8.11.7)
+    #   Enhanced XA/XRF: the X-Ray Positioner Macro in the Shared or PerFrame functional groups is read in dicom_frame_reader.py
+
+    modality = dataset.get("Modality", None)
+    positioner_type = get_positioner_type_from_dicom(dataset, context, indent=indent+2)
+
+    data_store.instance_level_positioner_angles_applicable = \
+        modality != "MG" and positioner_type != "MAMMOGRAPHIC" and (modality in ("XA", "RF") or positioner_type == "CARM")
+
+    if data_store.instance_level_positioner_angles_applicable:
+
+        (
+            data_store.instance_level_positioner_primary_angle,
+            data_store.instance_level_positioner_secondary_angle
+        ) = get_positioner_angles_from_dicom(dataset, "Instance level", context, indent=indent+2)
+
+        # Multi-frame instances with a moving C-arm: the angles above apply to the first frame
+        if get_positioner_motion_from_dicom(dataset, context, indent=indent+2) == "DYNAMIC":
+            data_store.instance_level_positioner_primary_angle_increment_list = \
+                get_positioner_angle_increment_list_from_dicom(dataset, "PositionerPrimaryAngleIncrement", context, indent=indent+2)
+            data_store.instance_level_positioner_secondary_angle_increment_list = \
+                get_positioner_angle_increment_list_from_dicom(dataset, "PositionerSecondaryAngleIncrement", context, indent=indent+2)
+
+            logger.debug(" "*(indent+0) + "Positioner Motion: 'DYNAMIC'" +
+                         f", primary angle increments: '{data_store.instance_level_positioner_primary_angle_increment_list}'" +
+                         f", secondary angle increments: '{data_store.instance_level_positioner_secondary_angle_increment_list}'")
+    else:
+        logger.debug(" "*(indent+0) + f"Positioner angles are not used (Modality: '{modality}', Positioner Type: '{positioner_type}')")
+
+    #
+    # Column Angulation (Anatomical Projection: cranial or caudal modifier)
+    #
+
+    # Note:
+    #   The tilt of the X-ray beam of a column positioner: DX Positioning Module (Positioner Type COLUMN) and XRF Positioner Module (RF)
+    #   ColumnAngulation (0018,1450) is equipment-based: positive values are tilted towards the head of the table,
+    #   it is converted to the patient-based coordinate system with the head-first or feet-first position of the patient
+    #   Enhanced XA/XRF: the patient-based ColumnAngulationPatient (0018,9447) in the X-Ray Positioner Macro is read in dicom_frame_reader.py
+
+    data_store.instance_level_column_angulation_applicable = \
+        modality != "MG" and (positioner_type == "COLUMN" or (modality == "RF" and positioner_type is None))
+
+    if data_store.instance_level_column_angulation_applicable:
+
+        column_angulation = get_column_angulation_from_dicom(dataset, "ColumnAngulation", context, indent=indent+2)
+
+        if column_angulation is not None:
+
+            head_or_feet_first = get_patient_head_or_feet_first_from_dicom(dataset, context, indent=indent+2)
+
+            if head_or_feet_first == "HEAD":
+                data_store.instance_level_column_angulation = column_angulation
+            elif head_or_feet_first == "FEET":
+                data_store.instance_level_column_angulation = -column_angulation
+            else:
+                logger.debug(" "*(indent+0) + f"ColumnAngulation: '{column_angulation}' degrees is not used:" +
+                             " it is not known if the patient is positioned head-first or feet-first on the table")
+
+            logger.debug(" "*(indent+0) + f"Instance level column angulation (patient-based): '{data_store.instance_level_column_angulation}' degrees")
+
+    #
+    # Patient Orientation (Anatomical Projection)
+    #
+
+    # Note:
+    #   The patient directions of the rows and columns of the image, e.g. 'L\F' for a frontal chest radiograph
+    #   Mainly used in projection images (CR, DX, MG, XA, RF, IO, ...) that have no ImageOrientationPatient
+    #   Enhanced multi-frame: the PatientOrientationInFrameSequence (0020,9450) is read in dicom_frame_reader.py
+
+    data_store.instance_level_patient_orientation = get_patient_orientation_from_dicom(dataset, context, indent=indent+2)
+
+    if data_store.instance_level_patient_orientation is not None:
+        logger.debug(" "*(indent+0) + f"Instance level PatientOrientation: '{data_store.instance_level_patient_orientation}'")
+    else:
+        logger.debug(" "*(indent+0) + "PatientOrientation not defined")
 
     # -------------------------------------------------------------------------------------------------------------
 
@@ -598,11 +740,12 @@ def create_sphn_quantity_for_distance_in_mm(distance: float, context: Context, i
 
 
 #
-#  Edwin 2026-10-22
+#  Edwin 2026-10-22, changed 2026-12-10
 #
-def create_sphn_body_site_for_body_part_examined_term(body_part_examined_term: str, context: Context, indent: int=0) -> SPHNBodySite|None:
+def convert_body_part_examined_term_to_code(body_part_examined_term: str, context: Context, indent: int=0) -> CodeTuple|None:
     """
-    Returns an SPHN BodySite object with the corresponding SNOMED-CT code for the given BodyPartExamined term
+    Returns the SNOMED CT code (coding scheme designator, code value, description) for the given BodyPartExamined term
+        (DICOM PS3.16 Annex L), or None if the term is not known
     Parameters:
         - body_part_examined_term: The term obtained from the DICOM BodyPartExamined tag
         - context: The Context object that holds the data_store, logger and other relevant information
@@ -613,11 +756,18 @@ def create_sphn_body_site_for_body_part_examined_term(body_part_examined_term: s
     assert isinstance(context, Context)
     assert isinstance(indent,int) and indent>=0
 
-    sphn_schema = context.sphn_schema
     logger = context.logger
 
+    normalized_term = normalize_dicom_term(body_part_examined_term)
+
+    # The terms without a body structure (e.g. "PHANTOM") give no body site
+    if normalized_term in DataConverter.dicom_body_part_examined_terms_without_body_site_normalized_key:
+        logger.info(" "*(indent+0) + f"DICOM BodyPartExamined Term: '{body_part_examined_term}' is not a body structure, no body site is used")
+        return None
+
     # Check if it is in the dictionary and convert to a corresponding SNOMED-CT code
-    result = DataConverter.dicom_body_part_examined_terms_dict.get(body_part_examined_term.upper(), None)
+    # (using the normalized key, e.g. "ABDOMEN PELVIS" -> "abdomenpelvis")
+    result = DataConverter.dicom_body_part_examined_terms_dict_normalized_key.get(normalized_term, None)
 
     if result is None:
         logger.warning(" "*(indent+0) + f"DICOM BodyPartExamined Term: '{body_part_examined_term}' could not be converted to a corresponding code")
@@ -626,28 +776,275 @@ def create_sphn_body_site_for_body_part_examined_term(body_part_examined_term: s
     # Check if conversion is ok
     assert isinstance(result, tuple) and len(result) == 3
     assert all(is_valid_string(item) for item in result)
-    # ToDo: Check if it is a valid SNOMED-CT code
 
-    coding_scheme_designator = result[0]
-    code_value = result[1]
-    code_descr = result[2]
+    # SPHN BodySite: the code must be a body structure
+    if not is_valid_sphn_body_site_code(result, f"DICOM BodyPartExamined Term '{body_part_examined_term}'", context, indent=indent):
+        return None
 
-    sphn_code = SPHNCode(
-        sphn_schema=sphn_schema,
-        has_coding_system_and_version=coding_scheme_designator,
-        has_identifier=code_value,
-        has_name=code_descr
-    )
+    return result
 
-    # Laterality is not implemented
 
-    sphn_body_site = SPHNBodySite(
-        sphn_schema=sphn_schema,
-        has_code=sphn_code,
-        has_laterality=None
-        )
+#
+# Edwin 2026-12-10
+#
+def convert_anatomy_code_item_to_code(dataset: Dataset, sequence_name: str, context: Context, indent: int=0) -> CodeTuple|None:
+    """
+    Returns the SNOMED CT code (coding scheme designator, code value, description) of a DICOM anatomy code sequence item
+        (e.g. an AnatomicRegionSequence item), or None if it is not a SNOMED code:
+        - SNOMED CT ("SCT"): used as is
+        - SNOMED-RT ("SRT", or the retired "SNM3"): converted to SNOMED CT with DataConverter.snomed_rt_to_snomed_ct_dict
+        - other coding schemes: not used
+    The description is the DICOM Code Meaning.
+    Parameters:
+        - dataset: The DICOM code sequence item (Dataset)
+        - sequence_name: The name of the DICOM code sequence (for logging)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
 
-    return sphn_body_site
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert is_valid_string(sequence_name)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    coding_scheme_designator = get_coding_scheme_designator_from_dicom(dataset, context, indent=indent+2)
+    code_value = get_code_value_from_dicom(dataset, context, indent=indent+2)
+    code_meaning = get_code_meaning_from_dicom(dataset, context, indent=indent+2)
+
+    if coding_scheme_designator is None or code_value is None or code_meaning is None:
+        logger.warning(" "*(indent+0) + f"DICOM {sequence_name} item has no coding scheme designator, code value or code meaning")
+        return None
+
+    lookup_coding_scheme_designator = get_lookup_coding_scheme_designator(coding_scheme_designator)
+
+    if lookup_coding_scheme_designator == "SCT":
+        snomed_ct_code_value = code_value
+    elif lookup_coding_scheme_designator == "SRT":
+        snomed_ct_code_value = DataConverter.snomed_rt_to_snomed_ct_dict.get(code_value, None)
+        if snomed_ct_code_value is None:
+            logger.warning(" "*(indent+0) + f"DICOM {sequence_name} item SNOMED-RT code '{(coding_scheme_designator, code_value, code_meaning)}'" +
+                           " has no known SNOMED CT code")
+            return None
+    else:
+        logger.warning(" "*(indent+0) + f"DICOM {sequence_name} item code '{(coding_scheme_designator, code_value, code_meaning)}'" +
+                       " is not a SNOMED code and is not used")
+        return None
+
+    code = ("SNOMED", snomed_ct_code_value, f"| {code_meaning} |")
+    logger.debug(" "*(indent+0) + f"DICOM {sequence_name} item code '{(coding_scheme_designator, code_value, code_meaning)}' converted to: '{code}'")
+
+    # SPHN BodySite: the code must be a body structure
+    if not is_valid_sphn_body_site_code(code, f"DICOM {sequence_name} item", context, indent=indent):
+        return None
+
+    return code
+
+
+#
+# Edwin 2026-12-10
+#
+def is_valid_sphn_body_site_code(code: CodeTuple, source_name: str, context: Context, indent: int=0) -> bool:
+    """
+    Checks if the SNOMED CT code is valid for an SPHN BodySite: an active descendant of
+        SNOMED CT 123037004 | Body structure (body structure) |, checked with the SNOMED CT terminology (context.snomed_ct).
+    Returns True when no SNOMED CT terminology is configured (no check possible).
+    Parameters:
+        - code: The code (coding system, identifier, name), e.g. ("SNOMED", "818981001", "| Abdomen |")
+        - source_name: The source of the code (for logging), e.g. "DICOM AnatomicRegionSequence item"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Check
+    assert isinstance(code, tuple) and len(code) == 3
+    assert is_valid_string(source_name)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    snomed_ct = context.snomed_ct
+
+    if snomed_ct is None:
+        return True
+
+    code_value = code[1]
+
+    if not snomed_ct.has_concept(code_value):
+        context.logger.warning(" "*(indent+0) + f"{source_name} code '{code}' is not an active SNOMED CT concept" +
+                               f" (SNOMED CT version {snomed_ct.get_version()}), no body site is used")
+        return False
+
+    if not snomed_ct.is_body_structure(code_value):
+        context.logger.warning(" "*(indent+0) + f"{source_name} code '{code}' ('{snomed_ct.get_label(code_value)}')" +
+                               " is not a body structure (SNOMED CT 123037004), no body site is used")
+        return False
+
+    return True
+
+
+#
+# Edwin 2026-12-10
+#
+def get_laterality_code_from_modifier_sequence(dataset: Dataset, modifier_sequence_keyword: str, context: Context, indent: int=0) -> CodeTuple|None:
+    """
+    Returns the SPHN Laterality code of the first laterality modifier (DICOM CID 244 Laterality) in the given modifier sequence
+        of an anatomy code sequence item (e.g. the AnatomicRegionModifierSequence of an AnatomicRegionSequence item),
+        or None if there is none. Other modifiers (e.g. "Upper", "Medial") are not a laterality and are not used.
+    Parameters:
+        - dataset: The DICOM anatomy code sequence item (Dataset)
+        - modifier_sequence_keyword: The keyword of the modifier sequence, e.g. "AnatomicRegionModifierSequence"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tags:                 (0008,2220) AnatomicRegionModifierSequence
+    #                       (0008,2230) PrimaryAnatomicStructureModifierSequence
+    # Value Representation: Sequence (SQ)
+    # Type:	                Optional (3)
+    # Value Multiplicity:   1 (one or more items)
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert modifier_sequence_keyword in ("AnatomicRegionModifierSequence", "PrimaryAnatomicStructureModifierSequence")
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get(modifier_sequence_keyword, None)
+    if value is None or (isinstance(value, Sequence) and len(value) == 0):
+        return None
+
+    if not isinstance(value, Sequence):
+        logger.warning(" "*(indent+0) + f"DICOM {modifier_sequence_keyword} tag has an unknown format")
+        return None
+
+    for item in value:
+        coding_scheme_designator = get_coding_scheme_designator_from_dicom(item, context, indent=indent+2)
+        code_value = get_code_value_from_dicom(item, context, indent=indent+2)
+        if coding_scheme_designator is None or code_value is None:
+            continue
+        laterality_code = DataConverter.dicom_laterality_modifier_code_dict.get(
+            (get_lookup_coding_scheme_designator(coding_scheme_designator), code_value), None)
+        if laterality_code is not None:
+            return laterality_code
+        logger.debug(" "*(indent+0) + f"DICOM {modifier_sequence_keyword} item '{(coding_scheme_designator, code_value)}' is not a laterality")
+
+    return None
+
+
+#
+# Edwin 2026-12-10
+#
+def get_anatomy_code_list_from_dicom(
+        dataset: Dataset,
+        sequence_keyword: str,
+        modifier_sequence_keyword: str,
+        context: Context,
+        indent: int=0
+    ) -> list[tuple[CodeTuple, CodeTuple|None]]|None:
+    """
+    Returns a list of (SNOMED CT body structure code, SPHN Laterality code or None) pairs for the items of a DICOM
+        AnatomicRegionSequence or PrimaryAnatomicStructureSequence, or None if not available or no item could be converted.
+    The laterality is taken from the laterality modifier of the item itself (e.g. AnatomicRegionModifierSequence "Left").
+    The dataset can be the instance level dataset or a FrameAnatomySequence item (enhanced multi-frame).
+    Parameters:
+        - dataset: The DICOM Dataset that contains the code sequence
+        - sequence_keyword: "AnatomicRegionSequence" or "PrimaryAnatomicStructureSequence"
+        - modifier_sequence_keyword: "AnatomicRegionModifierSequence" or "PrimaryAnatomicStructureModifierSequence"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tags:                 (0008,2218) AnatomicRegionSequence
+    #                       (0008,2228) PrimaryAnatomicStructureSequence
+    # Value Representation: Sequence (SQ)
+    # Type:	                Optional (3) in the General Image module, Required (1) in the General Anatomy Mandatory macro
+    # Value Multiplicity:   1 (one or more items)
+
+    # Note:
+    #   The codes are SNOMED CT codes (DICOM CID 4 Anatomic Region and others), legacy SNOMED-RT codes in older DICOM data
+
+    # Check
+    assert (sequence_keyword, modifier_sequence_keyword) in (
+        ("AnatomicRegionSequence", "AnatomicRegionModifierSequence"),
+        ("PrimaryAnatomicStructureSequence", "PrimaryAnatomicStructureModifierSequence"))
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get(sequence_keyword, None)
+    if value is None or (isinstance(value, Sequence) and len(value) == 0):
+        logger.debug(" "*(indent+0) + f"DICOM {sequence_keyword} tag was not found or empty")
+        return None
+
+    if not isinstance(value, Sequence):
+        logger.warning(" "*(indent+0) + f"DICOM {sequence_keyword} tag has an unknown format")
+        return None
+
+    code_list: list[tuple[CodeTuple, CodeTuple|None]] = []
+
+    for item in value:
+        code = convert_anatomy_code_item_to_code(item, sequence_keyword, context, indent=indent+2)
+        if code is None:
+            continue
+        laterality_code = get_laterality_code_from_modifier_sequence(item, modifier_sequence_keyword, context, indent=indent+2)
+        if (code, laterality_code) not in code_list:
+            code_list.append((code, laterality_code))
+
+    return code_list if len(code_list) > 0 else None
+
+
+#
+# Edwin 2026-12-10
+#
+def get_laterality_from_dicom(dataset: Dataset, keyword: str, context: Context, indent: int=0) -> str|None:
+    """
+    Returns the value of the DICOM Laterality, ImageLaterality or FrameLaterality tag: "L" (left), "R" (right), "B" (both)
+        or "U" (unpaired), or None if not available or unknown.
+    The value is converted to an SPHN Laterality code with DataConverter.dicom_laterality_dict ("U" has no SPHN Laterality).
+    "U" is returned (not None), so that an unpaired body part is not given the laterality of a less specific level.
+    Parameters:
+        - dataset: The DICOM Dataset that contains the tag (the instance level dataset or a FrameAnatomySequence item)
+        - keyword: "Laterality", "ImageLaterality" or "FrameLaterality"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tags:                 (0020,0060) Laterality          (General Series module: the laterality of a paired body part, R or L)
+    #                       (0020,0062) ImageLaterality     (e.g. DX, MG, IO: R, L, U unpaired or B both)
+    #                       (0020,9072) FrameLaterality     (FrameAnatomySequence of enhanced multi-frame: R, L, U or B)
+    # Value Representation: Code String (CS)
+    # Value Multiplicity:   1
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert keyword in ("Laterality", "ImageLaterality", "FrameLaterality")
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get(keyword, None)
+    if value is None or value == "":
+        logger.debug(" "*(indent+0) + f"DICOM {keyword} tag was not found or empty")
+        return None
+
+    if not isinstance(value, str):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword} tag has an unknown format")
+        return None
+
+    laterality_value = value.strip().upper()
+
+    if laterality_value not in ("L", "R", "B", "U"):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword}: '{value}' is not a known laterality")
+        return None
+
+    return laterality_value
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -739,8 +1136,9 @@ def convert_dicom_type_values_to_sphn_imagingframe_type_list(
             logger.debug(" "*(indent+0) + f"DICOM {keyword} tag value-item contains only whitespace")
             continue
 
-        # Convert to SPHN ImagingFrame_type ValueSet member (using lower case key)
-        type_value_set_member = DataConverter.dicom_image_and_frame_type_dict_lower_case_key.get(type_item.lower(), None)
+        # Convert to SPHN ImagingFrame_type ValueSet member (using the normalized key, e.g. "MAX_IP" -> "maxip")
+        type_value_set_member = DataConverter.dicom_image_and_frame_type_dict_normalized_key.get(
+            normalize_dicom_term(type_item), None)
 
         if type_value_set_member is None:
             logger.debug(" "*(indent+0) + f"DICOM {keyword} tag value-item: '{type_item}' could not be converted to a corresponding SPHN ImagingFrame_type ValueSet member.")
@@ -1824,3 +2222,570 @@ def get_image_orientation_from_dicom(dataset: Dataset, context: Context, indent:
         return None
 
     return ((row_x_value, row_y_value, row_z_value), (column_x_value, column_y_value, column_z_value))
+
+
+#
+# Edwin 2026-12-10
+#
+def get_patient_orientation_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> tuple[str, str] | None:
+    """
+    Returns the two values of the DICOM PatientOrientation tag (the patient directions of the rows and the columns of the image),
+        e.g. ('L', 'F'), or None if not available or not valid
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0020,0020)
+    # Keyword:              PatientOrientation
+    # Value Representation: Code String (CS)
+    # Type:	                Conditionally required (2C), (1) in some projection IODs (e.g. DX, MG)
+    # Value Multiplicity:   2
+
+    # Note:
+    #   The first value is the direction of the rows (from left to right), the second value the direction of the columns (from top to bottom)
+    #   Each value consists of one or more of the letters: A (anterior), P (posterior), R (right), L (left), H (head), F (foot),
+    #   the letters ordered by their contribution to the direction, e.g. 'LP' (oblique: mostly left and partly posterior)
+    #   Quadrupeds use other letters (e.g. CR, CD, D, V, ...): these are not supported
+    #   Also read from the PatientOrientationInFrameSequence (0020,9450) items of enhanced multi-frame instances
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("PatientOrientation", None)
+    if value is None or value == "" or (isinstance(value, pydicom.multival.MultiValue) and len(value) == 0):
+        logger.debug(" "*(indent+0) + "DICOM PatientOrientation tag was not found or empty")
+        return None
+
+    # It should be a multi-valued tag with 2 values
+    if not isinstance(value, pydicom.multival.MultiValue) or len(value) != 2 or \
+        not all(isinstance(item, str) for item in value):
+        logger.warning(" "*(indent+0) + f"DICOM PatientOrientation tag has an unknown format: '{value}'")
+        return None
+
+    orientation_values = tuple(str(item).strip().upper() for item in value)
+
+    for orientation_value in orientation_values:
+        # Only the letters A, P, R, L, H and F, each letter only once, and no opposite directions in the same value
+        if orientation_value == "" or \
+            any(letter not in "APRLHF" for letter in orientation_value) or \
+            len(set(orientation_value)) != len(orientation_value) or \
+            any(first in orientation_value and second in orientation_value for first, second in (("A", "P"), ("R", "L"), ("H", "F"))):
+            logger.warning(" "*(indent+0) + f"DICOM PatientOrientation tag has unknown or unsupported values: '{value}'")
+            return None
+
+    return (orientation_values[0], orientation_values[1])
+
+
+#
+# Edwin 2026-12-10
+#
+def get_view_code_sequence_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> Sequence|None:
+    """
+    Returns the DICOM ViewCodeSequence, or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0054,0220)
+    # Keyword:              ViewCodeSequence
+    # Value Representation: Sequence (SQ)
+    # Type:	                Optional (3) or Required (1/2) depending on the IOD (e.g. DX, MG, IO)
+    # Value Multiplicity:   1 (one item)
+
+    # Defined terms (SNOMED-CT): DICOM CID 26, 27, 4010, 4014 (depending on the IOD)
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("ViewCodeSequence", None)
+    if value is None or (isinstance(value, Sequence) and len(value) == 0):
+        logger.debug(" "*(indent+0) + "DICOM ViewCodeSequence tag was not found or empty")
+        return None
+
+    if not isinstance(value, Sequence):
+        logger.warning(" "*(indent+0) + "DICOM ViewCodeSequence tag has an unknown format")
+        return None
+
+    # Only a single item is permitted: use the first item
+    if len(value) > 1:
+        logger.warning(" "*(indent+0) + f"DICOM ViewCodeSequence tag has {len(value)} items, only the first item is used")
+
+    return value
+
+
+#
+# Edwin 2026-12-10
+#
+def get_view_modifier_code_sequence_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> Sequence|None:
+    """
+    Returns the DICOM ViewModifierCodeSequence nested in a ViewCodeSequence item, or None if not available
+    Parameters:
+        - dataset: The DICOM ViewCodeSequence item (Dataset)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0054,0222)
+    # Keyword:              ViewModifierCodeSequence
+    # Value Representation: Sequence (SQ)
+    # Type:	                Optional (3) or Required (2C) depending on the IOD
+    # Value Multiplicity:   1 (zero or more items)
+
+    # Location:
+    #   ViewCodeSequence > ViewModifierCodeSequence
+
+    # Defined terms (SNOMED-CT, DCM): DICOM CID 23, 4011, 4015 (depending on the IOD)
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("ViewModifierCodeSequence", None)
+    if value is None or (isinstance(value, Sequence) and len(value) == 0):
+        logger.debug(" "*(indent+0) + "DICOM ViewModifierCodeSequence tag was not found or empty")
+        return None
+
+    if not isinstance(value, Sequence):
+        logger.warning(" "*(indent+0) + "DICOM ViewModifierCodeSequence tag has an unknown format")
+        return None
+
+    return value
+
+
+#
+# Edwin 2026-12-10
+#
+def get_view_position_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
+    """
+    Returns the value of the DICOM ViewPosition tag, or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0018,5101)
+    # Keyword:              ViewPosition
+    # Value Representation: Code String (CS)
+    # Type:	                Optional (2) in CR, Required (2) in DX
+    # Value Multiplicity:   1
+
+    # Defined terms: AP, PA, LL, RL, RLD, LLD, RLO, LLO
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("ViewPosition", None)
+    if value is None or not isinstance(value, str) or len(value.strip()) == 0:
+        logger.debug(" "*(indent+0) + "DICOM ViewPosition tag was not found or empty")
+        return None
+
+    return value.strip()
+
+
+#
+# Edwin 2026-12-10
+#
+def convert_code_sequence_item_to_code(
+        dataset: Dataset,
+        mapping: Mapping[tuple[str, str], CodeTuple],
+        sequence_name: str,
+        context: Context,
+        indent: int=0
+    ) -> CodeTuple|None:
+    """
+    Returns the code corresponding to the code in a DICOM code sequence item (e.g. a ViewCodeSequence item),
+        mapped with the given mapping dictionary (e.g. DataConverter.dicom_view_code_dict), or None if it could not be mapped
+    Parameters:
+        - dataset: The DICOM code sequence item (Dataset)
+        - mapping: The mapping dictionary: (DICOM coding scheme designator, code value) -> (coding scheme designator, code value, description)
+        - sequence_name: The name of the DICOM code sequence (for logging)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(mapping, Mapping)
+    assert is_valid_string(sequence_name)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    # Get the coded info from DICOM
+    coding_scheme_designator = get_coding_scheme_designator_from_dicom(dataset, context, indent=indent+2)
+    code_value = get_code_value_from_dicom(dataset, context, indent=indent+2)
+    code_descr = get_code_meaning_from_dicom(dataset, context, indent=indent+2)
+
+    if coding_scheme_designator is None or code_value is None:
+        logger.debug(" "*(indent+0) + f"DICOM {sequence_name} item has no coding scheme designator or code value")
+        return None
+
+    # Map the DICOM code (older DICOM data may use "SNM3" instead of "SRT")
+    result = mapping.get((get_lookup_coding_scheme_designator(coding_scheme_designator), code_value), None)
+
+    if result is None:
+        logger.warning(" "*(indent+0) + f"DICOM {sequence_name} item code '{(coding_scheme_designator, code_value, code_descr)}' could not be mapped to a known code")
+        return None
+
+    assert isinstance(result, tuple) and len(result) == 3 and all(is_valid_string(item) for item in result)
+
+    logger.debug(" "*(indent+0) + f"Successfully mapped the DICOM coding: '{(coding_scheme_designator, code_value, code_descr)}' to the coding: '{result}'")
+
+    return result
+
+
+#
+# Edwin 2026-12-10
+#
+def get_positioner_type_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
+    """
+    Returns the value of the DICOM PositionerType tag (upper case), or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0018,1508)
+    # Keyword:              PositionerType
+    # Value Representation: Code String (CS)
+    # Type:	                Required (2) in DX Positioning, Required (1) in XA/XRF Acquisition (enhanced)
+    # Value Multiplicity:   1
+
+    # Defined terms: CARM, COLUMN, MAMMOGRAPHIC, PANORAMIC, CEPHALOSTAT, RIGID, NONE
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("PositionerType", None)
+    if value is None or not isinstance(value, str) or len(value.strip()) == 0:
+        logger.debug(" "*(indent+0) + "DICOM PositionerType tag was not found or empty")
+        return None
+
+    return value.strip().upper()
+
+
+#
+# Edwin 2026-12-10
+#
+def get_positioner_motion_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
+    """
+    Returns the value of the DICOM PositionerMotion tag (upper case), or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0018,1500)
+    # Keyword:              PositionerMotion
+    # Value Representation: Code String (CS)
+    # Type:	                Conditional (2C) in the XA Positioner Module: required if multi-frame
+    # Value Multiplicity:   1
+
+    # Defined terms: DYNAMIC, STATIC
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get("PositionerMotion", None)
+    if value is None or not isinstance(value, str) or len(value.strip()) == 0:
+        logger.debug(" "*(indent+0) + "DICOM PositionerMotion tag was not found or empty")
+        return None
+
+    return value.strip().upper()
+
+
+#
+# Edwin 2026-12-10
+#
+def get_positioner_angle_from_dicom(dataset: Dataset, keyword: str, minimum: float, maximum: float, context: Context, indent: int=0) -> float|None:
+    """
+    Returns the value of a DICOM positioner angle tag (PositionerPrimaryAngle or PositionerSecondaryAngle) in degrees,
+        or None if not available or not within the range [minimum, maximum]
+    Parameters:
+        - dataset: The DICOM Dataset that contains the tag (the instance level dataset or a PositionerPositionSequence item)
+        - keyword: The DICOM keyword of the tag: "PositionerPrimaryAngle" or "PositionerSecondaryAngle"
+        - minimum: The minimum allowed value in degrees
+        - maximum: The maximum allowed value in degrees
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert keyword in ("PositionerPrimaryAngle", "PositionerSecondaryAngle")
+    assert isinstance(minimum, float) and isinstance(maximum, float) and minimum < maximum
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get(keyword, None)
+    if value is None or (isinstance(value, str) and len(value.strip()) == 0):
+        logger.debug(" "*(indent+0) + f"DICOM {keyword} tag was not found or empty")
+        return None
+
+    try:
+        angle = float(value)
+    except (ValueError, TypeError):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword} tag value: '{value}' could not be converted to a float value")
+        return None
+
+    if not (minimum <= angle <= maximum):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword} tag value: '{angle}' is not within the range [{minimum}, {maximum}] degrees")
+        return None
+
+    return angle
+
+
+#
+# Edwin 2026-12-10
+#
+def get_positioner_angles_from_dicom(dataset: Dataset, level: str, context: Context, indent: int=0) -> tuple[float|None, float|None]:
+    """
+    Returns a tuple with the values (in degrees) of the DICOM PositionerPrimaryAngle and PositionerSecondaryAngle tags
+        (each None if not available) found directly in the given dataset.
+    The dataset can be the instance level dataset (XA Positioner Module, DX Positioning Module) or a PositionerPositionSequence item
+        of the Shared or PerFrame functional groups (Enhanced XA/XRF: X-Ray Positioner Macro).
+    Parameters:
+        - dataset: The DICOM Dataset that contains the DICOM DataElements (tags)
+        - level: A description of where the dataset comes from (used for logging), e.g. "Instance level"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0018,1510)
+    # Keyword:              PositionerPrimaryAngle
+    # Value Representation: Decimal String (DS)
+    # Value Multiplicity:   1
+    # Definition:           Position of the X-Ray Image Intensifier about the patient from the RAO to LAO direction
+    #                       where movement from RAO to vertical is positive (-180 to +180 degrees)
+
+    # Tag:                  (0018,1511)
+    # Keyword:              PositionerSecondaryAngle
+    # Value Representation: Decimal String (DS)
+    # Value Multiplicity:   1
+    # Definition:           Position of the X-Ray Image Intensifier about the patient from the CAU to CRA direction
+    #                       where movement from CAU to vertical is positive (-90 to +90 degrees)
+
+    # Note:
+    #   The angles are defined with respect to the patient (DICOM PS3.3 C.8.7.5.1.2):
+    #   0 and 0 degrees: the patient faces the image intensifier (detector),
+    #   primary +90: the patient's left hand side (LAO), primary -90: the patient's right hand side (RAO),
+    #   secondary +90: the cranial direction
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert is_valid_string(level)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    primary_angle = get_positioner_angle_from_dicom(dataset, "PositionerPrimaryAngle", -180.0, 180.0, context, indent=indent)
+    secondary_angle = get_positioner_angle_from_dicom(dataset, "PositionerSecondaryAngle", -90.0, 90.0, context, indent=indent)
+
+    logger.debug(" "*(indent+0) + f"{level} PositionerPrimaryAngle: '{primary_angle}' degrees" +
+                 f", PositionerSecondaryAngle: '{secondary_angle}' degrees")
+
+    return (primary_angle, secondary_angle)
+
+
+#
+# Edwin 2026-12-10
+#
+def get_positioner_angle_increment_list_from_dicom(dataset: Dataset, keyword: str, context: Context, indent: int=0) -> list[float]|None:
+    """
+    Returns the values (in degrees) of a DICOM positioner angle increment tag as a list, or None if not available
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - keyword: The DICOM keyword of the tag: "PositionerPrimaryAngleIncrement" or "PositionerSecondaryAngleIncrement"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0018,1520) PositionerPrimaryAngleIncrement, (0018,1521) PositionerSecondaryAngleIncrement
+    # Value Representation: Decimal String (DS)
+    # Type:	                Conditional (2C): required if PositionerMotion is DYNAMIC
+    # Value Multiplicity:   1-n
+
+    # Note (DICOM PS3.3 C.8.7.5.1.3):
+    #   Either a single value: the average angular change per frame,
+    #   or one value per frame: the offsets from the (initial) PositionerPrimaryAngle or PositionerSecondaryAngle
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert keyword in ("PositionerPrimaryAngleIncrement", "PositionerSecondaryAngleIncrement")
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get(keyword, None)
+    if value is None or (isinstance(value, str) and len(value.strip()) == 0):
+        logger.debug(" "*(indent+0) + f"DICOM {keyword} tag was not found or empty")
+        return None
+
+    values = value if isinstance(value, pydicom.multival.MultiValue) else [value]
+
+    try:
+        increment_list = [float(item) for item in values]
+    except (ValueError, TypeError):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword} tag values could not be converted to float values")
+        return None
+
+    return increment_list if len(increment_list) > 0 else None
+
+
+#
+# Edwin 2026-12-10
+#
+def get_column_angulation_from_dicom(dataset: Dataset, keyword: str, context: Context, indent: int=0) -> float|None:
+    """
+    Returns the value of a DICOM column angulation tag (ColumnAngulation or ColumnAngulationPatient) in degrees,
+        or None if not available or not within the range -90 to +90 degrees
+    Parameters:
+        - dataset: The DICOM Dataset that contains the tag (the instance level dataset or a PositionerPositionSequence item)
+        - keyword: The DICOM keyword of the tag: "ColumnAngulation" or "ColumnAngulationPatient"
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Tag:                  (0018,1450)
+    # Keyword:              ColumnAngulation
+    # Value Representation: Decimal String (DS)
+    # Type:	                Optional (3) in the DX Positioning Module (only meaningful if Positioner Type is COLUMN) and the XRF Positioner Module
+    # Value Multiplicity:   1
+    # Definition:           Angle of the X-Ray beam in degree relative to an orthogonal axis to the detector plane.
+    #                       Positive values indicate that the tilt is toward the head of the table (equipment-based coordinate system)
+
+    # Tag:                  (0018,9447)
+    # Keyword:              ColumnAngulationPatient
+    # Value Representation: Floating Point Single (FL)
+    # Type:	                Conditional (1C) in the X-Ray Positioner Macro: required if Positioner Type is COLUMN
+    # Value Multiplicity:   1
+    # Definition:           Angle of the X-Ray beam in degree relative to an orthogonal axis to the detector plane.
+    #                       Positive values indicate that the tilt is towards the head of the patient (patient-based coordinate system)
+
+    # Note:
+    #   The detector plane is assumed to be parallel to the table plane
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert keyword in ("ColumnAngulation", "ColumnAngulationPatient")
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    value = dataset.get(keyword, None)
+    if value is None or (isinstance(value, str) and len(value.strip()) == 0):
+        logger.debug(" "*(indent+0) + f"DICOM {keyword} tag was not found or empty")
+        return None
+
+    try:
+        angle = float(value)
+    except (ValueError, TypeError):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword} tag value: '{value}' could not be converted to a float value")
+        return None
+
+    if not (-90.0 <= angle <= 90.0):
+        logger.warning(" "*(indent+0) + f"DICOM {keyword} tag value: '{angle}' is not within the range [-90, 90] degrees")
+        return None
+
+    logger.debug(" "*(indent+0) + f"DICOM {keyword}: '{angle}' degrees")
+
+    return angle
+
+
+#
+# Edwin 2026-12-10
+#
+def get_patient_head_or_feet_first_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> str|None:
+    """
+    Returns "HEAD" if the patient is positioned head-first on the table, "FEET" if feet-first, or None if not known (or contradictory).
+    The position is taken from the DICOM PatientPosition (e.g. "HFS", "FFP", "HFV"), and otherwise from the
+        PatientGantryRelationshipCodeSequence and PatientEquipmentRelationshipCodeSequence (headfirst, feet-first)
+    Parameters:
+        - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Check
+    assert isinstance(dataset, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+
+    #
+    # PatientPosition: "HF..." or "FF..."
+    #
+
+    patient_position = get_patient_position_from_dicom(dataset, context, indent=indent+2)
+
+    if patient_position is not None:
+        if patient_position.upper().startswith("HF"):
+            logger.debug(" "*(indent+0) + f"Patient is positioned head-first (PatientPosition: '{patient_position}')")
+            return "HEAD"
+        if patient_position.upper().startswith("FF"):
+            logger.debug(" "*(indent+0) + f"Patient is positioned feet-first (PatientPosition: '{patient_position}')")
+            return "FEET"
+
+    #
+    # PatientGantryRelationshipCodeSequence and PatientEquipmentRelationshipCodeSequence: headfirst or feet-first
+    #
+
+    code_list: list[CodeTuple] = []
+
+    gantry_relationship_sequence = get_patient_gantry_relationship_code_sequence_from_dicom(dataset, context, indent=indent+2)
+    if gantry_relationship_sequence is not None:
+        code_list += convert_patient_gantry_relationship_code_sequence_to_codes(gantry_relationship_sequence, context, indent=indent+2)
+
+    equipment_relationship_sequence = get_patient_equipment_relationship_code_sequence_from_dicom(dataset, context, indent=indent+2)
+    if equipment_relationship_sequence is not None:
+        code_list += convert_patient_equipment_relationship_code_sequence_to_codes(equipment_relationship_sequence, context, indent=indent+2)
+
+    head_first = DataConverter._patient_position_head_first in code_list
+    feet_first = DataConverter._patient_position_feet_first in code_list
+
+    if head_first and not feet_first:
+        logger.debug(" "*(indent+0) + "Patient is positioned head-first (Patient Gantry/Equipment Relationship Code Sequence)")
+        return "HEAD"
+    if feet_first and not head_first:
+        logger.debug(" "*(indent+0) + "Patient is positioned feet-first (Patient Gantry/Equipment Relationship Code Sequence)")
+        return "FEET"
+
+    logger.debug(" "*(indent+0) + "Not known if the patient is positioned head-first or feet-first")
+    return None

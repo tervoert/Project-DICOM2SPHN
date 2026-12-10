@@ -10,6 +10,39 @@ from typing import ClassVar, ReadOnly
 
 
 #
+# Edwin 2026-12-10
+#
+def normalize_dicom_term(term: str) -> str:
+    """
+    Returns the DICOM term in lower case, without spaces, underscores and hyphens,
+        so that the different spellings of the same term match, e.g.:
+        - ImageType or FrameType: "MAX_IP" (DICOM) and "Max IP" (DataConverter key) both become "maxip",
+          and "COLOR_M_MODE" and "Color M-Mode" both become "colormmode"
+        - BodyPartExamined: "ABDOMEN PELVIS", "ABDOMEN_PELVIS" and "ABDOMENPELVIS" (DataConverter key) all become "abdomenpelvis"
+    Parameters:
+        - term: The DICOM term, e.g. an ImageType, FrameType or BodyPartExamined value
+    """
+    return re.sub(r"[\s_-]", "", term.lower())
+
+
+#
+# Edwin 2026-12-10
+#
+def _get_pydicom_snomed_rt_to_snomed_ct_mapping() -> Mapping[str, str]:
+    """
+    Returns the official DICOM mapping of the legacy SNOMED-RT identifiers to SNOMED CT identifiers included in pydicom,
+        e.g. "T-D3000" -> "51185008", or an empty mapping if it is not available
+    """
+    try:
+        # A private pydicom module (pydicom 2.0 and later)
+        from pydicom.sr._snomed_dict import mapping
+
+        return dict(mapping["SRT"])
+    except (ImportError, KeyError, TypeError):
+        return {}
+
+
+#
 # Edwin 2026-09-25
 #
 class DataConverter:
@@ -369,6 +402,297 @@ class DataConverter:
     }
 
     #
+    # Anatomical Projection
+    #
+
+    # Related attribute tags:
+    # - ViewCodeSequence (0054,0220)                (DICOM CID 26, 27, 4010, 4014)
+    # - ViewModifierCodeSequence (0054,0222)        (DICOM CID 23, 4011, 4015), nested in a ViewCodeSequence item
+    # - ViewPosition (0018,5101)                    (DICOM defined terms for CR and DX, e.g. "AP", "PA", "LL")
+    # - ImageOrientationPatient (0020,0037)         (used to derive the imaging plane: axial, coronal or sagittal)
+    # Links:
+    # - DICOM CID 26:   https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_26.html
+    # - DICOM CID 27:   https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_27.html
+    # - DICOM CID 4010: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4010.html
+    # - DICOM CID 4014: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4014.html
+    # - DICOM CID 23:   https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_23.html
+    # - DICOM CID 4011: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4011.html
+    # - DICOM CID 4015: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4015.html
+    # - DICOM ViewPosition: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.html#table_C.8-1
+
+    # A dictionary mapping DICOM coded views (ViewCodeSequence) to SNOMED-CT codes for the SPHN AnatomicalProjection has_code property
+    # Key: Tuple of DICOM coding scheme designator and code value (e.g., ("SCT", "399348003")),
+    #      including the legacy SNOMED-RT codes (e.g., ("SRT", "R-10206")) used in older DICOM data
+    # Value: Tuple of coding scheme designator, code value, and description (e.g., ("SNOMED", "399348003", "| antero-posterior |"))
+    # Note: The descriptions are the DICOM Code Meanings (DICOM PS3.16 2026e), not the SNOMED-CT Fully Specified Names
+    # Note: Allowed SPHN AnatomicalProjection codes: descendants of SNOMED-CT 260419006 | Projection (qualifier value) |,
+    #       103339001 | Long axis (qualifier value) |, 103340004 | Short axis (qualifier value) |, 24422004 | Axial (qualifier value) |,
+    #       30730003 | Sagittal (qualifier value) |, 32185000 | Lateral decubitus position (finding) |,
+    #       62824007 | Transverse (qualifier value) | and 81654009 | Coronal (qualifier value) |
+    # Note: Not converted, as they are not projections:
+    #       - CID 4010 SCT 119376003 "tissue specimen" (G-8300) and CID 4014 SCT 127457009 "tissue specimen from breast" (G-8310)
+    #       - CID 26 SCT 49370004 "Lateral" (G-A104): a lateral direction qualifier value, not a descendant of 260419006 | Projection |
+    # Note: The retired SNOMED-RT codes of older DICOM versions without a SNOMED-CT code (e.g. G-5200 Antero-posterior) are not converted
+    dicom_view_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+        # CID 26
+        ("SCT", "81654009"):      ("SNOMED", "81654009", "| Coronal |"),                                # DICOM: "Coronal"
+        ("SRT", "G-A138"):        ("SNOMED", "81654009", "| Coronal |"),                                # DICOM: "Coronal"
+        ("SCT", "30730003"):      ("SNOMED", "30730003", "| Sagittal |"),                               # DICOM: "Sagittal"
+        ("SRT", "G-A145"):        ("SNOMED", "30730003", "| Sagittal |"),                               # DICOM: "Sagittal"
+        ("SCT", "24422004"):      ("SNOMED", "24422004", "| Axial |"),                                  # DICOM: "Axial"
+        ("SRT", "G-A147"):        ("SNOMED", "24422004", "| Axial |"),                                  # DICOM: "Axial"
+        ("SCT", "399108003"):     ("SNOMED", "399108003", "| Right anterior oblique |"),                # DICOM: "Right anterior oblique"
+        ("SRT", "G-5206"):        ("SNOMED", "399108003", "| Right anterior oblique |"),                # DICOM: "Right anterior oblique"
+        ("SCT", "399074003"):     ("SNOMED", "399074003", "| Left anterior oblique |"),                 # DICOM: "Left anterior oblique"
+        ("SRT", "G-5207"):        ("SNOMED", "399074003", "| Left anterior oblique |"),                 # DICOM: "Left anterior oblique"
+        ("SCT", "399075002"):     ("SNOMED", "399075002", "| Right posterior oblique |"),               # DICOM: "Right posterior oblique"
+        ("SRT", "G-5208"):        ("SNOMED", "399075002", "| Right posterior oblique |"),               # DICOM: "Right posterior oblique"
+        ("SCT", "399136008"):     ("SNOMED", "399136008", "| Left posterior oblique |"),                # DICOM: "Left posterior oblique"
+        ("SRT", "G-5209"):        ("SNOMED", "399136008", "| Left posterior oblique |"),                # DICOM: "Left posterior oblique"
+        ("SCT", "399089007"):     ("SNOMED", "399089007", "| Oblique axial |"),                         # DICOM: "Oblique axial"
+        ("SRT", "G-5210"):        ("SNOMED", "399089007", "| Oblique axial |"),                         # DICOM: "Oblique axial"
+        ("SCT", "399273000"):     ("SNOMED", "399273000", "| Sagittal-oblique axial |"),                # DICOM: "Sagittal-oblique axial"
+        ("SRT", "G-5212"):        ("SNOMED", "399273000", "| Sagittal-oblique axial |"),                # DICOM: "Sagittal-oblique axial"
+        ("SCT", "399012007"):     ("SNOMED", "399012007", "| Medial-lateral |"),                        # DICOM: "Medial-lateral"
+        ("SRT", "G-5220"):        ("SNOMED", "399012007", "| Medial-lateral |"),                        # DICOM: "Medial-lateral"
+        ("SCT", "399300004"):     ("SNOMED", "399300004", "| Lateral-medial |"),                        # DICOM: "Lateral-medial"
+        ("SRT", "G-5221"):        ("SNOMED", "399300004", "| Lateral-medial |"),                        # DICOM: "Lateral-medial"
+        ("SCT", "399297009"):     ("SNOMED", "399297009", "| Right lateral projection |"),              # DICOM: "Right lateral projection"
+        ("SRT", "G-5222"):        ("SNOMED", "399297009", "| Right lateral projection |"),              # DICOM: "Right lateral projection"
+        ("SCT", "399118008"):     ("SNOMED", "399118008", "| Left lateral projection |"),               # DICOM: "Left lateral projection"
+        ("SRT", "G-5223"):        ("SNOMED", "399118008", "| Left lateral projection |"),               # DICOM: "Left lateral projection"
+        ("SCT", "399268006"):     ("SNOMED", "399268006", "| Medio-lateral oblique |"),                 # DICOM: "Medio-lateral oblique"
+        ("SRT", "G-5224"):        ("SNOMED", "399268006", "| Medio-lateral oblique |"),                 # DICOM: "Medio-lateral oblique"
+        ("SCT", "399159002"):     ("SNOMED", "399159002", "| Latero-medial oblique |"),                 # DICOM: "Latero-medial oblique"
+        ("SRT", "G-5225"):        ("SNOMED", "399159002", "| Latero-medial oblique |"),                 # DICOM: "Latero-medial oblique"
+        ("SCT", "62824007"):      ("SNOMED", "62824007", "| Transverse |"),                             # DICOM: "Transverse"
+        ("SRT", "G-A117"):        ("SNOMED", "62824007", "| Transverse |"),                             # DICOM: "Transverse"
+        ("SCT", "399321004"):     ("SNOMED", "399321004", "| Anterior projection |"),                   # DICOM: "Anterior projection"
+        ("SRT", "G-5215"):        ("SNOMED", "399321004", "| Anterior projection |"),                   # DICOM: "Anterior projection"
+        ("SCT", "399001007"):     ("SNOMED", "399001007", "| Posterior projection |"),                  # DICOM: "Posterior projection"
+        ("SRT", "G-5216"):        ("SNOMED", "399001007", "| Posterior projection |"),                  # DICOM: "Posterior projection"
+        # CID 27
+        ("SCT", "103340004"):     ("SNOMED", "103340004", "| Short Axis |"),                            # DICOM: "Short Axis"
+        ("SRT", "G-A186"):        ("SNOMED", "103340004", "| Short Axis |"),                            # DICOM: "Short Axis"
+        ("SCT", "131185001"):     ("SNOMED", "131185001", "| Vertical Long Axis |"),                    # DICOM: "Vertical Long Axis"
+        ("SRT", "G-A18A"):        ("SNOMED", "131185001", "| Vertical Long Axis |"),                    # DICOM: "Vertical Long Axis"
+        ("SCT", "131186000"):     ("SNOMED", "131186000", "| Horizontal Long Axis |"),                  # DICOM: "Horizontal Long Axis"
+        ("SRT", "G-A18B"):        ("SNOMED", "131186000", "| Horizontal Long Axis |"),                  # DICOM: "Horizontal Long Axis"
+        # CID 4010
+        ("SCT", "399033003"):     ("SNOMED", "399033003", "| frontal |"),                               # DICOM: "frontal"
+        ("SRT", "R-10202"):       ("SNOMED", "399033003", "| frontal |"),                               # DICOM: "frontal"
+        ("SCT", "399160007"):     ("SNOMED", "399160007", "| frontal oblique |"),                       # DICOM: "frontal oblique"
+        ("SRT", "R-10204"):       ("SNOMED", "399160007", "| frontal oblique |"),                       # DICOM: "frontal oblique"
+        ("SCT", "399348003"):     ("SNOMED", "399348003", "| antero-posterior |"),                      # DICOM: "antero-posterior"
+        ("SRT", "R-10206"):       ("SNOMED", "399348003", "| antero-posterior |"),                      # DICOM: "antero-posterior"
+        ("SCT", "399312000"):     ("SNOMED", "399312000", "| antero-posterior oblique |"),              # DICOM: "antero-posterior oblique"
+        ("SRT", "R-10208"):       ("SNOMED", "399312000", "| antero-posterior oblique |"),              # DICOM: "antero-posterior oblique"
+        ("SCT", "399038007"):     ("SNOMED", "399038007", "| right posterior oblique |"),               # DICOM: "right posterior oblique"
+        ("SRT", "R-10210"):       ("SNOMED", "399038007", "| right posterior oblique |"),               # DICOM: "right posterior oblique"
+        ("SCT", "399006002"):     ("SNOMED", "399006002", "| left posterior oblique |"),                # DICOM: "left posterior oblique"
+        ("SRT", "R-10212"):       ("SNOMED", "399006002", "| left posterior oblique |"),                # DICOM: "left posterior oblique"
+        ("SCT", "272479007"):     ("SNOMED", "272479007", "| postero-anterior |"),                      # DICOM: "postero-anterior"
+        ("SRT", "R-40888"):       ("SNOMED", "272479007", "| postero-anterior |"),                      # DICOM: "postero-anterior"
+        ("SCT", "399059000"):     ("SNOMED", "399059000", "| postero-anterior oblique |"),              # DICOM: "postero-anterior oblique"
+        ("SRT", "R-10216"):       ("SNOMED", "399059000", "| postero-anterior oblique |"),              # DICOM: "postero-anterior oblique"
+        ("SCT", "399356000"):     ("SNOMED", "399356000", "| right anterior oblique |"),                # DICOM: "right anterior oblique"
+        ("SRT", "R-40985"):       ("SNOMED", "399356000", "| right anterior oblique |"),                # DICOM: "right anterior oblique"
+        ("SCT", "399135007"):     ("SNOMED", "399135007", "| left anterior oblique |"),                 # DICOM: "left anterior oblique"
+        ("SRT", "R-10220"):       ("SNOMED", "399135007", "| left anterior oblique |"),                 # DICOM: "left anterior oblique"
+        ("SCT", "399260004"):     ("SNOMED", "399260004", "| medial-lateral |"),                        # DICOM: "medial-lateral"
+        ("SRT", "R-10224"):       ("SNOMED", "399260004", "| medial-lateral |"),                        # DICOM: "medial-lateral"
+        ("SCT", "260427002"):     ("SNOMED", "260427002", "| lateral oblique |"),                       # DICOM: "lateral oblique"
+        ("SRT", "R-40783"):       ("SNOMED", "260427002", "| lateral oblique |"),                       # DICOM: "lateral oblique"
+        ("SCT", "399352003"):     ("SNOMED", "399352003", "| lateral-medial |"),                        # DICOM: "lateral-medial"
+        ("SRT", "R-10228"):       ("SNOMED", "399352003", "| lateral-medial |"),                        # DICOM: "lateral-medial"
+        ("SCT", "260426006"):     ("SNOMED", "260426006", "| medial oblique |"),                        # DICOM: "medial oblique"
+        ("SRT", "R-40782"):       ("SNOMED", "260426006", "| medial oblique |"),                        # DICOM: "medial oblique"
+        ("SCT", "399198007"):     ("SNOMED", "399198007", "| right lateral |"),                         # DICOM: "right lateral"
+        ("SRT", "R-10232"):       ("SNOMED", "399198007", "| right lateral |"),                         # DICOM: "right lateral"
+        ("SCT", "399236003"):     ("SNOMED", "399236003", "| right oblique |"),                         # DICOM: "right oblique"
+        ("SRT", "R-10234"):       ("SNOMED", "399236003", "| right oblique |"),                         # DICOM: "right oblique"
+        ("SCT", "399173006"):     ("SNOMED", "399173006", "| left lateral |"),                          # DICOM: "left lateral"
+        ("SRT", "R-10236"):       ("SNOMED", "399173006", "| left lateral |"),                          # DICOM: "left lateral"
+        ("SCT", "399184004"):     ("SNOMED", "399184004", "| left oblique |"),                          # DICOM: "left oblique"
+        ("SRT", "R-10238"):       ("SNOMED", "399184004", "| left oblique |"),                          # DICOM: "left oblique"
+        ("SCT", "399061009"):     ("SNOMED", "399061009", "| axial |"),                                 # DICOM: "axial"
+        ("SRT", "R-10241"):       ("SNOMED", "399061009", "| axial |"),                                 # DICOM: "axial"
+        ("SCT", "399162004"):     ("SNOMED", "399162004", "| cranio-caudal |"),                         # DICOM: "cranio-caudal"
+        ("SRT", "R-10242"):       ("SNOMED", "399162004", "| cranio-caudal |"),                         # DICOM: "cranio-caudal"
+        ("SCT", "399196006"):     ("SNOMED", "399196006", "| caudo-cranial |"),                         # DICOM: "caudo-cranial"
+        ("SRT", "R-10244"):       ("SNOMED", "399196006", "| caudo-cranial |"),                         # DICOM: "caudo-cranial"
+        ("SCT", "399004004"):     ("SNOMED", "399004004", "| oblique axial |"),                         # DICOM: "oblique axial"
+        ("SRT", "R-10246"):       ("SNOMED", "399004004", "| oblique axial |"),                         # DICOM: "oblique axial"
+        ("SCT", "399288005"):     ("SNOMED", "399288005", "| oblique cranio-caudal |"),                 # DICOM: "oblique cranio-caudal"
+        ("SRT", "R-10248"):       ("SNOMED", "399288005", "| oblique cranio-caudal |"),                 # DICOM: "oblique cranio-caudal"
+        ("SCT", "399225005"):     ("SNOMED", "399225005", "| oblique caudo-cranial |"),                 # DICOM: "oblique caudo-cranial"
+        ("SRT", "R-10250"):       ("SNOMED", "399225005", "| oblique caudo-cranial |"),                 # DICOM: "oblique caudo-cranial"
+        ("SCT", "399132005"):     ("SNOMED", "399132005", "| frontal-oblique axial |"),                 # DICOM: "frontal-oblique axial"
+        ("SRT", "R-10252"):       ("SNOMED", "399132005", "| frontal-oblique axial |"),                 # DICOM: "frontal-oblique axial"
+        ("SCT", "399325008"):     ("SNOMED", "399325008", "| sagittal-oblique axial |"),                # DICOM: "sagittal-oblique axial"
+        ("SRT", "R-10254"):       ("SNOMED", "399325008", "| sagittal-oblique axial |"),                # DICOM: "sagittal-oblique axial"
+        ("SCT", "399182000"):     ("SNOMED", "399182000", "| oblique |"),                               # DICOM: "oblique"
+        ("SRT", "R-102C1"):       ("SNOMED", "399182000", "| oblique |"),                               # DICOM: "oblique"
+        ("SCT", "399067008"):     ("SNOMED", "399067008", "| lateral |"),                               # DICOM: "lateral"
+        ("SRT", "R-102CD"):       ("SNOMED", "399067008", "| lateral |"),                               # DICOM: "lateral"
+        ("SCT", "399110001"):     ("SNOMED", "399110001", "| tangential |"),                            # DICOM: "tangential"
+        ("SRT", "R-102C2"):       ("SNOMED", "399110001", "| tangential |"),                            # DICOM: "tangential"
+        ("SCT", "399255003"):     ("SNOMED", "399255003", "| submentovertical |"),                      # DICOM: "submentovertical"
+        ("SRT", "R-10256"):       ("SNOMED", "399255003", "| submentovertical |"),                      # DICOM: "submentovertical"
+        ("SCT", "399360002"):     ("SNOMED", "399360002", "| verticosubmental |"),                      # DICOM: "verticosubmental"
+        ("SRT", "R-10257"):       ("SNOMED", "399360002", "| verticosubmental |"),                      # DICOM: "verticosubmental"
+        ("SCT", "399071006"):     ("SNOMED", "399071006", "| plantodorsal |"),                          # DICOM: "plantodorsal"
+        ("SRT", "R-102C3"):       ("SNOMED", "399071006", "| plantodorsal |"),                          # DICOM: "plantodorsal"
+        ("SCT", "399335002"):     ("SNOMED", "399335002", "| dorsoplantar |"),                          # DICOM: "dorsoplantar"
+        ("SRT", "R-102C4"):       ("SNOMED", "399335002", "| dorsoplantar |"),                          # DICOM: "dorsoplantar"
+        ("SCT", "399272005"):     ("SNOMED", "399272005", "| parietoacanthial |"),                      # DICOM: "parietoacanthial"
+        ("SRT", "R-102C5"):       ("SNOMED", "399272005", "| parietoacanthial |"),                      # DICOM: "parietoacanthial"
+        ("SCT", "399242004"):     ("SNOMED", "399242004", "| acanthioparietal |"),                      # DICOM: "acanthioparietal"
+        ("SRT", "R-102C6"):       ("SNOMED", "399242004", "| acanthioparietal |"),                      # DICOM: "acanthioparietal"
+        ("SCT", "399351005"):     ("SNOMED", "399351005", "| orbitoparietal |"),                        # DICOM: "orbitoparietal"
+        ("SRT", "R-102C7"):       ("SNOMED", "399351005", "| orbitoparietal |"),                        # DICOM: "orbitoparietal"
+        ("SCT", "399316002"):     ("SNOMED", "399316002", "| parieto-orbital |"),                       # DICOM: "parieto-orbital"
+        ("SRT", "R-102C8"):       ("SNOMED", "399316002", "| parieto-orbital |"),                       # DICOM: "parieto-orbital"
+        ("SCT", "399099002"):     ("SNOMED", "399099002", "| latero-medial oblique |"),                 # DICOM: "latero-medial oblique"
+        ("SRT", "R-10230"):       ("SNOMED", "399099002", "| latero-medial oblique |"),                 # DICOM: "latero-medial oblique"
+        ("SCT", "399368009"):     ("SNOMED", "399368009", "| medio-lateral oblique |"),                 # DICOM: "medio-lateral oblique"
+        ("SRT", "R-10226"):       ("SNOMED", "399368009", "| medio-lateral oblique |"),                 # DICOM: "medio-lateral oblique"
+        ("SCT", "260499007"):     ("SNOMED", "260499007", "| Occlusal projection |"),                   # DICOM: "Occlusal projection"
+        ("SRT", "R-40810"):       ("SNOMED", "260499007", "| Occlusal projection |"),                   # DICOM: "Occlusal projection"
+        # CID 4014
+        ("SCT", "399188001"):     ("SNOMED", "399188001", "| superolateral to inferomedial oblique |"), # DICOM: "superolateral to inferomedial oblique"
+        ("SRT", "R-102D0"):       ("SNOMED", "399188001", "| superolateral to inferomedial oblique |"), # DICOM: "superolateral to inferomedial oblique"
+        ("SCT", "441555000"):     ("SNOMED", "441555000", "| inferomedial to superolateral oblique |"), # DICOM: "inferomedial to superolateral oblique"
+        ("SRT", "R-40AAA"):       ("SNOMED", "441555000", "| inferomedial to superolateral oblique |"), # DICOM: "inferomedial to superolateral oblique"
+        ("SCT", "399192008"):     ("SNOMED", "399192008", "| cranio-caudal exaggerated laterally |"),   # DICOM: "cranio-caudal exaggerated laterally"
+        ("SRT", "R-1024A"):       ("SNOMED", "399192008", "| cranio-caudal exaggerated laterally |"),   # DICOM: "cranio-caudal exaggerated laterally"
+        ("SCT", "399101009"):     ("SNOMED", "399101009", "| cranio-caudal exaggerated medially |"),    # DICOM: "cranio-caudal exaggerated medially"
+        ("SRT", "R-1024B"):       ("SNOMED", "399101009", "| cranio-caudal exaggerated medially |"),    # DICOM: "cranio-caudal exaggerated medially"
+    }
+
+    # A dictionary mapping DICOM coded view modifiers (ViewModifierCodeSequence) to codes for the SPHN AnatomicalProjection has_modifier_code_list property
+    # Key: Tuple of DICOM coding scheme designator and code value (e.g., ("SCT", "66787007")),
+    #      including the legacy SNOMED-RT codes (e.g., ("SRT", "G-A107")) used in older DICOM data
+    # Value: Tuple of coding scheme designator, code value, and description (e.g., ("SNOMED", "66787007", "| Cephalic |"))
+    # Note: The descriptions are the DICOM Code Meanings (DICOM PS3.16 2026e), not the SNOMED-CT Fully Specified Names
+    # Note: Allowed SPHN AnatomicalProjection modifier codes: descendants of SNOMED-CT 260419006 | Projection (qualifier value) |,
+    #       399295001 | Positioning for breast imaging (procedure) |, and 118438002 | Transoral approach (qualifier value) |,
+    #       286866000 | Mouth closed (finding) |, 3583002 | Caudal (qualifier value) |, 66787007 | Cephalic (qualifier value) |, DCM 111069 | Crosstable |
+    # Note: The legacy SNOMED-RT ids R-102C9 and R-102CA of CID 4015 "Rolled Superior" and "Rolled Inferior" are not converted:
+    #       DICOM states they were used for other concepts in prior versions
+    dicom_view_modifier_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+        # CID 23
+        ("SCT", "66787007"):      ("SNOMED", "66787007", "| Cephalic |"),                               # DICOM: "Cephalic"
+        ("SRT", "G-A107"):        ("SNOMED", "66787007", "| Cephalic |"),                               # DICOM: "Cephalic"
+        ("SCT", "3583002"):       ("SNOMED", "3583002", "| Caudal |"),                                  # DICOM: "Caudal"
+        ("SRT", "G-A108"):        ("SNOMED", "3583002", "| Caudal |"),                                  # DICOM: "Caudal"
+        # CID 4011
+        ("SCT", "399196006"):     ("SNOMED", "399196006", "| cephalad |"),                              # DICOM: "cephalad"
+        ("SRT", "R-10244"):       ("SNOMED", "399196006", "| cephalad |"),                              # DICOM: "cephalad"
+        ("SCT", "399162004"):     ("SNOMED", "399162004", "| caudad |"),                                # DICOM: "caudad"
+        ("SRT", "R-10242"):       ("SNOMED", "399162004", "| caudad |"),                                # DICOM: "caudad"
+        ("SCT", "272476000"):     ("SNOMED", "272476000", "| transthoracic |"),                         # DICOM: "transthoracic"
+        ("SRT", "R-40885"):       ("SNOMED", "272476000", "| transthoracic |"),                         # DICOM: "transthoracic"
+        ("SCT", "272466003"):     ("SNOMED", "272466003", "| transforamenal |"),                        # DICOM: "transforamenal"
+        ("SRT", "R-4087B"):       ("SNOMED", "272466003", "| transforamenal |"),                        # DICOM: "transforamenal"
+        ("SCT", "118438002"):     ("SNOMED", "118438002", "| transoral |"),                             # DICOM: "transoral"
+        ("SRT", "G-D00B"):        ("SNOMED", "118438002", "| transoral |"),                             # DICOM: "transoral"
+        ("SCT", "278318001"):     ("SNOMED", "278318001", "| transorbital |"),                          # DICOM: "transorbital"
+        ("SRT", "R-40554"):       ("SNOMED", "278318001", "| transorbital |"),                          # DICOM: "transorbital"
+        ("SCT", "286866000"):     ("SNOMED", "286866000", "| Mouth closed |"),                          # DICOM: "Mouth closed"
+        ("SRT", "R-421A4"):       ("SNOMED", "286866000", "| Mouth closed |"),                          # DICOM: "Mouth closed"
+        # CID 4015
+        ("SCT", "399161006"):     ("SNOMED", "399161006", "| Cleavage |"),                              # DICOM: "Cleavage"
+        ("SRT", "R-102D2"):       ("SNOMED", "399161006", "| Cleavage |"),                              # DICOM: "Cleavage"
+        ("SCT", "399011000"):     ("SNOMED", "399011000", "| Axillary Tail |"),                         # DICOM: "Axillary Tail"
+        ("SRT", "R-102D1"):       ("SNOMED", "399011000", "| Axillary Tail |"),                         # DICOM: "Axillary Tail"
+        ("SCT", "399197002"):     ("SNOMED", "399197002", "| Rolled Lateral |"),                        # DICOM: "Rolled Lateral"
+        ("SRT", "R-102D3"):       ("SNOMED", "399197002", "| Rolled Lateral |"),                        # DICOM: "Rolled Lateral"
+        ("SCT", "399226006"):     ("SNOMED", "399226006", "| Rolled Medial |"),                         # DICOM: "Rolled Medial"
+        ("SRT", "R-102D4"):       ("SNOMED", "399226006", "| Rolled Medial |"),                         # DICOM: "Rolled Medial"
+        ("SCT", "414493004"):     ("SNOMED", "414493004", "| Rolled Inferior |"),                       # DICOM: "Rolled Inferior"
+        ("SCT", "415670009"):     ("SNOMED", "415670009", "| Rolled Superior |"),                       # DICOM: "Rolled Superior"
+        ("SCT", "399209000"):     ("SNOMED", "399209000", "| Implant Displaced |"),                     # DICOM: "Implant Displaced"
+        ("SRT", "R-102D5"):       ("SNOMED", "399209000", "| Implant Displaced |"),                     # DICOM: "Implant Displaced"
+        ("SCT", "399163009"):     ("SNOMED", "399163009", "| Magnification |"),                         # DICOM: "Magnification"
+        ("SRT", "R-102D6"):       ("SNOMED", "399163009", "| Magnification |"),                         # DICOM: "Magnification"
+        ("SCT", "399055006"):     ("SNOMED", "399055006", "| Spot Compression |"),                      # DICOM: "Spot Compression"
+        ("SRT", "R-102D7"):       ("SNOMED", "399055006", "| Spot Compression |"),                      # DICOM: "Spot Compression"
+        ("SCT", "399110001"):     ("SNOMED", "399110001", "| Tangential |"),                            # DICOM: "Tangential"
+        ("SRT", "R-102C2"):       ("SNOMED", "399110001", "| Tangential |"),                            # DICOM: "Tangential"
+        ("SCT", "442581004"):     ("SNOMED", "442581004", "| Nipple in profile |"),                     # DICOM: "Nipple in profile"
+        ("SRT", "R-40AB3"):       ("SNOMED", "442581004", "| Nipple in profile |"),                     # DICOM: "Nipple in profile"
+        ("SCT", "441752004"):     ("SNOMED", "441752004", "| Anterior compression |"),                  # DICOM: "Anterior compression"
+        ("SRT", "P2-00161"):      ("SNOMED", "441752004", "| Anterior compression |"),                  # DICOM: "Anterior compression"
+        ("SCT", "442593008"):     ("SNOMED", "442593008", "| Infra-mammary fold |"),                    # DICOM: "Infra-mammary fold"
+        ("SRT", "R-40ABE"):       ("SNOMED", "442593008", "| Infra-mammary fold |"),                    # DICOM: "Infra-mammary fold"
+        ("SCT", "442580003"):     ("SNOMED", "442580003", "| Axillary tissue |"),                       # DICOM: "Axillary tissue"
+        ("SRT", "R-40AB2"):       ("SNOMED", "442580003", "| Axillary tissue |"),                       # DICOM: "Axillary tissue"
+        ("DCM", "111069"):        ("DCM", "111069", "| Crosstable |"),                                  # DICOM: "Crosstable"
+    }
+
+    # A dictionary mapping the DICOM ViewPosition (0018,5101) defined terms to SNOMED-CT codes for the SPHN AnatomicalProjection has_code property
+    # Key: DICOM ViewPosition defined term (upper case)
+    # Value: Tuple of coding scheme designator, code value, and description
+    # Note: The codes are consistent with DICOM CID 4010 DX View; RLD and LLD are descendants of 32185000 | Lateral decubitus position (finding) |
+    dicom_view_position_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+        "AP":   ("SNOMED", "399348003", "| Antero-posterior projection (qualifier value) |"),     # DICOM: Anterior/Posterior
+        "PA":   ("SNOMED", "272479007", "| Posteroanterior projection (qualifier value) |"),      # DICOM: Posterior/Anterior
+        "LL":   ("SNOMED", "399173006", "| Left lateral projection (qualifier value) |"),         # DICOM: Left Lateral
+        "RL":   ("SNOMED", "399198007", "| Right lateral projection (qualifier value) |"),        # DICOM: Right Lateral
+        "RLD":  ("SNOMED", "102535000", "| Right lateral decubitus position (finding) |"),        # DICOM: Right Lateral Decubitus
+        "LLD":  ("SNOMED", "102536004", "| Left lateral decubitus position (finding) |"),         # DICOM: Left Lateral Decubitus
+        "RLO":  ("SNOMED", "260424009", "| Right lateral oblique (qualifier value) |"),           # DICOM: Right Lateral Oblique
+        "LLO":  ("SNOMED", "260421001", "| Left lateral oblique (qualifier value) |"),            # DICOM: Left Lateral Oblique
+    }
+
+    # The SNOMED-CT codes for the imaging planes derived from the DICOM ImageOrientationPatient (0020,0037)
+    imaging_plane_axial_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "24422004", "| Axial (qualifier value) |")
+    imaging_plane_coronal_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "81654009", "| Coronal (qualifier value) |")
+    imaging_plane_sagittal_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "30730003", "| Sagittal (qualifier value) |")
+    # Used when the image plane is too oblique to be assigned to one of the above primary imaging planes
+    # Note: DICOM CID 4010 DX View "oblique" (the same code and description as in dicom_view_code_dict)
+    imaging_plane_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "399182000", "| oblique |")
+
+    # The SNOMED-CT codes for the projection axis derived from the DICOM PatientOrientation (0020,0020)
+    # Note: The Patient Orientation only gives the projection axis (the normal of the image plane), not the direction of the X-ray beam:
+    #       e.g. an AP and a PA chest radiograph are both displayed as 'L\F', so only the side-neutral codes are used
+    # Note: The same codes and descriptions as in dicom_view_code_dict (DICOM CID 4010 DX View)
+    patient_orientation_frontal_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399033003")]   # Anterior-Posterior axis
+    patient_orientation_lateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399067008")]   # Left-Right axis
+    patient_orientation_axial_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399061009")]     # Head-Foot axis
+    patient_orientation_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399182000")]   # Oblique
+
+    # The SNOMED-CT codes for the projections derived from the DICOM PositionerPrimaryAngle (0018,1510) of a C-arm (XA, RF, DX with Positioner Type CARM)
+    # Note: The angle is the position of the image intensifier (detector) with respect to the patient (DICOM PS3.3 C.8.7.5.1.2):
+    #       0 degrees: perpendicular to the patient's chest (the patient faces the detector: the X-ray beam is postero-anterior),
+    #       +90 degrees: the patient's left hand side (LAO), -90 degrees: the patient's right hand side (RAO)
+    # Note: The same codes and descriptions as in dicom_view_code_dict (DICOM CID 4010 DX View)
+    positioner_postero_anterior_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "272479007")]          # 0 degrees
+    positioner_left_anterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399135007")]     # 0 to +90 degrees
+    positioner_left_lateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399173006")]              # +90 degrees
+    positioner_left_posterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399006002")]    # +90 to +180 degrees
+    positioner_antero_posterior_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399348003")]          # 180 degrees
+    positioner_right_anterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399356000")]    # 0 to -90 degrees
+    positioner_right_lateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399198007")]             # -90 degrees
+    positioner_right_posterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399038007")]   # -90 to -180 degrees
+
+    # The SNOMED-CT modifier codes derived from the DICOM PositionerSecondaryAngle (0018,1511) of a C-arm
+    # Note: +90 degrees corresponds to the cranial direction (DICOM PS3.3 C.8.7.5.1.2)
+    # Note: The same codes and descriptions as in dicom_view_modifier_code_dict (DICOM CID 23 Cranio-Caudad Angulation)
+    positioner_cranial_modifier_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_modifier_code_dict[("SCT", "66787007")]  # Cephalic
+    positioner_caudal_modifier_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_modifier_code_dict[("SCT", "3583002")]    # Caudal
+
+    # The cranial and caudal view modifier codes (DICOM CID 23 and CID 4011):
+    # used to avoid adding a second cranial or caudal modifier derived from the Column Angulation
+    cranio_caudal_modifier_codes: ClassVar[ReadOnly[tuple[tuple[str, str, str], ...]]] = (
+        dicom_view_modifier_code_dict[("SCT", "66787007")],      # CID 23 Cephalic
+        dicom_view_modifier_code_dict[("SCT", "3583002")],       # CID 23 Caudal
+        dicom_view_modifier_code_dict[("SCT", "399196006")],     # CID 4011 cephalad
+        dicom_view_modifier_code_dict[("SCT", "399162004")],     # CID 4011 caudad
+    )
+
+    #
     # Content Qualification
     #
 
@@ -409,7 +733,7 @@ class DataConverter:
         "Breast":                   "Breast",
         "Cardiac":                  "Cardiac",
         "Cardiac Cascore":          "CardiacCascore",
-        "Cardiac Cta":              "CardiacCta",
+        "Cardiac Cta":              "CardiacCTA",
         "Cardiac Gated":            "CardiacGated",
         "Cardresp Gated":           "CardrespGated",
         "Chest":                    "Chest",
@@ -567,10 +891,11 @@ class DataConverter:
         "Whole Body":               "WholeBody"
     }
 
-    # Using lower case keys
-    dicom_image_and_frame_type_dict_lower_case_key: \
+    # Using normalized keys (lower case, without spaces, underscores and hyphens, see normalize_dicom_term()):
+    # DICOM writes multi-word terms with underscores (e.g. "MAX_IP", "CARDIAC_GATED"), the keys above use spaces and hyphens
+    dicom_image_and_frame_type_dict_normalized_key: \
         ClassVar[ReadOnly[dict[str, str]]] = \
-            {k.lower(): v for k, v in dicom_image_and_frame_type_dict.items()}
+            {normalize_dicom_term(k): v for k, v in dicom_image_and_frame_type_dict.items()}
 
 
     #
@@ -596,7 +921,6 @@ class DataConverter:
         "ABDOMINALAORTA":   ("SNOMED", "7832008",    "| Abdominal aorta |"),
         "ACJOINT":          ("SNOMED", "85856004",   "| Acromioclavicular joint |"),
         "ADRENAL":          ("SNOMED", "23451007",   "| Adrenal gland |"),
-        "AMNIOTICFLUID":    ("SNOMED", "77012006",   "| Amniotic fluid |"),
         "ANKLE":            ("SNOMED", "70258002",   "| Ankle joint |"),
         #                   ("SNOMED", "128585006",  "| Anomalous pulmonary vein |"),
         "ANTECUBITALV":     ("SNOMED", "128553008",  "| Antecubital vein |"),
@@ -735,7 +1059,6 @@ class DataConverter:
         "GALLBLADDER":      ("SNOMED", "28231008",   "| Gallbladder |"),
         "GASTRICV":         ("SNOMED", "110568007",  "| Gastric vein |"),
         "GENICULARA":       ("SNOMED", "128559007",  "| Genicular artery |"),
-        "GESTSAC":          ("SNOMED", "300571009",  "| Gestational sac |"),
         "GLUTEAL":          ("SNOMED", "46862004",   "| Gluteal region |"),
         #                   ("SNOMED", "5928000",    "| Great cardiac vein |"),
         "GSV":              ("SNOMED", "60734001",   "| Great saphenous vein |"),
@@ -853,7 +1176,6 @@ class DataConverter:
         "PENIS":            ("SNOMED", "18911002",   "| Penis |"),
         "PERINEUM":         ("SNOMED", "38864007",   "| Perineum |"),
         "PERONEALA":        ("SNOMED", "8821006",    "| Peroneal artery |"),
-        "PHANTOM":          ("SNOMED", "706342009",  "| Phantom |"),
         "PHARYNX":          ("SNOMED", "54066008",   "| Pharynx |"),
         "PHARYNXLARYNX":    ("SNOMED", "312535008",  "| Pharynx and larynx |"),
         "PLACENTA":         ("SNOMED", "78067005",   "| Placenta |"),
@@ -989,6 +1311,68 @@ class DataConverter:
         "VULVA":            ("SNOMED", "45292006",   "| Vulva |"),
         "WRIST":            ("SNOMED", "74670003",   "| Wrist joint |"),
         "ZYGOMA":           ("SNOMED", "13881006",   "| Zygoma |")
+    }
+
+    # Using normalized keys (lower case, without spaces, underscores and hyphens, see normalize_dicom_term()):
+    # the DICOM defined terms are written as one word (e.g. "ABDOMENPELVIS"), but BodyPartExamined values may contain
+    # spaces or underscores (e.g. "ABDOMEN PELVIS", "CHEST_ABDOMEN"), or hyphens in non-conforming data (e.g. "C-SPINE")
+    dicom_body_part_examined_terms_dict_normalized_key: \
+        ClassVar[ReadOnly[dict[str, tuple[str,str,str]]]] = \
+            {normalize_dicom_term(k): v for k, v in dicom_body_part_examined_terms_dict.items()}
+
+    # The DICOM BodyPartExamined terms that give no SPHN BodySite: their DICOM codes are not body structures
+    # (not descendants of SNOMED CT 123037004 | Body structure |, as required by SPHN), and no body structure fits:
+    # - AMNIOTICFLUID: 77012006 | Amniotic fluid (substance) |
+    # - GESTSAC:       300571009 | Finding of gestational sac (finding) |
+    # - PHANTOM:       706342009 | Phantom (physical object) |
+    # Using normalized keys (see normalize_dicom_term())
+    dicom_body_part_examined_terms_without_body_site_normalized_key: ClassVar[ReadOnly[frozenset[str]]] = \
+        frozenset(normalize_dicom_term(term) for term in ("AMNIOTICFLUID", "GESTSAC", "PHANTOM"))
+
+    #
+    # Anatomic Region and Primary Anatomic Structure (SPHN BodySite)
+    #
+
+    # The legacy SNOMED-RT identifiers (coding scheme designator "SRT", or the retired "SNM3") of older DICOM data,
+    # mapped to their SNOMED CT identifiers (e.g. "T-D3000" -> "51185008")
+    # Key: SNOMED-RT identifier
+    # Value: SNOMED CT identifier
+    # Note: From the official DICOM SNOMED-RT to SNOMED CT mapping included in pydicom (DICOM PS3.16, about 8000 codes);
+    #       pydicom.sr._snomed_dict is a private pydicom module, so an empty mapping is used if it is not available
+    snomed_rt_to_snomed_ct_dict: ClassVar[ReadOnly[Mapping[str, str]]] = _get_pydicom_snomed_rt_to_snomed_ct_mapping()
+
+    #
+    # Laterality (SPHN Laterality)
+    #
+
+    # The SPHN Laterality codes (the SPHN schema allows only these four SNOMED CT codes)
+    laterality_left_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "7771000", "| Left (qualifier value) |")
+    laterality_right_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "24028007", "| Right (qualifier value) |")
+    laterality_right_and_left_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "51440002", "| Right and left (qualifier value) |")
+    laterality_unilateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "66459002", "| Unilateral (qualifier value) |")
+
+    # A dictionary mapping the DICOM Laterality (0020,0060), Image Laterality (0020,0062) and Frame Laterality (0020,9072) values
+    # to SPHN Laterality codes
+    # Note: "U" (unpaired: the body part has no laterality) is not mapped: the SPHN BodySite then has no laterality
+    dicom_laterality_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+        "L": laterality_left_code,                      # Left
+        "R": laterality_right_code,                     # Right
+        "B": laterality_right_and_left_code,            # Both left and right
+    }
+
+    # A dictionary mapping the DICOM laterality modifier codes (DICOM CID 244 Laterality) of the Anatomic Region Modifier Sequence (0008,2220)
+    # and the Primary Anatomic Structure Modifier Sequence (0008,2230) to SPHN Laterality codes
+    # Key: Tuple of DICOM coding scheme designator and code value, including the legacy SNOMED-RT codes
+    # Note: Other modifiers (e.g. "Upper", "Medial") are not a laterality and are not used
+    dicom_laterality_modifier_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+        ("SCT", "7771000"):     laterality_left_code,
+        ("SRT", "G-A101"):      laterality_left_code,
+        ("SCT", "24028007"):    laterality_right_code,
+        ("SRT", "G-A100"):      laterality_right_code,
+        ("SCT", "51440002"):    laterality_right_and_left_code,
+        ("SRT", "G-A102"):      laterality_right_and_left_code,
+        ("SCT", "66459002"):    laterality_unilateral_code,
+        ("SRT", "G-A103"):      laterality_unilateral_code,
     }    
 
 

@@ -92,6 +92,7 @@ The main sections are:
 | Section | Purpose |
 |---|---|
 | `[SPHN]` | Path to the SPHN RDF schema file (`sphn_rdf_schema_file_path`) |
+| `[SPHN.external_terminologies]` | Optional path to the SPHN SNOMED CT release (`snomed-ct-CH_file_path`), used to check that the body site codes are SNOMED CT body structures (see [BodySite.md](BodySite.md)) |
 | `[SPHN.data_provider]` | Category, department and institution code of the data provider |
 | `[SPHN.source_system]` | Name, purpose and category of the source system (e.g. the PACS) |
 | `[dicomweb_api_user]` | DICOMweb base URL, username, password and request timeout |
@@ -218,6 +219,10 @@ Project-DICOM2SPHN/
 ├── Contrast-Agent-Trade-Names-and-Ingredients.md
 ├── Radiopharmaceuticals.md           Background on radiopharmaceuticals
 ├── BodyPosition.md                   Extraction of the SPHN BodyPosition
+├── BodySite.md                       Extraction of the SPHN BodySite
+├── Anatomical-Projection.md          Derivation of the SPHN AnatomicalProjection
+├── Image-and-Frame-Type.md           Conversion of the DICOM Image and Frame Type
+├── Pixel-and-Image-Dimensions.md     Extraction of the SPHN ImageDimensions and PixelDimensions
 ├── Supported_DICOM_SOP_Classes.md    The DICOM SOP Classes that can be processed
 ├── scripts/
 │   └── run_patient_list.py           Runs DICOM2SPHN for every PatientID in a text file
@@ -229,6 +234,7 @@ Project-DICOM2SPHN/
     ├── data_converter.py             DICOM-to-SPHN code mappings (SNOMED CT, UCUM, DCM)
     ├── data_store.py                 Collects the SPHN concepts and writes the JSON
     ├── sphn_schema_graph.py          Loads the SPHN RDF schema (rdflib)
+    ├── snomed_ct_terminology.py      Loads the SNOMED CT hierarchy (concepts, parents, labels)
     └── sphn_concepts/                One pydantic model per SPHN concept
 ```
 
@@ -240,6 +246,10 @@ Project-DICOM2SPHN/
 - [Contrast-Agent-Trade-Names-and-Ingredients.md](Contrast-Agent-Trade-Names-and-Ingredients.md): trade names and active ingredients of contrast agents.
 - [Radiopharmaceuticals.md](Radiopharmaceuticals.md): how radiopharmaceuticals, their radionuclides and administrations are represented.
 - [BodyPosition.md](BodyPosition.md): how the body position of the patient is extracted from DICOM (Patient Position, Patient Orientation, Patient Gantry Relationship and Patient Equipment Relationship) and mapped to SNOMED CT and DCM codes.
+- [BodySite.md](BodySite.md): how the SPHN BodySite, with its laterality, is derived per frame from the DICOM Anatomic Region Sequence, Primary Anatomic Structure Sequence, Body Part Examined and (Image, Frame) Laterality, including enhanced multi-frame instances, and linked to the SPHN ImagingProcedure.
+- [Anatomical-Projection.md](Anatomical-Projection.md): how the SPHN AnatomicalProjection of every frame is derived from DICOM (View Code Sequence, View Position, C-arm positioner angles, column angulation, Image Orientation (Patient) and Patient Orientation), including enhanced multi-frame instances.
+- [Image-and-Frame-Type.md](Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.
+- [Pixel-and-Image-Dimensions.md](Pixel-and-Image-Dimensions.md): how the SPHN ImageDimensions and PixelDimensions of every frame are extracted (Rows, Columns, Pixel Spacing, Slice Thickness and Spacing Between Slices), including enhanced multi-frame instances.
 - [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
 
 ---

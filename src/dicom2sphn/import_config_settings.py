@@ -24,6 +24,7 @@ from .sphn_concepts.sphn_healthcare_primary_information_system import (
     SPHNHealthcarePrimaryInformationSystem,
 )
 from .sphn_concepts.sphn_source_system import SPHNSourceSystem
+from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_schema_graph import SPHNSchemaGraph
 from .tools import is_clean_string, is_valid_string
 
@@ -95,6 +96,30 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
     context.sphn_schema = sphn_schema        
 
     context.logger.info(" "*(indent+0) + f"Successfully loaded the SPHN RDF schema file, version: '{sphn_schema_version!s}'.")
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Process the SPHN settings: External terminologies (SNOMED CT)
+    # -----------------------------------------------------------------------------------------------------------------
+
+    context.logger.info(" "*(indent+0) + "Trying to process the SNOMED CT file path settings.")
+
+    snomed_ct_file_path = read_snomed_ct_file_path_settings(sphn_settings, context, indent=indent+2)
+
+    context.logger.info(" "*(indent+0) + "Successfully processed the SNOMED CT file path settings.")
+
+    if snomed_ct_file_path is None:
+        context.snomed_ct = None
+        context.logger.warning(" "*(indent+0) + "No SNOMED CT file configured: the SNOMED CT codes are not checked against the SNOMED CT hierarchy.")
+    else:
+        context.logger.info(" "*(indent+0) + f"Trying to load SNOMED CT file '{snomed_ct_file_path}'.")
+
+        if not snomed_ct_file_path.is_file():
+            raise ImportConfigSettingsError(f"The 'snomed-ct-CH_file_path' setting points to a non-existing file: '{snomed_ct_file_path}'.")
+
+        context.snomed_ct = SNOMEDCTTerminology(snomed_ct_file_path)
+
+        context.logger.info(" "*(indent+0) + f"Successfully loaded the SNOMED CT file, version: '{context.snomed_ct.get_version()}', "
+                            f"{context.snomed_ct.get_number_of_concepts()} concepts.")
 
     # -----------------------------------------------------------------------------------------------------------------
     # Process the SPHN settings: SPHN DataProvider
@@ -318,6 +343,45 @@ def read_sphn_rdf_schema_file_path_settings(sphn_settings: dict, context: Contex
     sphn_rdf_schema_file_path = Path(sphn_rdf_schema_file_path_str)
 
     return sphn_rdf_schema_file_path
+
+
+#
+# Edwin 2026-12-10
+#
+def read_snomed_ct_file_path_settings(sphn_settings: dict, context: Context, indent: int=0) -> Path|None:
+    """
+    Reads the SNOMED CT file path from the [SPHN.external_terminologies] settings ('snomed-ct-CH_file_path')
+    and returns the path to the SNOMED CT file, or None if not configured (the setting is optional).
+    Input: SPHN settings in dictionary format
+    Output: Path object or None
+    """
+
+    # Checks
+    assert isinstance(sphn_settings, dict)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    if "external_terminologies" not in sphn_settings:
+        context.logger.info(" "*(indent+0) + "The 'SPHN' settings have no 'external_terminologies' settings.")
+        return None
+
+    external_terminologies_settings = sphn_settings["external_terminologies"]
+
+    if not isinstance(external_terminologies_settings, dict):
+        raise ImportConfigSettingsError("The 'SPHN.external_terminologies' settings have the wrong format.")
+
+    if "snomed-ct-CH_file_path" not in external_terminologies_settings:
+        context.logger.info(" "*(indent+0) + "The 'SPHN.external_terminologies' settings have no 'snomed-ct-CH_file_path' field.")
+        return None
+
+    snomed_ct_file_path_str = external_terminologies_settings["snomed-ct-CH_file_path"]
+
+    if not is_valid_string(snomed_ct_file_path_str):
+        raise ImportConfigSettingsError("The 'snomed-ct-CH_file_path' setting has an invalid string value.")
+
+    assert isinstance(snomed_ct_file_path_str, str)
+
+    return Path(snomed_ct_file_path_str)
 
 
 #

@@ -13,6 +13,7 @@ from pydicom import Dataset
 
 from dicom2sphn.protocols import LoggerProtocol
 
+from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_concepts.sphn_body_site import SPHNBodySite
 from .sphn_concepts.sphn_contrast_agent_administration_event import (
     SPHNContrastAgentAdministrationEvent,
@@ -190,7 +191,7 @@ class DataStore:
     instance_level_spacing_between_slices: float|None=None
 
     # Image dimension values: SharedFunctionalGroupsSequence > PixelMeasuresSequence (read once per instance by dicom_frame_reader.py)
-    shared_frame_pixel_measures_read: bool=False
+    shared_frame_functional_groups_read: bool=False     # Set when the Shared functional group values (pixel measures, plane orientation) were read
     shared_frame_pixel_spacing: tuple[float,float]|None=None
     shared_frame_slice_thickness: float|None=None
     shared_frame_spacing_between_slices: float|None=None
@@ -199,15 +200,66 @@ class DataStore:
     perframe_frame_pixel_spacing: tuple[float,float]|None=None
     perframe_frame_slice_thickness: float|None=None
     perframe_frame_spacing_between_slices: float|None=None
+
+    # Anatomical projection: created for every frame from the values below
+    sphn_anatomical_projection: SPHNAnatomicalProjection|None=None
+
+    # Anatomical projection values: Instance level (read once per instance by dicom_instance_reader.py)
+    instance_level_view_code: tuple[str,str,str]|None=None                          # ViewCodeSequence (0054,0220)
+    instance_level_view_modifier_code_list: list[tuple[str,str,str]]|None=None      # ViewCodeSequence > ViewModifierCodeSequence (0054,0222)
+    instance_level_view_position_code: tuple[str,str,str]|None=None                 # ViewPosition (0018,5101)
+    instance_level_image_orientation: tuple[tuple[float,float,float],tuple[float,float,float]]|None=None    # ImageOrientationPatient (0020,0037)
+
+    # Anatomical projection values: Shared and PerFrame functional groups > PlaneOrientationSequence (0020,9116) > ImageOrientationPatient (0020,0037)
+    shared_frame_image_orientation: tuple[tuple[float,float,float],tuple[float,float,float]]|None=None      # Read once per instance
+    perframe_frame_image_orientation: tuple[tuple[float,float,float],tuple[float,float,float]]|None=None    # Read for every frame
+
+    # Anatomical projection values: C-arm positioner angles (XA, RF, DX with Positioner Type CARM)
+    instance_level_positioner_angles_applicable: bool=False                         # Not for MG: the same tags have a different meaning there
+    instance_level_positioner_primary_angle: float|None=None                        # PositionerPrimaryAngle (0018,1510): the first frame
+    instance_level_positioner_secondary_angle: float|None=None                      # PositionerSecondaryAngle (0018,1511): the first frame
+    instance_level_positioner_primary_angle_increment_list: list[float]|None=None   # PositionerPrimaryAngleIncrement (0018,1520): Positioner Motion DYNAMIC
+    instance_level_positioner_secondary_angle_increment_list: list[float]|None=None # PositionerSecondaryAngleIncrement (0018,1521): Positioner Motion DYNAMIC
+    shared_frame_positioner_primary_angle: float|None=None                          # Shared X-Ray Positioner Macro: read once per instance
+    shared_frame_positioner_secondary_angle: float|None=None
+    perframe_frame_positioner_primary_angle: float|None=None                        # PerFrame X-Ray Positioner Macro: read for every frame
+    perframe_frame_positioner_secondary_angle: float|None=None
+
+    # Anatomical projection values: Column Angulation of a column positioner (Positioner Type COLUMN, RF), in the patient-based coordinate system:
+    # positive values: the X-ray beam is tilted towards the head of the patient
+    instance_level_column_angulation_applicable: bool=False
+    instance_level_column_angulation: float|None=None                               # ColumnAngulation (0018,1450): converted from table-based to patient-based
+    shared_frame_column_angulation: float|None=None                                 # Shared X-Ray Positioner Macro > ColumnAngulationPatient (0018,9447)
+    perframe_frame_column_angulation: float|None=None                               # PerFrame X-Ray Positioner Macro > ColumnAngulationPatient (0018,9447)
+
+    # Anatomical projection values: Patient Orientation (0020,0020), the patient directions of the rows and columns, e.g. ('L', 'F')
+    instance_level_patient_orientation: tuple[str,str]|None=None                    # PatientOrientation (0020,0020)
+    shared_frame_patient_orientation: tuple[str,str]|None=None                      # Shared PatientOrientationInFrameSequence (0020,9450): read once per instance
+    perframe_frame_patient_orientation: tuple[str,str]|None=None                    # PerFrame PatientOrientationInFrameSequence (0020,9450): read for every frame
     sphn_imagingframe_content_qualification_valueset_member: str|None=None
 
-    sphn_body_site_list_procedure: list[SPHNBodySite]|None=None
-    sphn_body_site_list_frame: list[SPHNBodySite]|None=None
+    sphn_body_site_list_procedure: list[SPHNBodySite]|None=None                     # The SPHN BodySites of the imaging study (reset per study)
+    sphn_body_site_list_frame: list[SPHNBodySite]|None=None                         # The SPHN BodySites of the current frame (reset per frame)
+
+    # Body site values: (SNOMED CT body structure code, SPHN Laterality code or None) pairs, see dicom_instance_reader.py and dicom_frame_reader.py
+    instance_level_body_part_examined_code: tuple[str,str,str]|None=None                                    # BodyPartExamined (0018,0015)
+    instance_level_anatomic_region_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None  # AnatomicRegionSequence (0008,2218)
+    instance_level_primary_anatomic_structure_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None  # PrimaryAnatomicStructureSequence (0008,2228)
+    instance_level_laterality: str|None=None                                                                # ImageLaterality (0020,0062), else Laterality (0020,0060): L, R, B or U
+    # Shared and PerFrame functional groups > FrameAnatomySequence (0020,9071)
+    shared_frame_anatomic_region_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None    # Read once per instance
+    shared_frame_primary_anatomic_structure_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None
+    shared_frame_laterality: str|None=None                                                                  # FrameLaterality (0020,9072): L, R, B or U
+    perframe_frame_anatomic_region_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None  # Read for every frame
+    perframe_frame_primary_anatomic_structure_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None
+    perframe_frame_laterality: str|None=None                                                                # FrameLaterality (0020,9072): L, R, B or U
     sphn_data_compression_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None
 
     image_types_sphn_valueset_members_list: list[str]|None=None
     shared_frame_types_sphn_valuesset_members_list: list[str]|None=None
     perframe_frame_types_sphn_valuesset_members_list: list[str]|None=None
+    shared_frame_type_found: bool=False             # A Shared FrameType (0008,9007) was found (even if none of its values could be converted)
+    perframe_frame_type_found: bool=False           # A PerFrame FrameType (0008,9007) was found (even if none of its values could be converted)
     sphn_imagingframe_type_valueset_member_list: list[str]|None=None
 
     sphn_contrast_agent_administration_event_list: list[SPHNContrastAgentAdministrationEvent]|None=None
@@ -476,6 +528,7 @@ class DataStore:
 
         self.image_types_sphn_valueset_members_list = None
         self.shared_frame_types_sphn_valuesset_members_list = None
+        self.shared_frame_type_found = False
 
         # Read once per instance (by dicom_instance_reader.py, and the Shared frame values by dicom_frame_reader.py) and used by all frames of the instance
         self.instance_level_rows = None
@@ -484,12 +537,35 @@ class DataStore:
         self.instance_level_pixel_spacing = None
         self.instance_level_slice_thickness = None
         self.instance_level_spacing_between_slices = None
-        self.shared_frame_pixel_measures_read = False
+        self.shared_frame_functional_groups_read = False
         self.shared_frame_pixel_spacing = None
         self.shared_frame_slice_thickness = None
         self.shared_frame_spacing_between_slices = None
+        self.instance_level_view_code = None
+        self.instance_level_view_modifier_code_list = None
+        self.instance_level_view_position_code = None
+        self.instance_level_image_orientation = None
+        self.shared_frame_image_orientation = None
+        self.instance_level_positioner_angles_applicable = False
+        self.instance_level_positioner_primary_angle = None
+        self.instance_level_positioner_secondary_angle = None
+        self.instance_level_positioner_primary_angle_increment_list = None
+        self.instance_level_positioner_secondary_angle_increment_list = None
+        self.shared_frame_positioner_primary_angle = None
+        self.shared_frame_positioner_secondary_angle = None
+        self.instance_level_column_angulation_applicable = False
+        self.instance_level_column_angulation = None
+        self.shared_frame_column_angulation = None
+        self.instance_level_patient_orientation = None
+        self.shared_frame_patient_orientation = None
         self.sphn_imagingframe_content_qualification_valueset_member = None
-        self.sphn_body_site_list_frame = None
+        self.instance_level_body_part_examined_code = None
+        self.instance_level_anatomic_region_list = None
+        self.instance_level_primary_anatomic_structure_list = None
+        self.instance_level_laterality = None
+        self.shared_frame_anatomic_region_list = None
+        self.shared_frame_primary_anatomic_structure_list = None
+        self.shared_frame_laterality = None
         self.sphn_data_compression_algorithm_list = None
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -510,8 +586,19 @@ class DataStore:
         self.perframe_frame_pixel_spacing = None
         self.perframe_frame_slice_thickness = None
         self.perframe_frame_spacing_between_slices = None
+        self.sphn_anatomical_projection = None
+        self.perframe_frame_image_orientation = None
+        self.perframe_frame_positioner_primary_angle = None
+        self.perframe_frame_positioner_secondary_angle = None
+        self.perframe_frame_column_angulation = None
+        self.perframe_frame_patient_orientation = None
+        self.sphn_body_site_list_frame = None
+        self.perframe_frame_anatomic_region_list = None
+        self.perframe_frame_primary_anatomic_structure_list = None
+        self.perframe_frame_laterality = None
 
         self.perframe_frame_types_sphn_valuesset_members_list = None
+        self.perframe_frame_type_found = False
         self.sphn_imagingframe_type_valueset_member_list = None
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -561,37 +648,49 @@ class DataStore:
     #
     # Edwin 2026-10-22
     #
-    def add_sphn_body_site_to_list(self, sphn_body_site: SPHNBodySite, logger: LoggerProtocol, indent=0) -> None:
-        
+    def get_procedure_level_sphn_body_site(self, sphn_body_site: SPHNBodySite, logger: LoggerProtocol, indent=0) -> SPHNBodySite:
+        """
+        Returns the SPHN BodySite of the imaging study (procedure level) with the same code and laterality as sphn_body_site:
+            the existing one if there is one, otherwise sphn_body_site itself, which is then added to the procedure level list
+            and to the SPHN ImagingProcedure (has body site).
+        Body sites are compared by their coding system, code identifier and laterality code identifier (not by the code names,
+            as the same code can have different names in different DICOM sources).
+        Edwin 2026-10-22, changed 2026-12-10
+        """
+
         # Check
         assert isinstance(sphn_body_site, SPHNBodySite)
         assert isinstance(logger, LoggerProtocol)
         assert isinstance(indent, int) and indent >= 0
 
+        def get_key(body_site: SPHNBodySite) -> tuple[str, str, str|None]:
+            return (
+                body_site.has_code.has_coding_system_and_version,
+                body_site.has_code.has_identifier,
+                body_site.has_laterality.has_code.has_identifier if body_site.has_laterality is not None else None
+            )
+
         if self.sphn_body_site_list_procedure is None:
             self.sphn_body_site_list_procedure = []
-        if self.sphn_body_site_list_frame is None:
-            self.sphn_body_site_list_frame = []
 
-        # Check if a similar sphn_body_site is already in the list at procedure level and if so, get that instance
-        existing_body_site_procedure = None
+        # An SPHN BodySite with the same code and laterality already exists at the procedure level: use that one
+        key = get_key(sphn_body_site)
         for body_site in self.sphn_body_site_list_procedure:
-            if body_site == sphn_body_site:
-                existing_body_site_procedure = body_site
-                break
+            if get_key(body_site) == key:
+                logger.debug(" "*(indent+0) + f"SPHN BodySite '{key}' already exists at the procedure level")
+                return body_site
 
-        # If a similar sphn_body_site already exists at the procedure level, add the existing instance to the frame level list
-        if existing_body_site_procedure is not None:
-            logger.debug(" "*(indent+0) + "SPHN BodySite object already exists at the procedure level")
-            self.sphn_body_site_list_frame.append(existing_body_site_procedure)
-            logger.debug(" "*(indent+0) + "SPHN BodySite object added to the frame list")
+        # A new SPHN BodySite for the procedure level
+        self.sphn_body_site_list_procedure.append(sphn_body_site)
+
+        if self.sphn_imaging_procedure is not None:
+            self.sphn_imaging_procedure.add_body_site(sphn_body_site)
+            logger.debug(" "*(indent+0) + f"SPHN BodySite '{key}' added to the procedure level list and the SPHN ImagingProcedure")
         else:
-            # Add the sphn_body_site to both the procedure and frame level lists
-            logger.debug(" "*(indent+0) + "SPHN BodySite object does not exist at the procedure level")
-            self.sphn_body_site_list_procedure.append(sphn_body_site)
-            self.sphn_body_site_list_frame.append(sphn_body_site)
-        logger.debug(" "*(indent+0) + "SPHN BodySite object added to procedure and frame level lists")
-        
+            logger.debug(" "*(indent+0) + f"SPHN BodySite '{key}' added to the procedure level list (no SPHN ImagingProcedure yet)")
+
+        return sphn_body_site
+
 
     # -----------------------------------------------------------------------------------------------------------------
     # Statistics
