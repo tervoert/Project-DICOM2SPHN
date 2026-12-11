@@ -6,7 +6,7 @@ sphn_schema_graph.py:
 from pathlib import Path
 
 from rdflib import Graph, Namespace, URIRef
-from rdflib.namespace import OWL, RDF, NamespaceManager
+from rdflib.namespace import OWL, RDF, RDFS, NamespaceManager
 
 from .tools import is_clean_string, is_valid_string, make_clean
 
@@ -32,6 +32,7 @@ class SPHNSchemaGraph:
     _file_path: Path
     _graph: Graph
     _version_iri: URIRef
+    _allowed_terminology_codes_cache: dict[tuple[URIRef, URIRef], frozenset[tuple[str, str]]]
 
     def __init__(self, sphn_rdf_schema_file_path: Path):
         """ 
@@ -50,6 +51,7 @@ class SPHNSchemaGraph:
 
         # Save the graph and file path
         self._graph = graph 
+        self._allowed_terminology_codes_cache = {}
         self._file_path = sphn_rdf_schema_file_path
 
         # Query for version
@@ -367,6 +369,65 @@ class SPHNSchemaGraph:
         obj_01 = SPHN.RespiratorySynchronisation_signalSource
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # The allowed SNOMED CT and DCM codes of a property restriction
+    # -----------------------------------------------------------------------------------------------------------------
+
+    #
+    # Edwin 2026-12-11
+    #
+    def get_allowed_terminology_codes(self, concept: URIRef, property: URIRef) -> frozenset[tuple[str, str]]:
+        """
+        Returns the SNOMED CT and DCM codes that the SPHN schema allows for a property of a concept, as a set of
+            (coding system, identifier) pairs, e.g. {("DCM", "113041"), ("SNOMED", "256674009"), ...}.
+        They are the members of the owl:unionOf in the owl:someValuesFrom restriction of the property, e.g. for
+            sphn:ImagingMetric sphn:hasTypeCode. Other members (e.g. sphn:Code, sphn:Terminology) are not returned.
+        The result is cached.
+        """
+        # Checks
+        assert isinstance(concept, URIRef)
+        assert isinstance(property, URIRef)
+
+        key = (concept, property)
+        if key in self._allowed_terminology_codes_cache:
+            return self._allowed_terminology_codes_cache[key]
+
+        sparql_query = """
+            SELECT DISTINCT ?member
+                WHERE {
+                    ?concept rdfs:subClassOf ?class .
+                    ?class owl:intersectionOf ?list .
+                    ?list rdf:rest*/rdf:first ?restriction .
+                    ?restriction owl:onProperty ?property ;
+                                 owl:someValuesFrom ?union .
+                    ?union owl:unionOf ?union_list .
+                    ?union_list rdf:rest*/rdf:first ?member .
+                }
+        """
+        query_result = self._graph.query(sparql_query, initNs={"rdf": RDF, "rdfs": RDFS, "owl": OWL},
+                                         initBindings={"concept": concept, "property": property})
+
+        codes: set[tuple[str, str]] = set()
+        for row in query_result:
+            member = str(row["member"])
+            if member.startswith(str(SNOMED)):
+                codes.add(("SNOMED", member[len(str(SNOMED)):]))
+            elif member.startswith(str(DCM)):
+                codes.add(("DCM", member[len(str(DCM)):]))
+
+        result = frozenset(codes)
+        self._allowed_terminology_codes_cache[key] = result
+        return result
+
+    #
+    # Edwin 2026-12-11
+    #
+    def get_imaging_metric_type_codes(self) -> frozenset[tuple[str, str]]:
+        """
+        Returns the SNOMED CT and DCM codes allowed for sphn:ImagingMetric sphn:hasTypeCode, as (coding system, identifier) pairs
+        """
+        return self.get_allowed_terminology_codes(SPHN.ImagingMetric, SPHN.hasTypeCode)
 
 
     # -----------------------------------------------------------------------------------------------------------------

@@ -11,6 +11,13 @@ from pydicom.sequence import Sequence
 
 from .context import Context
 from .data_converter import DataConverter
+from .dicom_imaging_metric_reader import (
+    ImagingMetricTuple,
+    get_imaging_metric_from_real_world_value_mapping_sequence,
+    get_pixel_value_transformation_dataset_from_functional_group_item,
+    get_imaging_metric_from_rescale_type,
+    get_rescale_type_from_dicom,
+)
 from .dicom_instance_reader import (
     CodeTuple,
     ImageOrientation,
@@ -30,8 +37,10 @@ from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_concepts.sphn_body_site import SPHNBodySite
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_image_dimensions import SPHNImageDimensions
+from .sphn_concepts.sphn_imaging_metric import SPHNImagingMetric
 from .sphn_concepts.sphn_laterality import SPHNLaterality
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
+from .sphn_concepts.sphn_unit import SPHNUnit
 from .tools import (
     is_valid_string,
 )
@@ -229,6 +238,17 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
                     data_store.shared_frame_laterality
                 ) = get_frame_anatomy_from_dicom(frame_anatomy_dataset, "Shared frame", context, indent=indent+2)
 
+            # Imaging metric: Real World Value Mapping and Pixel Value Transformation functional groups
+            data_store.shared_frame_real_world_value_metric = get_imaging_metric_from_real_world_value_mapping_sequence(
+                shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
+
+            pixel_value_transformation_dataset = get_pixel_value_transformation_dataset_from_functional_group_item(
+                shared_functional_groups_sequence_dataset, "SharedFunctionalGroupsSequence", context, indent=indent+2)
+
+            if pixel_value_transformation_dataset is not None:
+                data_store.shared_frame_rescale_type = get_rescale_type_from_dicom(pixel_value_transformation_dataset, context, indent=indent+2)
+                logger.debug(" "*(indent+0) + f"Shared frame RescaleType: '{data_store.shared_frame_rescale_type}'")
+
             # X-Ray Positioner Macro in the Shared functional groups: the positioner did not move during the acquisition
             if data_store.instance_level_positioner_angles_applicable or data_store.instance_level_column_angulation_applicable:
 
@@ -290,6 +310,17 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
                 data_store.perframe_frame_laterality
             ) = get_frame_anatomy_from_dicom(frame_anatomy_dataset, "PerFrame", context, indent=indent+2)
 
+        # Imaging metric: Real World Value Mapping and Pixel Value Transformation functional groups
+        data_store.perframe_frame_real_world_value_metric = get_imaging_metric_from_real_world_value_mapping_sequence(
+            per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
+
+        pixel_value_transformation_dataset = get_pixel_value_transformation_dataset_from_functional_group_item(
+            per_frame_functional_groups_sequence_dataset, "PerFrameFunctionalGroupsSequence", context, indent=indent+2)
+
+        if pixel_value_transformation_dataset is not None:
+            data_store.perframe_frame_rescale_type = get_rescale_type_from_dicom(pixel_value_transformation_dataset, context, indent=indent+2)
+            logger.debug(" "*(indent+0) + f"PerFrame RescaleType: '{data_store.perframe_frame_rescale_type}'")
+
         # X-Ray Positioner Macro in the PerFrame functional groups: the positioner moved during the acquisition (DYNAMIC)
         if data_store.instance_level_positioner_angles_applicable or data_store.instance_level_column_angulation_applicable:
 
@@ -348,6 +379,19 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
         logger.debug(" "*(indent+0) + f"{len(data_store.sphn_body_site_list_frame)} SPHN BodySite(s) added to the data_store")
     else:
         logger.debug(" "*(indent+0) + "No SPHN BodySite metadata found")
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # SPHN ImagingMetric (created for every frame, shared by the frames of the instance with the same values)
+    #
+
+    data_store.sphn_imaging_metric = create_sphn_imaging_metric_for_frame(context, indent=indent+2)
+
+    if data_store.sphn_imaging_metric is not None:
+        logger.debug(" "*(indent+0) + "SPHN ImagingMetric added to the data_store")
+    else:
+        logger.debug(" "*(indent+0) + "No SPHN ImagingMetric metadata found")
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -1027,6 +1071,92 @@ def create_sphn_body_site_list_for_frame(context: Context, indent: int=0) -> lis
         sphn_body_site_list.append(data_store.get_procedure_level_sphn_body_site(sphn_body_site, logger, indent=indent+2))
 
     return sphn_body_site_list if len(sphn_body_site_list) > 0 else None
+
+
+#
+# Edwin 2026-12-11
+#
+def create_sphn_imaging_metric_for_frame(context: Context, indent: int=0) -> SPHNImagingMetric|None:
+    """
+    Returns the SPHN ImagingMetric of the current frame, or None if there are no values, created from the values in the data_store,
+        in this order of preference:
+        1. the Real World Value Mapping: PerFrame, else Shared frame, else instance level (type code, unit, description)
+        2. the PET Units and SUV Type (instance level): the SUV type code and the unit
+        3. the Rescale Type: PerFrame, else Shared frame (Pixel Value Transformation), else instance level
+           (Rescale Type, Modality LUT Type, or HU for an original CT Image): the unit only
+    The frames of an instance with the same values share one SPHN ImagingMetric (DataStore.sphn_imaging_metric_dict).
+    Parameters:
+        - context: The Context object that holds the data_store, logger and other relevant information
+        - indent: The indentation level for logging (default is 0)
+    """
+
+    # Check
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+    data_store = context.data_store
+    sphn_schema = data_store.sphn_schema
+
+    #
+    # Select the values
+    #
+
+    metric: ImagingMetricTuple|None = select_first_available_value((
+        ("PerFrame", data_store.perframe_frame_real_world_value_metric),
+        ("Shared frame", data_store.shared_frame_real_world_value_metric),
+        ("Instance level", data_store.instance_level_real_world_value_metric),
+        ("PET", data_store.instance_level_pet_metric)
+    ), "imaging metric", context, indent=indent)
+
+    if metric is None:
+        rescale_type = select_first_available_value((
+            ("PerFrame", data_store.perframe_frame_rescale_type),
+            ("Shared frame", data_store.shared_frame_rescale_type),
+            ("Instance level", data_store.instance_level_rescale_type)
+        ), "RescaleType", context, indent=indent)
+
+        if rescale_type is not None:
+            metric = get_imaging_metric_from_rescale_type(rescale_type, context, indent=indent+2)
+
+    if metric is None:
+        return None
+
+    #
+    # Create the SPHN ImagingMetric, or use the one of the instance with the same values
+    #
+
+    if data_store.sphn_imaging_metric_dict is None:
+        data_store.sphn_imaging_metric_dict = {}
+
+    sphn_imaging_metric = data_store.sphn_imaging_metric_dict.get(metric, None)
+
+    if sphn_imaging_metric is None:
+
+        type_code, unit_code, description = metric
+
+        def create_sphn_code(code_tuple: CodeTuple) -> SPHNCode:
+            assert isinstance(code_tuple, tuple) and len(code_tuple) == 3 and all(is_valid_string(item) for item in code_tuple)
+            return SPHNCode(
+                sphn_schema=sphn_schema,
+                has_coding_system_and_version=code_tuple[0],
+                has_identifier=code_tuple[1],
+                has_name=code_tuple[2]
+            )
+
+        sphn_imaging_metric = SPHNImagingMetric(
+            sphn_schema=sphn_schema,
+            has_type_code=create_sphn_code(type_code) if type_code is not None else None,
+            has_unit=SPHNUnit(sphn_schema=sphn_schema, has_code=create_sphn_code(unit_code)) if unit_code is not None else None,
+            # The description only when there is no type code
+            has_description=description if type_code is None else None
+        )
+
+        data_store.sphn_imaging_metric_dict[metric] = sphn_imaging_metric
+
+        logger.debug(" "*(indent+0) + f"SPHN ImagingMetric created: type code '{type_code}', unit '{unit_code}', description '{description}'")
+
+    return sphn_imaging_metric
 
 
 # -----------------------------------------------------------------------------------------------------------------

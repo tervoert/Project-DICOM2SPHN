@@ -21,6 +21,11 @@ from .dicom_code_sequence_tags_reader import (
     get_coding_scheme_designator_from_dicom,
 )
 from .dicom_contrast_bolus_module_reader import process_dicom_contrast_information
+from .dicom_imaging_metric_reader import (
+    get_imaging_metric_from_real_world_value_mapping_sequence,
+    get_pet_imaging_metric_from_dicom,
+    get_rescale_type_from_dicom,
+)
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
 from .dicom_series_reader import (
     convert_patient_equipment_relationship_code_sequence_to_codes,
@@ -247,6 +252,25 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     # -------------------------------------------------------------------------------------------------------------
 
+    #
+    # Imaging metric: Real World Value Mapping, PET Units and SUV Type, Rescale Type
+    #
+
+    # Note:
+    #   Stored as values in the data_store: the SPHN ImagingMetric is created per frame in dicom_frame_reader.py
+    #   Enhanced multi-frame: the Real World Value Mapping and Pixel Value Transformation functional groups are read in dicom_frame_reader.py
+
+    data_store.instance_level_real_world_value_metric = get_imaging_metric_from_real_world_value_mapping_sequence(
+        dataset, "Instance level", context, indent=indent+2)
+    data_store.instance_level_pet_metric = get_pet_imaging_metric_from_dicom(dataset, context, indent=indent+2)
+    data_store.instance_level_rescale_type = get_rescale_type_from_dicom(dataset, context, indent=indent+2)
+
+    logger.debug(" "*(indent+0) + f"Instance level imaging metric: RealWorldValueMapping: '{data_store.instance_level_real_world_value_metric}'" +
+                 f", PET: '{data_store.instance_level_pet_metric}'" +
+                 f", RescaleType: '{data_store.instance_level_rescale_type}'")
+
+    # -------------------------------------------------------------------------------------------------------------
+
     # 
     # LossyImageCompression
     #
@@ -324,14 +348,6 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
         else:
             logger.debug(" "*(indent+0) + "No SPHN ImagingFrame ContentQualification metadata found")
 
-
-    # -------------------------------------------------------------------------------------------------------------
-
-    #
-    # SPHN PhysicalQuantity
-    #
-
-    # Not implemented
 
     # -------------------------------------------------------------------------------------------------------------
 
@@ -547,14 +563,6 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     # -------------------------------------------------------------------------------------------------------------
 
     #
-    # Real World Value Mapping Sequence
-    #
-
-    # result = get_real_world_value_mapping_sequence_from_dicom(dataset, context, indent=indent)
-
-    # -------------------------------------------------------------------------------------------------------------
-
-    #
     # Contrast/Bolus
     #
     
@@ -589,6 +597,15 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
             logger.debug(" "*(indent+0) + f"SPHN Radiopharmaceutical Administration Event list in the data_store contains {len(data_store.sphn_radiopharmaceutical_administration_event_list)} event(s)")
         else:
             logger.debug(" "*(indent+0) + "No SPHN Radiopharmaceutical Administration Event metadata found")
+
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # Real World Value Mapping Sequence for SPHN Imaging Metric
+    #
+
+
 
     # -------------------------------------------------------------------------------------------------------------
 

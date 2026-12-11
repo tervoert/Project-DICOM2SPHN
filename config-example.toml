@@ -3,6 +3,7 @@ sphn_rdf_schema_file_path = "sphn_schema_release_2026.1.ttl" # Please change the
 
 [SPHN.external_terminologies]
 snomed-ct-CH_file_path = "snomed-ct-CH-20251207.ttl"  # The SNOMED CT release of SPHN (optional, used to check the SNOMED CT codes). Please change the path to the SNOMED CT file from the SPHN terminologies (Terminology Service)
+ucum_file_path = "sphn_ucum_2026-1.ttl"  # The UCUM release of SPHN (optional, used to find and check the UCUM units). Please change the path to the UCUM file from the SPHN terminologies (Terminology Service)
 
 [SPHN.data_provider] 
 category = "University" # Mustbe a sphn:DataProvider_category valueset member

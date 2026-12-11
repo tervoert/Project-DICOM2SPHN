@@ -13,6 +13,7 @@ from .data_store import DataStore
 from .protocols import LoggerProtocol
 from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_schema_graph import SPHNSchemaGraph
+from .ucum_terminology import UCUMTerminology
 
 
 class Context(BaseModel):
@@ -23,6 +24,8 @@ class Context(BaseModel):
     sphn_schema: SPHNSchemaGraph | None = Field(None, description="SPHN RDF schema graph")
 
     snomed_ct: SNOMEDCTTerminology | None = Field(None, description="SNOMED CT terminology (concept hierarchy), None if not configured")
+
+    ucum: UCUMTerminology | None = Field(None, description="SPHN UCUM terminology (units), None if not configured")
 
     data_store: DataStore | None = Field(None, description="Data store for storing collected data")
 

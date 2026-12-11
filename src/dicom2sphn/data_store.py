@@ -24,6 +24,7 @@ from .sphn_concepts.sphn_data_release import SPHNDataRelease
 from .sphn_concepts.sphn_image_dimensions import SPHNImageDimensions
 from .sphn_concepts.sphn_imaging_device import SPHNImagingDevice
 from .sphn_concepts.sphn_imaging_frame import SPHNImagingFrame
+from .sphn_concepts.sphn_imaging_metric import SPHNImagingMetric
 from .sphn_concepts.sphn_imaging_procedure import SPHNImagingProcedure
 from .sphn_concepts.sphn_imaging_series import SPHNImagingSeries
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
@@ -254,6 +255,20 @@ class DataStore:
     perframe_frame_primary_anatomic_structure_list: list[tuple[tuple[str,str,str],tuple[str,str,str]|None]]|None=None
     perframe_frame_laterality: str|None=None                                                                # FrameLaterality (0020,9072): L, R, B or U
     sphn_data_compression_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None
+
+    # Imaging metric: created for every frame from the values below, see dicom_imaging_metric_reader.py and Imaging-Metric.md
+    sphn_imaging_metric: SPHNImagingMetric|None=None                                # The SPHN ImagingMetric of the current frame (reset per frame)
+    sphn_imaging_metric_dict: dict[tuple, SPHNImagingMetric]|None=None              # The SPHN ImagingMetrics of the instance, by their values (reset per instance)
+
+    # Imaging metric values: (type code or None, unit code or None, description or None)
+    instance_level_real_world_value_metric: tuple|None=None     # RealWorldValueMappingSequence (0040,9096) at the instance level
+    shared_frame_real_world_value_metric: tuple|None=None       # Shared RealWorldValueMappingSequence (0040,9096): read once per instance
+    perframe_frame_real_world_value_metric: tuple|None=None     # PerFrame RealWorldValueMappingSequence (0040,9096): read for every frame
+    instance_level_pet_metric: tuple|None=None                  # PET Units (0054,1001) and SUV Type (0054,1006)
+    # Imaging metric values: Rescale Type, e.g. "HU"
+    instance_level_rescale_type: str|None=None                  # RescaleType (0028,1054), else ModalityLUTSequence > ModalityLUTType (0028,3004), else HU for CT Image
+    shared_frame_rescale_type: str|None=None                    # Shared PixelValueTransformationSequence (0028,9145) > RescaleType: read once per instance
+    perframe_frame_rescale_type: str|None=None                  # PerFrame PixelValueTransformationSequence (0028,9145) > RescaleType: read for every frame
 
     image_types_sphn_valueset_members_list: list[str]|None=None
     shared_frame_types_sphn_valuesset_members_list: list[str]|None=None
@@ -567,6 +582,12 @@ class DataStore:
         self.shared_frame_primary_anatomic_structure_list = None
         self.shared_frame_laterality = None
         self.sphn_data_compression_algorithm_list = None
+        self.sphn_imaging_metric_dict = None
+        self.instance_level_real_world_value_metric = None
+        self.shared_frame_real_world_value_metric = None
+        self.instance_level_pet_metric = None
+        self.instance_level_rescale_type = None
+        self.shared_frame_rescale_type = None
 
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Frame level - SPHNImagingFrame
@@ -596,6 +617,9 @@ class DataStore:
         self.perframe_frame_anatomic_region_list = None
         self.perframe_frame_primary_anatomic_structure_list = None
         self.perframe_frame_laterality = None
+        self.sphn_imaging_metric = None
+        self.perframe_frame_real_world_value_metric = None
+        self.perframe_frame_rescale_type = None
 
         self.perframe_frame_types_sphn_valuesset_members_list = None
         self.perframe_frame_type_found = False

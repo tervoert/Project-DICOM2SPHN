@@ -1380,278 +1380,97 @@ class DataConverter:
     # Physical Quantities / Imaging Metric
     #
 
-    # A dictionary with known physical quantities in DCM code and related description and the related SPHN UCUM units with the description
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7180.html Table CID 7180. Abstract Multi-dimensional Image Model Component Semantic
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4033.html Table CID 4033. MR Proton Spectroscopy Metabolite
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7270.html Table CID 7270. MR Diffusion Component Semantic
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7271.html Table CID 7271. MR Diffusion Anisotropy Index
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7272.html Table CID 7272. MR Diffusion Model Parameter
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7277.html Table CID 7277. Diffusion Rate Area Over Time Unit
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4107.html Table CID 4107. Tracer Kinetic Model Parameter
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4108.html Table CID 4108. Perfusion Model Parameter
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_4109.html Table CID 4109. Model-Independent Dynamic Contrast Analysis Parameter
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_10070.html Table CID 10070. Radiation Dose Type
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_10071.html Table CID 10071. Radiation Dose Unit
-    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_217.html Table CID 217. Visual Explanation
-    physical_quantities_dcm_codes_and_ucum_units_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
-        ("DCM", "113063"): ("| T1 |",                                                        "ms",               "ms"),                      # [Table CID 7180] Related to MRI, T1 relaxation time
-        ("DCM", "113065"): ("| T2 |",                                                        "ms",               "ms"),                      # [Table CID 7180] Related to MRI, T2 relaxation time
-        ("DCM", "113064"): ("| T2* |",                                                       "ms",               "ms"),                      # [Table CID 7180] Related to MRI, T2* relaxation time
-        ("DCM", "113058"): ("| Proton Density |",                                            "",                 ""),                        # [Table CID 7180] Related to MRI, Proton Density
-        ("DCM", "110800"): ("| Spin Tagging Perfusion MR Signal Intensity |",                "",                 ""),                        # [Table CID 7180] Related to MRI, Spin Tagging Perfusion MR Signal Intensity
-        ("DCM", "113070"): ("| Velocity encoded |",                                          "",                 ""),                        # [Table CID 7180] Related to MRI, Velocity encoded
-        ("DCM", "113067"): ("| Temperature encoded |",                                       "",                 ""),                        # [Table CID 7180] Related to MRI, Temperature encoded
-        ("DCM", "110801"): ("| Contrast Agent Angio MR Signal Intensity |",                  "",                 ""),                        # [Table CID 7180] Related to MRI, Contrast Agent Angio MR Signal Intensity
-        ("DCM", "110802"): ("| Time Of Flight Angio MR Signal Intensity |",                  "",                 ""),                        # [Table CID 7180] Related to MRI, Time Of Flight Angio MR Signal Intensity
-        ("DCM", "110803"): ("| Proton Density Weighted MR Signal Intensity |",               "",                 ""),                        # [Table CID 7180] Related to MRI, Proton Density Weighted MR Signal Intensity
-        ("DCM", "110804"): ("| T1 Weighted MR Signal Intensity |",                           "",                 ""),                        # [Table CID 7180] Related to MRI, T1 Weighted MR Signal Intensity
-        ("DCM", "110805"): ("| T2 Weighted MR Signal Intensity |",                           "",                 ""),                        # [Table CID 7180] Related to MRI, T2 Weighted MR Signal Intensity
-        ("DCM", "110806"): ("| T2* Weighted MR Signal Intensity |",                          "",                 ""),                        # [Table CID 7180] Related to MRI, T2* Weighted MR Signal Intensity
-        ("DCM", "110807"): ("| Field Map MR Signal Intensity |",                             "",                 ""),                        # [Table CID 7180] Related to MRI, Field Map MR Signal Intensity
-        ("DCM", "110816"): ("| T1 Weighted Dynamic Contrast Enhanced MR Signal Intensity |", "",                 ""),                        # [Table CID 7180] Related to MRI, T1 Weighted Dynamic Contrast Enhanced MR Signal Intensity
-        ("DCM", "110817"): ("| T2 Weighted Dynamic Contrast Enhanced MR Signal Intensity |", "",                 ""),                        # [Table CID 7180] Related to MRI, T2 Weighted Dynamic Contrast Enhanced MR Signal Intensity
-        ("DCM", "110818"): ("| T2* Weighted Dynamic Contrast Enhanced MR Signal Intensity |","",                 ""),                        # [Table CID 7180] Related to MRI, T2* Weighted Dynamic Contrast Enhanced MR Signal Intensity
-        ("DCM", "110819"): ("| Blood Oxygenation Level |",                                   "",                 ""),                        # [Table CID 7180] Related to MRI, Blood Oxygenation Level (Bold Signal)
-        ("DCM", "110820"): ("| Nuclear Medicine Projection Activity |",                      "",                 ""),                        # [Table CID 7180] Related to Nuclear Medicine, Nuclear Medicine Projection Activity
-        ("DCM", "110821"): ("| Nuclear Medicine Tomographic Activity |",                     "",                 ""),                        # [Table CID 7180] Related to Nuclear Medicine, Nuclear Medicine Tomographic Activity
-        ("DCM", "110822"): ("| Spatial Displacement X Component |",                          "",                 ""),                        # [Table CID 7180] Related to MRI, Spatial Displacement X Component
-        ("DCM", "110823"): ("| Spatial Displacement Y Component |",                          "",                 ""),                        # [Table CID 7180] Related to MRI, Spatial Displacement Y Component
-        ("DCM", "110824"): ("| Spatial Displacement Z Component |",                          "",                 ""),                        # [Table CID 7180] Related to MRI, Spatial Displacement Z Component
-        ("DCM", "110825"): ("| Hemodynamic Resistance |",                                    "",                 ""),                        # [Table CID 7180] Related to MRI, Hemodynamic Resistance
-        ("DCM", "110826"): ("| Indexed Hemodynamic Resistance |",                            "",                 ""),                        # [Table CID 7180] Related to MRI, Indexed Hemodynamic Resistance
-        ("DCM", "112031"): ("| Attenuation Coefficient |",                                   "sblhnsfapoUsbr",   "[hnsf'U]"),                # [Table CID 7180] Attenuation Coefficient, "Hounsfield unit"
-        ("DCM", "110827"): ("| Tissue Velocity |",                                           "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Tissue Velocity 
-        ("DCM", "110828"): ("| Flow Velocity |",                                             "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Flow Velocity
-        ("DCM", "110829"): ("| Flow Variance |",                                             "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Flow Variance   
-        ("DCM", "110830"): ("| Elasticity |",                                                "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Elasticity
-        ("DCM", "110831"): ("| Perfusion |",                                                 "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Perfusion
-        ("DCM", "110832"): ("| Speed of sound |",                                            "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Speed of sound
-        ("DCM", "110833"): ("| Ultrasound Attenuation |",                                    "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Ultrasound Attenuation
-        ("DCM", "113068"): ("| Student's T-test |",                                          "",                 ""),                        # [Table CID 7180] Related to statistical analysis, Student's T-test
-        ("DCM", "113071"): ("| Z-score |",                                                   "",                 ""),                        # [Table CID 7180] Related to statistical analysis, Z-score
-        ("DCM", "113057"): ("| R-Coefficient |",                                             "",                 ""),                        # [Table CID 7180] Related to statistical analysis, R-Coefficient
-        ("DCM", "126220"): ("| R2-Coefficient |",                                            "",                 ""),                        # [Table CID 7180] Related to statistical analysis, R2-Coefficient
-        ("DCM", "126221"): ("| Chi-square |",                                                "",                 ""),                        # [Table CID 7180] Related to statistical analysis, Chi-square
-        ("DCM", "126222"): ("| D-W |",                                                       "",                 ""),                        # [Table CID 7180] Related to statistical analysis, Durbin-Watson
-        ("DCM", "126223"): ("| AIC |",                                                       "",                 ""),                        # [Table CID 7180] Related to statistical analysis, Akaike Information Criterion
-        ("DCM", "126224"): ("| BIC |",                                                       "",                 ""),                        # [Table CID 7180] Related to statistical analysis, Bayesian Information Criterion
-        ("DCM", "110834"): ("| RGB R Component |",                                           "",                 ""),                        # [Table CID 7180] Related to color images, RGB R Component
-        ("DCM", "110835"): ("| RGB G Component |",                                           "",                 ""),                        # [Table CID 7180] Related to color images, RGB G Component
-        ("DCM", "110836"): ("| RGB B Component |",                                           "",                 ""),                        # [Table CID 7180] Related to color images, RGB B Component
-        ("DCM", "110837"): ("| YBR FULL Y Component |",                                      "",                 ""),                        # [Table CID 7180] Related to color images, YBR FULL Y Component
-        ("DCM", "110838"): ("| YBR FULL CB Component |",                                     "",                 ""),                        # [Table CID 7180] Related to color images, YBR FULL CB Component
-        ("DCM", "110839"): ("| YBR FULL CR Component |",                                     "",                 ""),                        # [Table CID 7180] Related to color images, YBR FULL CR Component
-        ("DCM", "110840"): ("| YBR PARTIAL Y Component |",                                   "",                 ""),                        # [Table CID 7180] Related to color images, YBR PARTIAL Y Component
-        ("DCM", "110841"): ("| YBR PARTIAL CB Component |",                                  "",                 ""),                        # [Table CID 7180] Related to color images, YBR PARTIAL CB Component
-        ("DCM", "110842"): ("| YBR PARTIAL CR Component |",                                  "",                 ""),                        # [Table CID 7180] Related to color images, YBR PARTIAL CR Component
-        ("DCM", "110843"): ("| YBR ICT Y Component |",                                       "",                 ""),                        # [Table CID 7180] Related to color images, YBR ICT Y Component
-        ("DCM", "110844"): ("| YBR ICT CB Component |",                                      "",                 ""),                        # [Table CID 7180] Related to color images, YBR ICT CB Component 
-        ("DCM", "110845"): ("| YBR ICT CR Component |",                                      "",                 ""),                        # [Table CID 7180] Related to color images, YBR ICT CR Component
-        ("DCM", "110846"): ("| YBR RCT Y Component |",                                       "",                 ""),                        # [Table CID 7180] Related to color images, YBR RCT Y Component
-        ("DCM", "110847"): ("| YBR RCT CB Component |",                                      "",                 ""),                        # [Table CID 7180] Related to color images, YBR RCT CB Component
-        ("DCM", "110848"): ("| YBR RCT CR Component |",                                      "",                 ""),                        # [Table CID 7180] Related to color images, YBR RCT CR Component
-        ("DCM", "110849"): ("| Echogenicity |",                                              "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Echogenicity
-        ("DCM", "110850"): ("| X-Ray Attenuation |",                                         "",                 ""),                        # [Table CID 7180] Related to X-Ray, X-Ray Attenuation        
-        ("DCM", "110852"): ("| MR signal intensity |",                                       "",                 ""),                        # [Table CID 7180] Related to MRI, MR signal intensity
-        ("DCM", "110853"): ("| Binary Segmentation |",                                       "",                 ""),                        # [Table CID 7180] Related to image segmentation, Binary Segmentation
-        ("DCM", "110854"): ("| Fractional Probabilistic Segmentation |",                     "",                 ""),                        # [Table CID 7180] Related to image segmentation, Fractional Probabilistic Segmentation
-        ("DCM", "110855"): ("| Fractional Occupancy Segmentation |",                         "",                 ""),                        # [Table CID 7180] Related to image segmentation, Fractional Occupancy Segmentation
-        ("DCM", "126393"): ("| R1 |",                                                        "cblnbcbrperms",    "/ms"),                     # [Table CID 7180] Related to MRI, R1 (inverse of T1)                       # "{#}/ms" is the sphn ucum variant
-        ("DCM", "126394"): ("| R2 |",                                                        "cblnbcbrperms",    "/ms"),                     # [Table CID 7180] Related to MRI, R2 (inverse of T2)                       # "{#}/ms" is the sphn ucum variant
-        ("DCM", "126395"): ("| R2* |",                                                       "cblnbcbrperms",    "/ms"),                     # [Table CID 7180] Related to MRI, R2* (inverse of T2*)                     # "{#}/ms" is the sphn ucum variant
-        ("DCM", "113098"): ("| Magnetization Transfer Ratio |",                              "clbratiocrb",      "{ratio}"),                 # [Table CID 7180] Related to MRI, Magnetization Transfer Ratio
-        ("DCM", "126396"): ("| Magnetic Susceptibility |",                                   "clbratiocrb",      "{ratio}"),                 # [Table CID 7180] Related to MRI, Magnetic Susceptibility
-        ("DCM", "126400"): ("| Standardized Uptake Value |",                                 "",                 ""),                        # [Table CID 7180] Related to PET, Standardized Uptake Value
-        ("DCM", "126401"): ("| SUVbw |",                                                     "gpermL",           "g/ml{SUVbw}"),             # [Table CID 7180] Related to PET, Standardized Uptake Value normalized by body weight                                          # ToDo: Edwin: Ask to add to SPHN UCUM: g/ml{SUVbw}
-        ("DCM", "126402"): ("| SUVlbm |",                                                    "gpermL",           "g/ml{SUVlbm}"),            # [Table CID 7180] Related to PET, Standardized Uptake Value normalized by lean body mass (James)                               # ToDo: Edwin: Ask to add to SPHN UCUM: g/ml{SUVlbm}
-        ("DCM", "126406"): ("| SUVlbm(James128) |",                                          "gpermL",           "g/ml{SUVlbm(James128)}"),  # [Table CID 7180] Related to PET, Standardized Uptake Value normalized by lean body mass (James, 1984 formula, 128 multiplier) # ToDo: Edwin: Ask to add to SPHN UCUM: g/ml{SUVlbm(James128)}
-        ("DCM", "126405"): ("| SUVlbm(Janma) |",                                             "gpermL",           "g/ml{SUVlbm(Janma)}"),     # [Table CID 7180] Related to PET, Standardized Uptake Value normalized by lean body mass (Janma)                               # ToDo: Edwin: Ask to add to SPHN UCUM: g/ml{SUVlbm(Janma)}
-        ("DCM", "126403"): ("| SUVbsa |",                                                    "cm2permL",         "cm2/ml{SUVbsa}"),          # [Table CID 7180] Related to PET, Standardized Uptake Value normalized by body surface area                                    # ToDo: Edwin: Ask to add to SPHN UCUM: cm2/ml{SUVbsa}
-        ("DCM", "126404"): ("| SUVibw |",                                                    "gpermL",           "g/ml{SUVibw}"),            # [Table CID 7180] Related to PET, Standardized Uptake Value normalized by ideal body weight                                    # ToDo: Edwin: Ask to add to SPHN UCUM: g/ml{SUVibw}
-        ("DCM", "129100"): ("| Fat fraction |",                                              "",                 ""),                        # [Table CID 7180] 
-        ("DCM", "129101"): ("| Water/fat in phase |",                                        "",                 ""),                        # [Table CID 7180] Related to MRI, Water/fat in phase
-        ("DCM", "129102"): ("| Water/fat out of phase |",                                    "",                 ""),                        # [Table CID 7180] Related to MRI, Water/fat out of phase
-        ("DCM", "113054"): ("| Negative enhancement integral |",                             "",                 ""),                        # [Table CID 7180] 
-        ("DCM", "113059"): ("| Signal change |",                                             "",                 ""),                        # [Table CID 7180] 
-        ("DCM", "113060"): ("| Signal to noise |",                                           "",                 ""),                        # [Table CID 7180] 
-        ("DCM", "113066"): ("| Time course of signal |",                                     "",                 ""),                        # [Table CID 7180] 
-        ("DCM", "129103"): ("| Water fraction |",                                            "",                 ""),                        # [Table CID 7180] 
-        ("DCM", "130086"): ("| Relative Linear Stopping Power |",                            "clbratiocrb",      "{ratio}"),                 # Related to CT, Relative Linear Stopping Power
-        ("DCM", "113094"): ("| Creatine and Choline |",                                      "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113095"): ("| Lipid and Lactate |",                                         "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113080"): ("| Glutamate and glutamine |",                                   "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113081"): ("| Choline/Creatine Ratio |",                                    "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113082"): ("| N-acetylaspartate/Creatine Ratio |",                          "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113083"): ("| N-acetylaspartate/Choline Ratio |",                           "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113096"): ("| Creatine+Choline/Citrate Ratio |",                            "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("DCM", "113043"): ("| Diffusion weighted |",                                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "113044"): ("| Diffusion tensor |",                                          "",                 ""),                        # Old?
-        ("DCM", "110810"): ("| Volumetric Diffusion Dxx Component |",                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "110811"): ("| Volumetric Diffusion Dxy Component |",                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "110812"): ("| Volumetric Diffusion Dxz Component |",                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "110813"): ("| Volumetric Diffusion Dyy Component |",                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "110814"): ("| Volumetric Diffusion Dyz Component |",                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "110815"): ("| Volumetric Diffusion Dzz Component |",                        "",                 ""),                        # [Table CID 7270] MR Diffusion Component Semantic
-        ("DCM", "110808"): ("| Fractional Anisotropy |",                                     "",                 ""),                        # [Table CID 7271] MR Diffusion Anisotropy Index
-        ("DCM", "110809"): ("| Relative Anisotropy |",                                       "cblratiocbr",      "{ratio}"),                 # [Table CID 7271] MR Diffusion Anisotropy Index
-        ("DCM", "113288"): ("| Volume Ratio |",                                              "",                 ""),                        # [Table CID 7271] MR Diffusion Anisotropy Index
-        ("DCM", "113041"): ("| Apparent Diffusion Coefficient |",                            "mm2pers",          "mm2/s"),                   # [Table CID 7272] MR Diffusion Model Parameter                             # "mm2/s" or "um2/ms" or "um2/s" or "10-6.mm2/s"
-        ("DCM", "113289"): ("| Diffusion Coefficient |",                                     "mm2pers",          "mm2/s"),                   # [Table CID 7272] MR Diffusion Model Parameter                             # "mm2/s" or "um2/ms" or "um2/s" or "10-6.mm2/s"
-        ("DCM", "113290"): ("| Mono-exponential Apparent Diffusion Coefficient |",           "mm2pers",          "mm2/s"),                   # [Table CID 7272] MR Diffusion Model Parameter                             # "mm2/s" or "um2/ms" or "um2/s" or "10-6.mm2/s"
-        ("DCM", "113291"): ("| Slow Diffusion Coefficient |",                                "",                 ""),                        # [Table CID 7272] MR Diffusion Model Parameter
-        ("DCM", "113292"): ("| Fast Diffusion Coefficient |",                                "mm2pers",          "mm2/s"),                   # [Table CID 7272] MR Diffusion Model Parameter                             # "mm2/s" or "um2/ms" or "um2/s" or "10-6.mm2/s"
-        ("DCM", "113293"): ("| Fast Diffusion Coefficient Fraction |",                       "",                 ""),                        # [Table CID 7272] MR Diffusion Model Parameter
-        ("DCM", "113294"): ("| Kurtosis Diffusion Coefficient |",                            "mm2pers",          "mm2/s"),                   # [Table CID 7272] MR Diffusion Model Parameter                             # "mm2/s" or "um2/ms" or "um2/s" or "10-6.mm2/s"
-        ("DCM", "113295"): ("| Gamma Distribution Scale Parameter |",                        "",                 ""),                        # [Table CID 7272] MR Diffusion Model Parameter
-        ("DCM", "113296"): ("| Gamma Distribution Shape Parameter |",                        "",                 ""),                        # [Table CID 7272] MR Diffusion Model Parameter
-        ("DCM", "113297"): ("| Gamma Distribution Mode |",                                   "",                 ""),                        # [Table CID 7272] MR Diffusion Model Parameter
-        ("DCM", "113298"): ("| Distributed Diffusion Coefficient |",                         "mm2pers",          "mm2/s"),                   # [Table CID 7272] MR Diffusion Model Parameter                             # "mm2/s" or "um2/ms" or "um2/s" or "10-6.mm2/s"
-        ("DCM", "113299"): ("| Anomalous Exponent Parameter |",                              "",                 ""),                        # [Table CID 7272] MR Diffusion Model Parameter
-        ("DCM", "126312"): ("| Ktrans |",                                                    "cblnbcbrpermin",   "/min"),                    # [Table CID 4107] Tracer Kinetic Model Parameter                           # "{#}/min" is the sphn ucum variant
-        ("DCM", "126313"): ("| kep |",                                                       "cblnbcbrpermin",   "/min"),                    # [Table CID 4107] Tracer Kinetic Model Parameter                           # "{#}/min" is the sphn ucum variant
-        ("DCM", "126314"): ("| ve |",                                                        "cblratiocbr",      "{ratio}"),                 # [Table CID 4107] Tracer Kinetic Model Parameter
-        ("DCM", "126330"): ("| tau_m |",                                                     "s",                "s"),                       # [Table CID 4107] Tracer Kinetic Model Parameter
-        ("DCM", "126331"): ("| vp |",                                                        "cblratiocbr",      "{ratio}"),                 # [Table CID 4107] Tracer Kinetic Model Parameter
-        ("DCM", "126390"): ("| Absolute Regional Blood Flow |",                              "",                 "ml/(100.ml)/min"),         # [Table CID 4108] Perfusion Model Parameter                                # ToDo: Edwin: Ask to add to SPHN UCUM: "ml/(100.ml)/min" and "ml/(100.g)/min"
-        ("DCM", "126391"): ("| Absolute Regional Blood Volume |",                            "",                 "ml/(100.ml)"),             # [Table CID 4108] Perfusion Model Parameter                                # ToDo: Edwin: Ask to add to SPHN UCUM: "ml/(100.ml)" and "ml/(100.g)"
-        ("DCM", "126397"): ("| Relative Regional Blood Flow |",                              "cblratiocbr",      "{ratio}"),                 # [Table CID 4108] Perfusion Model Parameter
-        ("DCM", "126398"): ("| Relative Regional Blood Volume |",                            "cblratiocbr",      "{ratio}"),                 # [Table CID 4108] Perfusion Model Parameter
-        ("DCM", "113052"): ("| Mean Transit Time |",                                         "s",                "s"),                       # [Table CID 4108] Perfusion Model Parameter
-        ("DCM", "113069"): ("| Time To Peak |",                                              "s",                "s"),                       # [Table CID 4108] Perfusion Model Parameter
-        ("DCM", "126392"): ("| Oxygen Extraction Fraction |",                                "",                 ""),                        # [Table CID 4108] Perfusion Model Parameter
-        ("DCM", "113084"): ("| Tmax |",                                                      "s",                "s"),                       # [Table CID 4108] Perfusion Model Parameter
-        ("DCM", "126320"): ("| IAUC |",                                                      "",                 "mmol/l.s"),                # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "mmol/l.s"
-        ("DCM", "126321"): ("| IAUC60 |",                                                    "",                 "mmol/l.s"),                # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "mmol/l.s"
-        ("DCM", "126322"): ("| IAUC90 |",                                                    "",                 "mmol/l.s"),                # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "mmol/l.s"
-        ("DCM", "126323"): ("| IAUC180 |",                                                   "",                 "mmol/l.s"),                # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "mmol/l.s"
-        ("DCM", "126324"): ("| IAUCBN |",                                                    "",                 "{normalized}"),            # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "{normalized}"
-        ("DCM", "126325"): ("| IAUC60BN |",                                                  "",                 "{/AIF}"),                  # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "{/AIF}"
-        ("DCM", "126326"): ("| IAUC90BN |",                                                  "",                 "{/AIF}"),                  # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "{/AIF}"
-        ("DCM", "126327"): ("| IAUC180BN |",                                                 "",                 "{/AIF}"),                  # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter    # ToDo: Edwin: Ask to add to SPHN UCUM: "{/AIF}"
-        ("DCM", "126370"): ("| Time of Peak Concentration |",                                "s",                "s"),                       # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "126372"): ("| Time of Leading Half-Peak Concentration |",                   "s",                "s"),                       # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "126371"): ("| Bolus Arrival Time |",                                        "s",                "s"),                       # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "126374"): ("| Temporal Derivative Threshold |",                             "",                 ""),                        # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "126375"): ("| Maximum Slope |",                                             "",                 ""),                        # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "126376"): ("| Maximum Difference |",                                        "",                 ""),                        # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "126377"): ("| Tracer Concentration |",                                      "mmolperL",         "mmol/l"),                  # [Table CID 4109] Model-Independent Dynamic Contrast Analysis Parameter
-        ("DCM", "128513"): ("| Absorbed Dose |",                                             "Gy",               "Gy"),                      # [Table CID 10070] Radiation Dose Type                                     # DICOM: "Sv" or "Gy"
-        ("DCM", "128512"): ("| Equivalent Dose |",                                           "Sv",               "Sv"),                      # [Table CID 10070] Radiation Dose Type                                     # DICOM: "Sv" or "Gy"
-        ("DCM", "130402"): ("| Class activation |",                                          "",                 ""),                        # [Table CID 217] Visual Explanation
-        ("DCM", "130403"): ("| Gradient-weighted class activation |",                        "",                 ""),                        # [Table CID 217] Visual Explanation
-        ("DCM", "130404"): ("| Saliency |",                                                  "",                 "")                         # [Table CID 217] Visual Explanation
+    # The SPHN ImagingMetric type codes allowed by SPHN (the SNOMED CT and DCM codes of sphn:ImagingMetric sphn:hasTypeCode)
+    # are read from the SPHN schema: SPHNSchemaGraph.get_imaging_metric_type_codes(). See Imaging-Metric.md.
+
+    # The concept name of the quantity in the Quantity Definition Sequence (0040,9220): row 1 of TID 15400 "Real-World Quantity Definition"
+    # Key: (coding scheme designator, code value)
+    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/chapter_C.html#sect_TID_15400
+    dicom_quantity_concept_name_codes: ClassVar[ReadOnly[frozenset[tuple[str, str]]]] = frozenset({
+        ("SCT", "246205007"),       # | Quantity |
+        ("SRT", "G-C1C6"),          # | Quantity | (SNOMED-RT, older DICOM data)
+    })
+
+    # The DICOM SUV Type (0054,1006) Enumerated Values to the SPHN ImagingMetric type code
+    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.9.html#table_C.8-60
+    dicom_suv_type_to_imaging_metric_type_code_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+        "BSA":          ("DCM", "126403", "| SUVbsa |"),            # body surface area
+        "BW":           ("DCM", "126401", "| SUVbw |"),             # body weight
+        "LBM":          ("DCM", "126402", "| SUVlbm |"),            # lean body mass by James method
+        "LBMJAMES128":  ("DCM", "126406", "| SUVlbm(James128) |"),  # lean body mass by James method using a multiplier of 128 for males
+        "LBMJANMA":     ("DCM", "126405", "| SUVlbm(Janma) |"),     # lean body mass by Janmahasatian method
+        "IBW":          ("DCM", "126404", "| SUVibw |"),            # ideal body weight
     }
 
-    # A Python dictionary with known physical quantities in SNOMED-CT in DICOM
-    physical_quantities_snomed_ct_codes_and_ucum_units_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
-        ("SNOMED", "425704008"): ("| Power Doppler |",                                          "",                 ""),                        # [Table CID 7180] Related to Ultrasound, Power Doppler
-        ("SNOMED", "256674009"): ("| Fat |",                                                    "",                 ""),                        # [Table CID 7180] 
-        ("SNOMED", "11713004"):  ("| Water |",                                                  "",                 ""),                        # [Table CID 7180] 
-        ("SNOMED", "115391007"): ("| N-acetylaspartate |",                                      "sblppmsbr",        "pmm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "59351004"):  ("| Citrate |",                                                "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "65123005"):  ("| Choline |",                                                "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "14804005"):  ("| Creatine |",                                               "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "83036002"):  ("| Lactate |",                                                "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "70106000"):  ("| Lipid |",                                                  "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "25761002"):  ("| Glutamine |",                                              "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "10944007"):  ("| Tuarine |",                                                "sblppmsbr",        "ppm"),                     # [Table CID 4033] MR Proton Spectroscopy Metabolite
-        ("SNOMED", "72164009"):  ("| Inositol |",                                               "sblppmsbr",        "ppm")                      # [Table CID 4033] MR Proton Spectroscopy Metabolite
+    # The DICOM PET Units (0054,1001) Defined Terms of activity images to the SPHN ImagingMetric type code, used when there is no SUV type code
+    # DCM 110821 "Nuclear Medicine Tomographic Activity" is defined as "Accumulated decay event counts in a Nuclear Medicine Tomographic image (including PET)"
+    dicom_pet_units_to_imaging_metric_type_code_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+        "BQML":         ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # Becquerels/milliliter
+        "CNTS":         ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # counts
+        "CPS":          ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # counts/second
+        "PROPCNTS":     ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # proportional to counts
+        "PROPCPS":      ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # proportional to counts/sec
     }
 
-    #
-    # A dictionary with known physical quantities in DCM code and related description and the related UCUM units 
-    #
+    # The DICOM PET Units (0054,1001) Defined Terms for SUV images: only then the SUV Type is the type of the pixel values
+    dicom_pet_suv_units: ClassVar[ReadOnly[frozenset[str]]] = frozenset({"GML", "CM2ML"})
 
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7181.html Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_3500.html Table CID 3500. Pressure Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_3502.html Table CID 3502. Hemodynamic Resistance Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_3503.html Table CID 3503. Indexed Hemodynamic Resistance Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7460.html Table CID 7460. Linear Measurement Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7461.html Table CID 7461. Area Measurement Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7462.html Table CID 7462. Volume Measurement Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_84.html Table CID 84. PET Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_85.html Table CID 85. SUV Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_7277.html Table CID 7277. Diffusion Rate Area Over Time Unit
-    # https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_10071.html Table CID 10071. Radiation Dose Unit
+    # The DICOM PET Units (0054,1001) Defined Terms to UCUM codes (as in DICOM CID 84 "PET Unit"), None: no UCUM unit
+    # The UCUM codes are converted to the SPHN UCUM identifiers with the SPHN UCUM terminology (e.g. "Bq/ml" -> "BqpermL"), see ucum_terminology.py
+    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.9.html#sect_C.8.9.1.1.3
+    dicom_pet_units_to_ucum_code_dict: ClassVar[ReadOnly[dict[str, str|None]]] = {
+        "CNTS":         "{counts}",         # counts
+        "NONE":         "1",                # unitless
+        "CM2":          "cm2",              # centimeter**2
+        "CM2ML":        "cm2/ml",           # centimeter**2/milliliter
+        "PCNT":         "%",                # percent
+        "CPS":          "{counts}/s",       # counts/second
+        "BQML":         "Bq/ml",            # Becquerels/milliliter
+        "MGMINML":      "mg/min/ml",        # milligram/minute/milliliter
+        "UMOLMINML":    "umol/min/ml",      # micromole/minute/milliliter
+        "MLMING":       "ml/min/g",         # milliliter/minute/gram
+        "MLG":          "ml/g",             # milliliter/gram
+        "1CM":          "/cm",              # 1/centimeter
+        "UMOLML":       "umol/ml",          # micromole/milliliter
+        "PROPCNTS":     "{propcounts}",     # proportional to counts
+        "PROPCPS":      "{propcounts}/s",   # proportional to counts/sec
+        "MLMINML":      "ml/min/ml",        # milliliter/minute/milliliter
+        "MLML":         "ml/ml",            # milliliter/milliliter
+        "GML":          "g/ml",             # grams/milliliter
+        "STDDEV":       None,               # standard deviations: no UCUM unit
+    }
 
-    # UCUM 1 no units                                                                             Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM {ratio} ratio                                                                          Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM [hnsf'U] Hounsfield Unit                                                               Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM {counts} Counts                                                                        Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM {counts}/s Counts per second                                                           Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM [arb'U] arbitrary unit                                                                 Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM ppm ppm                                                                                Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM cm/s centimeter/second                                                                 Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM mm/s millimeter/second                                                                 Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM dB decibel                                                                             Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM Cel degrees Celsius                                                                    Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM ml/min milliliter per minute                                                           Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM ml/s milliliter per second                                                             Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM ms millisecond                                                                         Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM s second                                                                               Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM Hz Hertz                                                                               Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM mT milliTesla                                                                          Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM {Particles}/[100]g{Tissue} number particles per 100 gram of tissue                     Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM s/mm2 second per square millimeter                                                     Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM ml/[100]g/min milliliter per 100 gram per minute                                       Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM ml/[100]ml milliliter per 100 milliliter                                               Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM mmol/kg{WetWeight} millimoles per kg wet weight                                        Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM /min /min                                                                              Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
-    # UCUM /s /s                                                                                  Table CID 7181. Abstract Multi-dimensional Image Model Component Unit
+    # The DICOM Rescale Type (0028,1054) and Modality LUT Type (0028,3004) Defined Terms to UCUM codes, None: no UCUM unit
+    # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.11.html#sect_C.11.1.1.2
+    dicom_rescale_type_to_ucum_code_dict: ClassVar[ReadOnly[dict[str, str|None]]] = {
+        "HU":           "[hnsf'U]",         # Hounsfield Units (CT)
+        "MGML":         "mg/ml",            # mg/ml
+        "PCT":          "%",                # Percentage
+        "OD":           None,               # thousands of optical density: no UCUM unit
+        "US":           None,               # Unspecified
+        "Z_EFF":        None,               # Effective Atomic Number: unitless
+        "ED":           None,               # Electron density in 10^23 electrons/ml: no UCUM unit
+        "EDW":          None,               # Electron density normalized to water: unitless
+        "HU_MOD":       None,               # Modified Hounsfield Unit: not the Hounsfield Unit
+        # Not DICOM defined terms, written by some scanners
+        "10^-3MM^2/S":  "um2/ms",           # MR apparent diffusion coefficient maps: 10^-3 mm2/s is the same unit as um2/ms
+    }
 
-    # UCUM mm[Hg] mmHg                                                                            Table CID 3500. Pressure Unit
-    # UCUM kPa kPa                                                                                Table CID 3500. Pressure Unit
+    # Free text Rescale Types (0028,1054) written by some scanners, to the DICOM defined term (after upper case and whitespace normalization)
+    dicom_rescale_type_free_text_to_defined_term_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+        "HOUNSFIELD UNIT":      "HU",
+        "HOUNSFIELD UNITS":     "HU",
+        "HOUNDSFIELD UNIT":     "HU",       # misspelled
+        "HOUNDSFIELD UNITS":    "HU",       # misspelled
+    }
 
-    # UCUM [PRU] P.R.U.                                                                           Table CID 3502. Hemodynamic Resistance Unit
-    # UCUM [wood'U] Wood U                                                                        Table CID 3502. Hemodynamic Resistance Unit   
-    # UCUM dyn.s.cm-5 dyn.s.cm-5                                                                  Table CID 3502. Hemodynamic Resistance Unit
-
-    # UCUM [PRU]/m2 P.R.U./m2                                                                     Table CID 3503. Indexed Hemodynamic Resistance Unit
-    # UCUM [wood'U]/m2 Wood U/m2                                                                  Table CID 3503. Indexed Hemodynamic Resistance Unit
-    # UCUM dyn.s.cm-5/m2 dyn.s.cm-5/m2                                                            Table CID 3503. Indexed Hemodynamic Resistance Unit
-
-    # UCUM cm centimeter                                                                          Table CID 7460. Linear Measurement Unit
-    # UCUM mm millimeter                                                                          Table CID 7460. Linear Measurement Unit
-    # UCUM um micrometer                                                                          Table CID 7460. Linear Measurement Unit
-
-    # UCUM cm2 square centimeter                                                                  Table CID 7461. Area Measurement Unit
-    # UCUM mm2 square millimeter                                                                  Table CID 7461. Area Measurement Unit
-    # UCUM um2 square micrometer                                                                  Table CID 7461. Area Measurement Unit
-
-    # UCUM dm3 cubic decimeter                                                                    Table CID 7462. Volume Measurement Unit
-    # UCUM cm3 cubic centimeter                                                                   Table CID 7462. Volume Measurement Unit
-    # UCUM mm3 cubic millimeter                                                                   Table CID 7462. Volume Measurement Unit
-    # UCUM um3 cubic micrometer                                                                   Table CID 7462. Volume Measurement Unit
-
-    # UCUM g/ml{SUVbw} Standardized Uptake Value body weight                                      Table CID 85. SUV Unit
-    # UCUM g/ml{SUVlbm} Standardized Uptake Value lean body mass (James)                          Table CID 85. SUV Unit
-    # UCUM g/ml{SUVlbm(James128)} Standardized Uptake Value lean body mass (James 128 multiplier) Table CID 85. SUV Unit
-    # UCUM g/ml{SUVlbm(Janma)} Standardized Uptake Value lean body mass (Janma)                   Table CID 85. SUV Unit
-    # UCUM cm2/ml{SUVbsa} Standardized Uptake Value body surface area                             Table CID 85. SUV Unit
-    # UCUM g/ml{SUVibw} Standardized Uptake Value ideal body weight                               Table CID 85. SUV Unit
-
-    # UCUM {counts} Counts                                                                        Table CID 84. PET Unit
-    # UCUM {counts}/s Counts per second                                                           Table CID 84. PET Unit
-    # UCUM {propcounts} Proportional to counts                                                    Table CID 84. PET Unit
-    # UCUM {propcounts}/s Proportional to counts per second                                       Table CID 84. PET Unit
-    # UCUM cm2 Centimeter**2                                                                      Table CID 84. PET Unit
-    # UCUM cm2/ml Centimeter**2/milliliter                                                        Table CID 84. PET Unit
-    # UCUM % Percent                                                                              Table CID 84. PET Unit
-    # UCUM Bq/ml Becquerels/milliliter                                                            Table CID 84. PET Unit
-    # UCUM mg/min/ml Milligrams/minute/milliliter                                                 Table CID 84. PET Unit
-    # UCUM umol/min/ml Micromole/minute/milliliter                                                Table CID 84. PET Unit
-    # UCUM ml/min/g Milliliter/minute/gram                                                        Table CID 84. PET Unit
-    # UCUM ml/g Milliliter/gram                                                                   Table CID 84. PET Unit
-    # UCUM /cm /Centimeter                                                                        Table CID 84. PET Unit
-    # UCUM umol/ml Micromole/milliliter                                                           Table CID 84. PET Unit
-
-    # UCUM mm2/s mm2/s                                                                            Table CID 7277. Diffusion Rate Area Over Time Unit
-    # UCUM um2/ms um2/ms                                                                          Table CID 7277. Diffusion Rate Area Over Time Unit
-    # UCUM um2/s um2/s                                                                            Table CID 7277. Diffusion Rate Area Over Time Unit
-    # UCUM 10-6.mm2/s 10-6.mm2/s                                                                  Table CID 7277. Diffusion Rate Area Over Time Unit
-
-    # UCUM Gy Gy                                                                                  Table CID 10071. Radiation Dose Unit
-    # UCUM Sv Sv                                                                                  Table CID 10071. Radiation Dose Unit
+    # The DICOM Rescale Type (0028,1054) and Modality LUT Type (0028,3004) Defined Terms to the SPHN ImagingMetric type code
+    # DCM 110850 "X-Ray Attenuation": the Hounsfield Unit is the unit of the X-Ray attenuation (CT)
+    dicom_rescale_type_to_imaging_metric_type_code_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+        "HU":           ("DCM", "110850", "| X-Ray Attenuation |"),
+        # Not a DICOM defined term, written by some scanners
+        "10^-3MM^2/S":  ("DCM", "113041", "| Apparent Diffusion Coefficient |"),    # MR apparent diffusion coefficient maps
+    }
 
 
     # #######################################################################################

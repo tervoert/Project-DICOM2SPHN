@@ -106,7 +106,7 @@ class DWFrameProcessor:
                 has_body_site_list = data_store.sphn_body_site_list_frame,
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
-                has_imaging_metric = None,
+                has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
@@ -129,7 +129,7 @@ class DWFrameProcessor:
                 has_body_site_list = data_store.sphn_body_site_list_frame,
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
-                has_imaging_metric = None,
+                has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
@@ -151,7 +151,7 @@ class DWFrameProcessor:
                 has_body_site_list = data_store.sphn_body_site_list_frame,
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
-                has_imaging_metric = None,
+                has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_radiopharmaceutical_administration_event = data_store.sphn_radiopharmaceutical_administration_event_list[0] \
                     if data_store.sphn_radiopharmaceutical_administration_event_list is not None \
@@ -186,7 +186,7 @@ class DWFrameProcessor:
                 has_body_site_list = data_store.sphn_body_site_list_frame,
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
-                has_imaging_metric = None,
+                has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
@@ -204,7 +204,7 @@ class DWFrameProcessor:
                 has_body_site_list = data_store.sphn_body_site_list_frame,
                 has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
-                has_imaging_metric = None,
+                has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection
             )
 

@@ -27,6 +27,7 @@ from .sphn_concepts.sphn_source_system import SPHNSourceSystem
 from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_schema_graph import SPHNSchemaGraph
 from .tools import is_clean_string, is_valid_string
+from .ucum_terminology import UCUMTerminology
 
 
 #
@@ -103,7 +104,7 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
 
     context.logger.info(" "*(indent+0) + "Trying to process the SNOMED CT file path settings.")
 
-    snomed_ct_file_path = read_snomed_ct_file_path_settings(sphn_settings, context, indent=indent+2)
+    snomed_ct_file_path = read_external_terminology_file_path_settings(sphn_settings, "snomed-ct-CH_file_path", context, indent=indent+2)
 
     context.logger.info(" "*(indent+0) + "Successfully processed the SNOMED CT file path settings.")
 
@@ -120,6 +121,29 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
 
         context.logger.info(" "*(indent+0) + f"Successfully loaded the SNOMED CT file, version: '{context.snomed_ct.get_version()}', "
                             f"{context.snomed_ct.get_number_of_concepts()} concepts.")
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Process the SPHN settings: External terminologies (UCUM)
+    # -----------------------------------------------------------------------------------------------------------------
+
+    context.logger.info(" "*(indent+0) + "Trying to process the UCUM file path settings.")
+
+    ucum_file_path = read_external_terminology_file_path_settings(sphn_settings, "ucum_file_path", context, indent=indent+2)
+
+    context.logger.info(" "*(indent+0) + "Successfully processed the UCUM file path settings.")
+
+    if ucum_file_path is None:
+        context.ucum = None
+        context.logger.warning(" "*(indent+0) + "No UCUM file configured: the UCUM units are converted to SPHN UCUM identifiers without a check.")
+    else:
+        context.logger.info(" "*(indent+0) + f"Trying to load UCUM file '{ucum_file_path}'.")
+
+        if not ucum_file_path.is_file():
+            raise ImportConfigSettingsError(f"The 'ucum_file_path' setting points to a non-existing file: '{ucum_file_path}'.")
+
+        context.ucum = UCUMTerminology(ucum_file_path)
+
+        context.logger.info(" "*(indent+0) + f"Successfully loaded the UCUM file, {context.ucum.get_number_of_units()} units.")
 
     # -----------------------------------------------------------------------------------------------------------------
     # Process the SPHN settings: SPHN DataProvider
@@ -348,16 +372,17 @@ def read_sphn_rdf_schema_file_path_settings(sphn_settings: dict, context: Contex
 #
 # Edwin 2026-12-10
 #
-def read_snomed_ct_file_path_settings(sphn_settings: dict, context: Context, indent: int=0) -> Path|None:
+def read_external_terminology_file_path_settings(sphn_settings: dict, setting_name: str, context: Context, indent: int=0) -> Path|None:
     """
-    Reads the SNOMED CT file path from the [SPHN.external_terminologies] settings ('snomed-ct-CH_file_path')
-    and returns the path to the SNOMED CT file, or None if not configured (the setting is optional).
-    Input: SPHN settings in dictionary format
+    Reads a terminology file path from the [SPHN.external_terminologies] settings (e.g. 'snomed-ct-CH_file_path' or 'ucum_file_path')
+    and returns the path to the terminology file, or None if not configured (the settings are optional).
+    Input: SPHN settings in dictionary format, the name of the setting
     Output: Path object or None
     """
 
     # Checks
     assert isinstance(sphn_settings, dict)
+    assert is_valid_string(setting_name)
     assert isinstance(context, Context)
     assert isinstance(indent,int) and indent>=0
 
@@ -370,18 +395,18 @@ def read_snomed_ct_file_path_settings(sphn_settings: dict, context: Context, ind
     if not isinstance(external_terminologies_settings, dict):
         raise ImportConfigSettingsError("The 'SPHN.external_terminologies' settings have the wrong format.")
 
-    if "snomed-ct-CH_file_path" not in external_terminologies_settings:
-        context.logger.info(" "*(indent+0) + "The 'SPHN.external_terminologies' settings have no 'snomed-ct-CH_file_path' field.")
+    if setting_name not in external_terminologies_settings:
+        context.logger.info(" "*(indent+0) + f"The 'SPHN.external_terminologies' settings have no '{setting_name}' field.")
         return None
 
-    snomed_ct_file_path_str = external_terminologies_settings["snomed-ct-CH_file_path"]
+    file_path_str = external_terminologies_settings[setting_name]
 
-    if not is_valid_string(snomed_ct_file_path_str):
-        raise ImportConfigSettingsError("The 'snomed-ct-CH_file_path' setting has an invalid string value.")
+    if not is_valid_string(file_path_str):
+        raise ImportConfigSettingsError(f"The '{setting_name}' setting has an invalid string value.")
 
-    assert isinstance(snomed_ct_file_path_str, str)
+    assert isinstance(file_path_str, str)
 
-    return Path(snomed_ct_file_path_str)
+    return Path(file_path_str)
 
 
 #
