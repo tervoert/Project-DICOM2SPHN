@@ -231,7 +231,9 @@ Project-DICOM2SPHN/
     ├── cli.py, main.py               Command line interface and main program
     ├── import_config_settings.py     Reads and checks the configuration
     ├── dw_*_processor.py             DICOMweb processing per level (patient, study, series, instance, frame)
-    ├── dicom_*_reader.py             Readers for DICOM modules (contrast/bolus, PET isotope, device, frame, ...)
+    ├── dicom_*_reader.py             Readers per level (series, instance, frame) and per topic (body position, body site,
+    │                                 anatomical projection, image and frame type, imaging metric, contrast/bolus, PET isotope, device, ...)
+    ├── value_selection.py            Selects a frame value: PerFrame, else Shared, else instance level
     ├── data_converter.py             DICOM-to-SPHN code mappings (SNOMED CT, UCUM, DCM)
     ├── data_store.py                 Collects the SPHN concepts and writes the JSON
     ├── sphn_schema_graph.py          Loads the SPHN RDF schema (rdflib)

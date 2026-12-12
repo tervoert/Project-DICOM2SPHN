@@ -53,7 +53,7 @@ DICOM defines 28 combined terms, e.g. `HFS`, `FFP`, `LFDR`, `PFDL`, `HFV` and `F
 
 ## How the metadata is extracted
 
-The extraction is part of `get_series_metadata_from_dicom()` in [dicom_series_reader.py](src/dicom2sphn/dicom_series_reader.py), which is called for every DICOM instance of a series. The mapping tables are in [data_converter.py](src/dicom2sphn/data_converter.py).
+The extraction is part of `get_series_metadata_from_dicom()` in [dicom_series_reader.py](src/dicom2sphn/dicom_series_reader.py), which is called for every DICOM instance of a series. The functions it uses are in [dicom_body_position_reader.py](src/dicom2sphn/dicom_body_position_reader.py). The mapping tables are in [data_converter.py](src/dicom2sphn/data_converter.py).
 
 For a CT, MR, PET or X-ray series that has no body positions yet:
 
@@ -64,7 +64,7 @@ For a CT, MR, PET or X-ray series that has no body positions yet:
 5. **De-duplication:** the codes of all four sources are combined. A code that is found more than once (the same coding system and code value) is used only once.
 6. **SPHN BodyPosition:** one SPHN BodyPosition object is created per unique code, and the list is set as *has body position* of the SPHN ImagingSeries.
 
-The functions:
+The functions, in [dicom_body_position_reader.py](src/dicom2sphn/dicom_body_position_reader.py):
 
 | Function | Purpose |
 |---|---|

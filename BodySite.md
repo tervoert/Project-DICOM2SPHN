@@ -79,7 +79,7 @@ In `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dic
 
 ### Per frame
 
-`create_sphn_body_site_list_for_frame()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)) creates the SPHN BodySites of every frame:
+`create_sphn_body_site_list_for_frame()` ([dicom_body_site_reader.py](src/dicom2sphn/dicom_body_site_reader.py)) creates the SPHN BodySites of every frame:
 
 1. **Anatomic regions:** the Anatomic Region Sequence codes from the **PerFrame** Frame Anatomy, else the **Shared** Frame Anatomy, else the **instance level**. When no anatomic region is coded at all, the **Body Part Examined** code is used.
 2. **Primary anatomic structures:** the Primary Anatomic Structure Sequence codes from the PerFrame, Shared or instance level, in the same order. They are added to the anatomic regions.
@@ -110,7 +110,7 @@ The description of the code is the DICOM Code Meaning, e.g. `| Chest |`.
 
 SPHN requires a descendant of SNOMED CT `123037004 | Body structure |` as the code of a BodySite. Most DICOM anatomy codes are body structures, but not all: DICOM CID 4 *Anatomic Region*, for example, also has findings (congenital heart defects), a physical object (*Phantom*) and a qualifier (*Intra-articular*).
 
-Every body site code is therefore checked against the SNOMED CT release of SPHN by `is_valid_sphn_body_site_code()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)). This happens when the code is read: in `convert_body_part_examined_term_to_code()` and in `convert_anatomy_code_item_to_code()`. A code is used only when it:
+Every body site code is therefore checked against the SNOMED CT release of SPHN by `is_valid_sphn_body_site_code()` ([dicom_body_site_reader.py](src/dicom2sphn/dicom_body_site_reader.py)). This happens when the code is read: in `convert_body_part_examined_term_to_code()` and in `convert_anatomy_code_item_to_code()`. A code is used only when it:
 
 * is a concept of the SNOMED CT release. The SPHN release contains only active concepts, so this also rejects inactive and unknown codes;
 * is a descendant of `123037004 | Body structure |`, following the named parents (`rdfs:subClassOf`). `123037004` itself is not accepted.
@@ -156,7 +156,9 @@ The Body Part Examined defined terms are written as one word (`ABDOMENPELVIS`), 
 
 ### Functions
 
-In [dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py):
+The functions are in [dicom_body_site_reader.py](src/dicom2sphn/dicom_body_site_reader.py). They are called by `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)) and `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)).
+
+Instance level:
 
 | Function | Purpose |
 |---|---|
@@ -168,13 +170,13 @@ In [dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py):
 | `get_laterality_code_from_modifier_sequence()` | The laterality modifier of one item |
 | `get_laterality_from_dicom()` | Reads the Laterality, Image Laterality or Frame Laterality |
 
-In [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py):
+Per frame:
 
 | Function | Purpose |
 |---|---|
 | `get_frame_anatomy_dataset_from_functional_group_item()` | The Frame Anatomy Sequence (0020,9071) item of a functional group item |
 | `get_frame_anatomy_from_dicom()` | Reads the regions, structures and Frame Laterality of a Frame Anatomy Sequence item |
-| `select_first_available_value()` | The PerFrame → Shared → instance level fallback |
+| `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](src/dicom2sphn/value_selection.py)) |
 | `create_sphn_body_site_list_for_frame()` | Selects the codes and laterality and creates the SPHN BodySites of a frame |
 
 In [snomed_ct_terminology.py](src/dicom2sphn/snomed_ct_terminology.py): the `SNOMEDCTTerminology` class, loaded at startup by `import_config_settings()` ([import_config_settings.py](src/dicom2sphn/import_config_settings.py)).

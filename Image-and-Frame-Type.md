@@ -78,7 +78,7 @@ Each list is set to an empty list once it has been read, so that it is not read 
 
 ### Converting the values
 
-All three sources use `convert_dicom_type_values_to_sphn_imagingframe_type_list()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)). For every value:
+All three sources use `convert_dicom_type_values_to_sphn_imagingframe_type_list()` ([dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py)). For every value:
 
 1. Values that are not text, or only whitespace, are skipped.
 2. The value is looked up in `DataConverter.dicom_image_and_frame_type_dict` ([data_converter.py](src/dicom2sphn/data_converter.py)), which maps a DICOM term (e.g. `"2D Imaging"`) to its SPHN value set member (e.g. `"2DImaging"`). Both the value and the keys are normalized first by `normalize_dicom_term()`: lower case, without spaces, underscores and hyphens. So the DICOM spelling `2D_IMAGING` matches the key `"2D Imaging"` (see [Normalized lookup](#normalized-lookup)).
@@ -91,9 +91,9 @@ All values are converted, not only value 3: values 1 and 2 (e.g. `Original`, `Pr
 
 | Function | File | Purpose |
 |---|---|---|
-| `get_image_type_list_from_dicom()` | [dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py) | Reads the Image Type (0008,0008) and converts its values |
-| `convert_dicom_type_values_to_sphn_imagingframe_type_list()` | [dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py) | Converts the values of an Image Type or Frame Type |
-| `get_frame_type_list_from_functional_group_item()` | [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py) | Reads the Frame Type (0008,9007) from the frame type sequences of a Shared or PerFrame functional group item; returns whether a Frame Type was found, and its converted values |
+| `get_image_type_list_from_dicom()` | [dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Reads the Image Type (0008,0008) and converts its values |
+| `convert_dicom_type_values_to_sphn_imagingframe_type_list()` | [dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Converts the values of an Image Type or Frame Type |
+| `get_frame_type_list_from_functional_group_item()` | [dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Reads the Frame Type (0008,9007) from the frame type sequences of a Shared or PerFrame functional group item; returns whether a Frame Type was found, and its converted values |
 | `get_shared_functional_groups_sequence_dataset_from_dicom()` | [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py) | The SharedFunctionalGroupsSequence item |
 | `get_perframe_functional_groups_sequence_dataset_from_dicom()` | [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py) | The PerFrameFunctionalGroupsSequence item of a frame |
 | `DWFrameProcessor._merge_imagingframe_type_lists()` | [dw_frame_processor.py](src/dicom2sphn/dw_frame_processor.py) | Selects the Frame Type values when a Frame Type was found, else the Image Type values, for the current frame |

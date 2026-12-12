@@ -116,7 +116,7 @@ In [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py):
 | `get_shared_functional_groups_sequence_dataset_from_dicom()` | The SharedFunctionalGroupsSequence item |
 | `get_perframe_functional_groups_sequence_dataset_from_dicom()` | The PerFrameFunctionalGroupsSequence item of a frame |
 | `get_pixel_measures_dataset_from_functional_group_item()` | The Pixel Measures Sequence (0028,9110) item of a functional group item |
-| `select_first_available_value()` | The PerFrame → Shared → instance level fallback |
+| `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](src/dicom2sphn/value_selection.py)) |
 | `create_sphn_image_dimensions_for_frame()` | Creates the SPHN PixelDimensions and ImageDimensions for the current frame |
 
 
