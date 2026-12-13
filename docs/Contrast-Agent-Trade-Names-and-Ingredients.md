@@ -20,7 +20,7 @@ When a trade name is found, DICOM2SPHN creates an SPHN Contrast Agent with:
 
 A concentration is only recognized when it is one of the common values 30, 60, 76, 140, 150, 160, 180, 200, 240, 250, 260, 270, 282, 292, 300, 320, 350, 360, 370, 380, 390 or 400 (mg iodine/mL). A dose is a number with the unit mL (or cc) or mg.
 
-The list is implemented in [data_converter.py](src/dicom2sphn/data_converter.py), in these dictionaries:
+The list is implemented in [data_converter.py](../src/dicom2sphn/data_converter.py), in these dictionaries:
 
 | Dictionary | Content |
 |---|---|
@@ -29,7 +29,7 @@ The list is implemented in [data_converter.py](src/dicom2sphn/data_converter.py)
 | `contrast_agent_active_element_names_2_snomed_code` | Active element name (e.g. "Iodine") → SNOMED CT code |
 | `contrast_agent_names_2_patterns` | Trade name, ingredient name or element name → regular expression for the free text search, including common misspellings (e.g. "Amipak" for "Amipaque") |
 
-The free text search is implemented in [extract_contrast_agents.py](src/dicom2sphn/extract_contrast_agents.py). When you add a contrast agent to this list, also add it to these dictionaries, and the other way around.
+The free text search is implemented in [extract_contrast_agents.py](../src/dicom2sphn/extract_contrast_agents.py). When you add a contrast agent to this list, also add it to these dictionaries, and the other way around.
 
 ## Overview
 
@@ -184,4 +184,4 @@ The free text search is implemented in [extract_contrast_agents.py](src/dicom2sp
 - **Several active ingredients:** a trade name can have more than one active ingredient (e.g. Angiovist, Gastrografin, Hexabrix). DICOM2SPHN then adds all of them to the same SPHN Contrast Agent.
 - **Several trade names for one product:** some products are sold under different trade names in different countries (e.g. Gadavist/Gadovist, Eovist/Primovist, Isovue/Iopamiro/Niopam). Each trade name has its own row.
 - SNOMED CT codes were checked against tx.fhir.org.
-- This list and the dictionaries in [data_converter.py](src/dicom2sphn/data_converter.py) were compared on 2026-11-19: they have the same 89 trade names, manufacturers and ingredient codes.
+- This list and the dictionaries in [data_converter.py](../src/dicom2sphn/data_converter.py) were compared on 2026-11-19: they have the same 89 trade names, manufacturers and ingredient codes.

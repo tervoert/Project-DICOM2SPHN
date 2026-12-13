@@ -4,7 +4,7 @@ dicom_imaging_procedure_code_reader.py:
     It contains the functions for reading the DICOM metadata for the codes of the SPHN ImagingProcedure (has code):
     the Procedure Code Sequence, the Requested Procedure Code Sequence, the Performed and Scheduled Protocol Code Sequences,
     and the ModalitiesInStudy of the DICOMweb study search response.
-    See Imaging-Procedure-Code.md.
+    See docs/Imaging-Procedure-Code.md.
 """
 
 import pydicom

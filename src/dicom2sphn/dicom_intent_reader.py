@@ -4,7 +4,7 @@ dicom_intent_reader.py:
     It contains the functions for reading the DICOM metadata for the SPHN Intent of the SPHN ImagingProcedure:
     the Reason For Performed Procedure Code Sequence, and the Reason for the Requested Procedure and
     Reason for Requested Procedure Code Sequence of the Request Attributes Sequence.
-    See Intent.md.
+    See docs/Intent.md.
 """
 
 import re

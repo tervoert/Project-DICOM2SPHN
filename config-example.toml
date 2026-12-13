@@ -47,7 +47,7 @@ password = "database_password"     # Database password
 
 [dicom_options]
 # List of allowed SOP Class UIDs (of type Storage Service Class) and their meanings
-# (all image SOP classes, see Supported_DICOM_SOP_Classes.md)
+# (all image SOP classes, see docs/Supported_DICOM_SOP_Classes.md)
 allowed_sop_classes = [
     { UID = "1.2.840.10008.5.1.4.1.1.1",        Meaning = "Computed Radiography Image Storage" },
     { UID = "1.2.840.10008.5.1.4.1.1.1.1",      Meaning = "Digital X-Ray Image Storage - For Presentation" },

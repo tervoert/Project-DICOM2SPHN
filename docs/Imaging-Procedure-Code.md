@@ -9,7 +9,7 @@ This document describes how DICOM2SPHN derives the codes of the SPHN ImagingProc
 
 The SPHN schema (release 2026.1) requires at least one code for the SPHN Imaging Procedure (*has code*, cardinality 1:n): SNOMED CT `363679005 | Imaging (procedure) |` or a descendant. The SPHN SNOMED CT release (2025-12-07) has 7,090 descendants.
 
-The pydantic model is `SPHNImagingProcedure` in [sphn_imaging_procedure.py](src/dicom2sphn/sphn_concepts/sphn_imaging_procedure.py), with the codes in `has_code_list`.
+The pydantic model is `SPHNImagingProcedure` in [sphn_imaging_procedure.py](../src/dicom2sphn/sphn_concepts/sphn_imaging_procedure.py), with the codes in `has_code_list`.
 
 
 ## DICOM sources
@@ -59,7 +59,7 @@ After the last series of the study, the study processor calls `update_sphn_imagi
 
 ### Functions
 
-The functions are in [dicom_imaging_procedure_code_reader.py](src/dicom2sphn/dicom_imaging_procedure_code_reader.py).
+The functions are in [dicom_imaging_procedure_code_reader.py](../src/dicom2sphn/dicom_imaging_procedure_code_reader.py).
 
 | Function | Purpose |
 |---|---|

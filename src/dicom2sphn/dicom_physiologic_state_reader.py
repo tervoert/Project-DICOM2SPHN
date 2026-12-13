@@ -4,7 +4,7 @@ dicom_physiologic_state_reader.py:
     It contains the functions for reading the DICOM Patient Physiological State for the SPHN PositronEmissionTomographyImagingFrame:
     the subject physiologic state (resting or cardiac stress) and the cardiac procedural state code (reinjection, redistribution
     or delayed redistribution), from the Patient Physiological State Sequence in the PerFrame and Shared functional groups.
-    See Physiologic-State.md.
+    See docs/Physiologic-State.md.
 """
 
 from pydicom import Dataset

@@ -3,7 +3,7 @@ dicom_body_position_reader.py:
     Part of the example dicom2sphn package.
     It contains the functions for reading the DICOM metadata for the SPHN BodyPosition of an imaging series: the Patient Position,
     the Patient Orientation Code Sequence and its modifier, and the Patient Gantry and Equipment Relationship Code Sequences.
-    See BodyPosition.md.
+    See docs/BodyPosition.md.
 """
 
 from collections.abc import Mapping

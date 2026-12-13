@@ -2,7 +2,7 @@
 
 This reference maps major and niche medical imaging vendors active over the past decade (2016–2026) across core and specialized modalities. For each it gives the expected DICOM header strings for **Manufacturer** `(0008,0070)`, **Manufacturer's Model Name** `(0008,1090)`, and representative **Software Versions** `(0018,1020)`.
 
-It is background for the SPHN ImagingDevice and SPHN Software in DICOM2SPHN, which are read in [dicom_imaging_device_reader.py](src/dicom2sphn/dicom_imaging_device_reader.py) and modelled in [sphn_imaging_device.py](src/dicom2sphn/sphn_concepts/sphn_imaging_device.py) and [sphn_software.py](src/dicom2sphn/sphn_concepts/sphn_software.py).
+It is background for the SPHN ImagingDevice and SPHN Software in DICOM2SPHN, which are read in [dicom_imaging_device_reader.py](../src/dicom2sphn/dicom_imaging_device_reader.py) and modelled in [sphn_imaging_device.py](../src/dicom2sphn/sphn_concepts/sphn_imaging_device.py) and [sphn_software.py](../src/dicom2sphn/sphn_concepts/sphn_software.py).
 
 > **Status of the values (2026-12-13).** The strings were compiled from general knowledge, not from real DICOM headers or vendor DICOM Conformance Statements. They show the *form* of the values, and are good enough to recognize and group vendors, but they are **not an authoritative lookup table**. Values marked ⚠ are known to be uncertain. Software versions of the niche vendors are mostly illustrative. The local test archive holds only a few cases. The target research/clinical DICOM server cannot be used yet, so the table has not been checked against real data (see [Next steps](#next-steps-when-the-target-dicom-server-is-available)).
 
@@ -177,7 +177,7 @@ Ideas for the implementation:
 
 ## Software Versions `(0018,1020)`: patterns per vendor
 
-SPHN Software needs `has_name` and `has_version` (both 1:1). The code currently puts the whole string into both (ToDo in `get_imaging_device_metadata_from_dicom` of [dicom_imaging_device_reader.py](src/dicom2sphn/dicom_imaging_device_reader.py)). These patterns can help to split name and version. They must be checked against real headers before use (⚠).
+SPHN Software needs `has_name` and `has_version` (both 1:1). The code currently puts the whole string into both (ToDo in `get_imaging_device_metadata_from_dicom` of [dicom_imaging_device_reader.py](../src/dicom2sphn/dicom_imaging_device_reader.py)). These patterns can help to split name and version. They must be checked against real headers before use (⚠).
 
 | Vendor | Typical value(s), VM | Possible split |
 |---|---|---|
@@ -246,7 +246,7 @@ The local test archive has only a few cases, so these steps are postponed until 
 1. **Harvest the real values.** Query the server (DICOMweb QIDO-RS with `includefield`, or reading the headers with pydicom with `stop_before_pixels=True`) and collect the distinct combinations of `Manufacturer`, `ManufacturerModelName`, `SoftwareVersions`, `Modality`, `SOPClassUID` and `MagneticFieldStrength`, with counts. Save them as a CSV next to this document.
 2. **Check this document** against the harvested values: remove the ⚠ where values are confirmed, and correct the rest.
 3. **Make the normalization map** (canonical vendor key) a Python dict, in the same way as the other mappings in `DataConverter` (e.g. `dicom_modality_code_dict`).
-4. **Implement the software-version split** per vendor (the ToDo in [dicom_imaging_device_reader.py](src/dicom2sphn/dicom_imaging_device_reader.py)), with unit tests from the harvested strings.
+4. **Implement the software-version split** per vendor (the ToDo in [dicom_imaging_device_reader.py](../src/dicom2sphn/dicom_imaging_device_reader.py)), with unit tests from the harvested strings.
 5. **Decide** on `has_type_code` (Modality → SNOMED CT device code) and `has_product_code` (UDI, if any device fills it).
 6. **Detect derived series** (Pitfall 3) so that the workstation is not reported as the imaging device, or is reported as a separate SPHN Software.
 

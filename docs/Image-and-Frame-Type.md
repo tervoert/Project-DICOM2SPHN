@@ -19,7 +19,7 @@ The SPHN schema (release 2026.1) has the property *has type* on every imaging fr
 
 The value set has 171 members, e.g. `Original`, `Derived`, `Primary`, `Secondary`, `Axial`, `Localizer`, `Angio`, `MaxIP`, `Diffusion` and `2DImaging`. They follow the DICOM defined terms of the Image Type and Frame Type values, written in CamelCase.
 
-In DICOM2SPHN the property is `has_type_list` of the imaging frame models (e.g. [sphn_imaging_frame.py](src/dicom2sphn/sphn_concepts/sphn_imaging_frame.py)). It must be a non-empty list or `None`, and every item must be a member of the SPHN value set; this is checked against the SPHN schema with `SPHNSchemaGraph.is_sphn_imaging_frame_type_value_set_member()`.
+In DICOM2SPHN the property is `has_type_list` of the imaging frame models (e.g. [sphn_imaging_frame.py](../src/dicom2sphn/sphn_concepts/sphn_imaging_frame.py)). It must be a non-empty list or `None`, and every item must be a member of the SPHN value set; this is checked against the SPHN schema with `SPHNSchemaGraph.is_sphn_imaging_frame_type_value_set_member()`.
 
 
 ## DICOM sources
@@ -62,10 +62,10 @@ Every sequence must have exactly one item; the Frame Type in it must have exactl
 
 The types are collected at three levels, and selected per frame:
 
-1. **Image Type (instance level).** Read once per instance in `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)) by `get_image_type_list_from_dicom()`. Stored in `DataStore.image_types_sphn_valueset_members_list`.
-2. **Shared Frame Type.** Read once per instance, at the first frame, in `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)) by `get_frame_type_list_from_functional_group_item()`. Stored in `DataStore.shared_frame_types_sphn_valuesset_members_list`.
+1. **Image Type (instance level).** Read once per instance in `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](../src/dicom2sphn/dicom_instance_reader.py)) by `get_image_type_list_from_dicom()`. Stored in `DataStore.image_types_sphn_valueset_members_list`.
+2. **Shared Frame Type.** Read once per instance, at the first frame, in `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py)) by `get_frame_type_list_from_functional_group_item()`. Stored in `DataStore.shared_frame_types_sphn_valuesset_members_list`.
 3. **PerFrame Frame Type.** Read for every frame, from the PerFrame functional group item of that frame, by the same function. Stored in `DataStore.perframe_frame_types_sphn_valuesset_members_list`.
-4. **Selection.** Before the SPHN ImagingFrame is created, `DWFrameProcessor._merge_imagingframe_type_lists()` ([dw_frame_processor.py](src/dicom2sphn/dw_frame_processor.py)) sets `DataStore.sphn_imagingframe_type_valueset_member_list`:
+4. **Selection.** Before the SPHN ImagingFrame is created, `DWFrameProcessor._merge_imagingframe_type_lists()` ([dw_frame_processor.py](../src/dicom2sphn/dw_frame_processor.py)) sets `DataStore.sphn_imagingframe_type_valueset_member_list`:
    * **Frame Type found:** when the frame has a Shared or a PerFrame Frame Type, the values of the Shared and the PerFrame Frame Type are used. The Image Type is not used. When none of the Frame Type values can be converted, the frame has no type.
    * **No Frame Type found:** the values of the Image Type of the instance are used. This is the case for legacy single-frame instances.
 
@@ -78,10 +78,10 @@ Each list is set to an empty list once it has been read, so that it is not read 
 
 ### Converting the values
 
-All three sources use `convert_dicom_type_values_to_sphn_imagingframe_type_list()` ([dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py)). For every value:
+All three sources use `convert_dicom_type_values_to_sphn_imagingframe_type_list()` ([dicom_image_and_frame_type_reader.py](../src/dicom2sphn/dicom_image_and_frame_type_reader.py)). For every value:
 
 1. Values that are not text, or only whitespace, are skipped.
-2. The value is looked up in `DataConverter.dicom_image_and_frame_type_dict` ([data_converter.py](src/dicom2sphn/data_converter.py)), which maps a DICOM term (e.g. `"2D Imaging"`) to its SPHN value set member (e.g. `"2DImaging"`). Both the value and the keys are normalized first by `normalize_dicom_term()`: lower case, without spaces, underscores and hyphens. So the DICOM spelling `2D_IMAGING` matches the key `"2D Imaging"` (see [Normalized lookup](#normalized-lookup)).
+2. The value is looked up in `DataConverter.dicom_image_and_frame_type_dict` ([data_converter.py](../src/dicom2sphn/data_converter.py)), which maps a DICOM term (e.g. `"2D Imaging"`) to its SPHN value set member (e.g. `"2DImaging"`). Both the value and the keys are normalized first by `normalize_dicom_term()`: lower case, without spaces, underscores and hyphens. So the DICOM spelling `2D_IMAGING` matches the key `"2D Imaging"` (see [Normalized lookup](#normalized-lookup)).
 3. A value that is not in the table is skipped, and counted in `DataStore.skipped_frame_type_dict`. At the end of a run, `main.py` logs every skipped term with its count (`Skipped Frame Type term: '...' with count: '...'`), so that missing mappings can be found.
 4. A value is used only once per list.
 
@@ -91,12 +91,12 @@ All values are converted, not only value 3: values 1 and 2 (e.g. `Original`, `Pr
 
 | Function | File | Purpose |
 |---|---|---|
-| `get_image_type_list_from_dicom()` | [dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Reads the Image Type (0008,0008) and converts its values |
-| `convert_dicom_type_values_to_sphn_imagingframe_type_list()` | [dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Converts the values of an Image Type or Frame Type |
-| `get_frame_type_list_from_functional_group_item()` | [dicom_image_and_frame_type_reader.py](src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Reads the Frame Type (0008,9007) from the frame type sequences of a Shared or PerFrame functional group item; returns whether a Frame Type was found, and its converted values |
-| `get_shared_functional_groups_sequence_dataset_from_dicom()` | [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py) | The SharedFunctionalGroupsSequence item |
-| `get_perframe_functional_groups_sequence_dataset_from_dicom()` | [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py) | The PerFrameFunctionalGroupsSequence item of a frame |
-| `DWFrameProcessor._merge_imagingframe_type_lists()` | [dw_frame_processor.py](src/dicom2sphn/dw_frame_processor.py) | Selects the Frame Type values when a Frame Type was found, else the Image Type values, for the current frame |
+| `get_image_type_list_from_dicom()` | [dicom_image_and_frame_type_reader.py](../src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Reads the Image Type (0008,0008) and converts its values |
+| `convert_dicom_type_values_to_sphn_imagingframe_type_list()` | [dicom_image_and_frame_type_reader.py](../src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Converts the values of an Image Type or Frame Type |
+| `get_frame_type_list_from_functional_group_item()` | [dicom_image_and_frame_type_reader.py](../src/dicom2sphn/dicom_image_and_frame_type_reader.py) | Reads the Frame Type (0008,9007) from the frame type sequences of a Shared or PerFrame functional group item; returns whether a Frame Type was found, and its converted values |
+| `get_shared_functional_groups_sequence_dataset_from_dicom()` | [dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py) | The SharedFunctionalGroupsSequence item |
+| `get_perframe_functional_groups_sequence_dataset_from_dicom()` | [dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py) | The PerFrameFunctionalGroupsSequence item of a frame |
+| `DWFrameProcessor._merge_imagingframe_type_lists()` | [dw_frame_processor.py](../src/dicom2sphn/dw_frame_processor.py) | Selects the Frame Type values when a Frame Type was found, else the Image Type values, for the current frame |
 
 
 ## Example

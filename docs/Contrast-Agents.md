@@ -149,7 +149,7 @@ DICOM prefers subclasses of SNOMED CT `763158003 | Medicinal product (product) |
 
 As the SPHN Contrast Agent Active Ingredient concept is a subclass of the SPHN Substance concept, the DICOM code `12335007 | Product containing amidotrizoate (medicinal product) |` cannot be used: it is a *medicinal product*, not a *substance*. Therefore many SNOMED CT codes in table CID 12 have to be mapped to *substances*, and more specifically to *contrast media*: subclasses of SNOMED CT `385420005 | Contrast media (substance) |`, or one of the other substances [allowed](https://www.biomedit.ch/rdf/sphn-schema/sphn#ContrastAgentActiveIngredient) by SPHN.
 
-Table 1 shows some examples. The complete mapping, including the codes that need no change, is the `dicom_contrast_agents_coded_2_sphn_snomed_coded` dictionary in [data_converter.py](src/dicom2sphn/data_converter.py).
+Table 1 shows some examples. The complete mapping, including the codes that need no change, is the `dicom_contrast_agents_coded_2_sphn_snomed_coded` dictionary in [data_converter.py](../src/dicom2sphn/data_converter.py).
 
 **Table 1:** Examples of DICOM CID 12 product codes mapped to SPHN Contrast Agent Active Ingredient compatible substance codes
 
@@ -181,7 +181,7 @@ The legacy DICOM Contrast/Bolus module also has the often used Contrast/Bolus Ag
 
 As the example values show, anything can be written in this attribute, but trade names are common. The last column of table CID 12 lists several common contrast agent trade names. Some trade names belong to multiple DICOM contrast agents: Angiovist™ (Berlex), for example, is listed with both "diatrizoate" and "diatrizoate meglumine".
 
-The [Contrast Agent Trade Names and Ingredients](Contrast-Agent-Trade-Names-and-Ingredients.md) list can be used to map trade names to SPHN Contrast Agent Active Ingredient SNOMED CT codes. DICOM2SPHN uses this list to recognize trade names, active ingredient names and active element names in the free text (see [extract_contrast_agents.py](src/dicom2sphn/extract_contrast_agents.py)).
+The [Contrast Agent Trade Names and Ingredients](Contrast-Agent-Trade-Names-and-Ingredients.md) list can be used to map trade names to SPHN Contrast Agent Active Ingredient SNOMED CT codes. DICOM2SPHN uses this list to recognize trade names, active ingredient names and active element names in the free text (see [extract_contrast_agents.py](../src/dicom2sphn/extract_contrast_agents.py)).
 
 ### DICOM Contrast/Bolus Ingredient
 
@@ -207,7 +207,7 @@ In SPHN these active elements or functional atoms can be added as SPHN Contrast 
 
 ## How DICOM2SPHN maps the DICOM Contrast/Bolus information to SPHN
 
-The mapping is implemented in [dicom_contrast_bolus_module_reader.py](src/dicom2sphn/dicom_contrast_bolus_module_reader.py).
+The mapping is implemented in [dicom_contrast_bolus_module_reader.py](../src/dicom2sphn/dicom_contrast_bolus_module_reader.py).
 
 ### Overview
 

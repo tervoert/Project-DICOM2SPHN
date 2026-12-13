@@ -261,7 +261,7 @@ class DataStore:
     perframe_frame_laterality: str|None=None                                                                # FrameLaterality (0020,9072): L, R, B or U
     sphn_data_compression_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None
 
-    # Imaging metric: created for every frame from the values below, see dicom_imaging_metric_reader.py and Imaging-Metric.md
+    # Imaging metric: created for every frame from the values below, see dicom_imaging_metric_reader.py and docs/Imaging-Metric.md
     sphn_imaging_metric: SPHNImagingMetric|None=None                                # The SPHN ImagingMetric of the current frame (reset per frame)
     sphn_imaging_metric_dict: dict[tuple, SPHNImagingMetric]|None=None              # The SPHN ImagingMetrics of the instance, by their values (reset per instance)
 
@@ -275,7 +275,7 @@ class DataStore:
     shared_frame_rescale_type: str|None=None                    # Shared PixelValueTransformationSequence (0028,9145) > RescaleType: read once per instance
     perframe_frame_rescale_type: str|None=None                  # PerFrame PixelValueTransformationSequence (0028,9145) > RescaleType: read for every frame
 
-    # Patient physiological state (PET imaging frame): created for every frame, see dicom_physiologic_state_reader.py and Physiologic-State.md
+    # Patient physiological state (PET imaging frame): created for every frame, see dicom_physiologic_state_reader.py and docs/Physiologic-State.md
     sphn_subject_physiologic_state: SPHNPhysiologicState|None=None                  # The SPHN PhysiologicState of the current frame (reset per frame)
     sphn_cardiac_procedural_state_code: SPHNCode|None=None                          # The SPHN cardiac procedural state code of the current frame (reset per frame)
     # Patient physiological state values: ("physiologic state" or "cardiac procedural state", SPHN code)

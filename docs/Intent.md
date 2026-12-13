@@ -30,7 +30,7 @@ An SPHN Intent has **one code** (*has code*, cardinality 1:1): a descendant of S
 | `363676003` | Palliative - procedure intent | Intents |
 | `447295008` | Forensic intent | Intents |
 
-The pydantic model is `SPHNIntent` in [sphn_intent.py](src/dicom2sphn/sphn_concepts/sphn_intent.py). In the JSON output the intent is written inline in the ImagingProcedure.
+The pydantic model is `SPHNIntent` in [sphn_intent.py](../src/dicom2sphn/sphn_concepts/sphn_intent.py). In the JSON output the intent is written inline in the ImagingProcedure.
 
 
 ## DICOM sources
@@ -105,7 +105,7 @@ The ImagingProcedure has at most one intent. `select_intent_code()` selects it f
 
 ### Functions
 
-The functions are in [dicom_intent_reader.py](src/dicom2sphn/dicom_intent_reader.py).
+The functions are in [dicom_intent_reader.py](../src/dicom2sphn/dicom_intent_reader.py).
 
 | Function | Purpose |
 |---|---|

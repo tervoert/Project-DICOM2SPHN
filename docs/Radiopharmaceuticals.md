@@ -120,7 +120,7 @@ As with contrast agents, DICOM often uses SNOMED CT *medicinal product* concepts
 | 3-N-Methylspiperone C^11^ | `771875003 \| Mespiperone (substance) \|` (not radioactive) | `423450009 \| Carbon (11-C) mespiperone (substance) \|` |
 | Edotreotide Ga^68^ | UMLS `C2713594` | `1371422008 \| Gallium (Ga-68) labeled edotreotide (substance) \|` (new SNOMED CT concept) |
 
-The complete mappings are in [data_converter.py](src/dicom2sphn/data_converter.py). Each replaced code has a comment with the original DICOM code and the reason.
+The complete mappings are in [data_converter.py](../src/dicom2sphn/data_converter.py). Each replaced code has a comment with the original DICOM code and the reason.
 
 The mappings also contain a few PET radiopharmaceuticals that are not (yet) in CID 4021 but have a SNOMED CT code, such as FAPI Ga^68^, Pentixafor Ga^68^ and Dotatate Cu^64^.
 
@@ -158,7 +158,7 @@ For Ga-68 PSMA, the code depends on how specific the text is:
 
 ## How DICOM2SPHN maps the DICOM PET Isotope information to SPHN
 
-The mapping is implemented in [dicom_pet_isotope_module_reader.py](src/dicom2sphn/dicom_pet_isotope_module_reader.py). Each item of the Radiopharmaceutical Information Sequence gives one SPHN Radiopharmaceutical Administration Event.
+The mapping is implemented in [dicom_pet_isotope_module_reader.py](../src/dicom2sphn/dicom_pet_isotope_module_reader.py). Each item of the Radiopharmaceutical Information Sequence gives one SPHN Radiopharmaceutical Administration Event.
 
 ### Overview
 
@@ -240,4 +240,4 @@ An SPHN Radiopharmaceutical Administration Event can have only one administratio
 
 ### NM and SPECT
 
-The mapping tables for NM/SPECT radiopharmaceuticals (CID 25) and radionuclides (CID 18), with their half-lives, are already in [data_converter.py](src/dicom2sphn/data_converter.py). The NM Isotope module of NM and SPECT images is not read yet, so these tables are not used yet.
+The mapping tables for NM/SPECT radiopharmaceuticals (CID 25) and radionuclides (CID 18), with their half-lives, are already in [data_converter.py](../src/dicom2sphn/data_converter.py). The NM Isotope module of NM and SPECT images is not read yet, so these tables are not used yet.

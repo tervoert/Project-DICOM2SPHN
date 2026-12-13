@@ -30,7 +30,7 @@ An SPHN ImageDimensions has (each cardinality 0:1):
 
 An SPHN PixelDimensions has *has row spacing* and *has column spacing* (each an SPHN Quantity with unit `mm`, cardinality 0:1), from the two values of the Pixel Spacing.
 
-The pydantic models are `SPHNImageDimensions` in [sphn_image_dimensions.py](src/dicom2sphn/sphn_concepts/sphn_image_dimensions.py) and `SPHNPixelDimensions` in [sphn_pixel_dimensions.py](src/dicom2sphn/sphn_concepts/sphn_pixel_dimensions.py).
+The pydantic models are `SPHNImageDimensions` in [sphn_image_dimensions.py](../src/dicom2sphn/sphn_concepts/sphn_image_dimensions.py) and `SPHNPixelDimensions` in [sphn_pixel_dimensions.py](../src/dicom2sphn/sphn_concepts/sphn_pixel_dimensions.py).
 
 `SPHNImageDimensions` also has `has_number_of_samples_per_pixel`, from Samples per Pixel (0028,0002) (e.g. 1 for grayscale, 3 for color). It is **not part of the SPHN schema** and is not written to the JSON output; it is kept for a possible future SPHN property.
 
@@ -56,14 +56,14 @@ The Pixel Spacing is the physical distance in the patient between the centers of
 
 ### At the instance level
 
-In `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)), once per instance:
+In `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](../src/dicom2sphn/dicom_instance_reader.py)), once per instance:
 
 * Rows, Columns and Samples per Pixel are stored in `DataStore.instance_level_rows`, `instance_level_columns` and `instance_level_samples_per_pixel`;
 * `get_pixel_measures_from_dicom(dataset, "Instance level", ...)` reads Pixel Spacing, Slice Thickness and Spacing Between Slices from the instance dataset into `instance_level_pixel_spacing`, `instance_level_slice_thickness` and `instance_level_spacing_between_slices`.
 
 ### Per frame
 
-In `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)):
+In `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py)):
 
 1. **Shared**, once per instance (at the first frame, guarded by `DataStore.shared_frame_functional_groups_read`): the Pixel Measures Sequence item of the Shared functional groups is read with the same `get_pixel_measures_from_dicom()` into `shared_frame_pixel_spacing`, `shared_frame_slice_thickness` and `shared_frame_spacing_between_slices`.
 2. **PerFrame**, for every frame: the Pixel Measures Sequence item of the frame's PerFrame functional group item is read into `perframe_frame_pixel_spacing`, `perframe_frame_slice_thickness` and `perframe_frame_spacing_between_slices`.
@@ -72,7 +72,7 @@ In `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dic
    * Rows, Columns and Samples per Pixel: the instance level value.
 
    It then creates a new SPHN PixelDimensions (when a Pixel Spacing is available) and a new SPHN ImageDimensions. When none of the SPHN properties has a value, no SPHN ImageDimensions is created.
-4. The results are stored in `DataStore.sphn_pixel_dimensions` and `DataStore.sphn_image_dimensions`, and set as *has image dimensions* of the SPHN ImagingFrame in [dw_frame_processor.py](src/dicom2sphn/dw_frame_processor.py).
+4. The results are stored in `DataStore.sphn_pixel_dimensions` and `DataStore.sphn_image_dimensions`, and set as *has image dimensions* of the SPHN ImagingFrame in [dw_frame_processor.py](../src/dicom2sphn/dw_frame_processor.py).
 
 ### Reset levels
 
@@ -94,7 +94,7 @@ A value that is not used is logged as a warning.
 
 ### Functions
 
-In [dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py):
+In [dicom_instance_reader.py](../src/dicom2sphn/dicom_instance_reader.py):
 
 | Function | Purpose |
 |---|---|
@@ -109,14 +109,14 @@ In [dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py):
 | `create_sphn_quantity_for_number_of_items()` | Creates an SPHN Quantity with the UCUM unit `{#}` |
 | `create_sphn_quantity_for_distance_in_mm()` | Creates an SPHN Quantity with the UCUM unit `mm` |
 
-In [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py):
+In [dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py):
 
 | Function | Purpose |
 |---|---|
 | `get_shared_functional_groups_sequence_dataset_from_dicom()` | The SharedFunctionalGroupsSequence item |
 | `get_perframe_functional_groups_sequence_dataset_from_dicom()` | The PerFrameFunctionalGroupsSequence item of a frame |
 | `get_pixel_measures_dataset_from_functional_group_item()` | The Pixel Measures Sequence (0028,9110) item of a functional group item |
-| `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](src/dicom2sphn/value_selection.py)) |
+| `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](../src/dicom2sphn/value_selection.py)) |
 | `create_sphn_image_dimensions_for_frame()` | Creates the SPHN PixelDimensions and ImageDimensions for the current frame |
 
 

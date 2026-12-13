@@ -53,7 +53,7 @@ DICOM defines 28 combined terms, e.g. `HFS`, `FFP`, `LFDR`, `PFDL`, `HFV` and `F
 
 ## How the metadata is extracted
 
-The extraction is part of `get_series_metadata_from_dicom()` in [dicom_series_reader.py](src/dicom2sphn/dicom_series_reader.py), which is called for every DICOM instance of a series. The functions it uses are in [dicom_body_position_reader.py](src/dicom2sphn/dicom_body_position_reader.py). The mapping tables are in [data_converter.py](src/dicom2sphn/data_converter.py).
+The extraction is part of `get_series_metadata_from_dicom()` in [dicom_series_reader.py](../src/dicom2sphn/dicom_series_reader.py), which is called for every DICOM instance of a series. The functions it uses are in [dicom_body_position_reader.py](../src/dicom2sphn/dicom_body_position_reader.py). The mapping tables are in [data_converter.py](../src/dicom2sphn/data_converter.py).
 
 For a CT, MR, PET or X-ray series that has no body positions yet:
 
@@ -64,7 +64,7 @@ For a CT, MR, PET or X-ray series that has no body positions yet:
 5. **De-duplication:** the codes of all four sources are combined. A code that is found more than once (the same coding system and code value) is used only once.
 6. **SPHN BodyPosition:** one SPHN BodyPosition object is created per unique code, and the list is set as *has body position* of the SPHN ImagingSeries.
 
-The functions, in [dicom_body_position_reader.py](src/dicom2sphn/dicom_body_position_reader.py):
+The functions, in [dicom_body_position_reader.py](../src/dicom2sphn/dicom_body_position_reader.py):
 
 | Function | Purpose |
 |---|---|
@@ -191,7 +191,7 @@ SNOMED CT has no body position finding for an inverted (head-down, upside-down) 
 
 ### SNOMED CT descriptions
 
-The descriptions of the SNOMED CT codes in the mapping tables are the SNOMED CT Fully Specified Names (SNOMED CT International Edition 2026-07-01). DICOM uses shorter or different code meanings (e.g. *curled-up* for `34108001 | Coiled position (finding) |`). The DICOM code meaning is added as a comment behind each line in [data_converter.py](src/dicom2sphn/data_converter.py). The DCM codes keep their DICOM description.
+The descriptions of the SNOMED CT codes in the mapping tables are the SNOMED CT Fully Specified Names (SNOMED CT International Edition 2026-07-01). DICOM uses shorter or different code meanings (e.g. *curled-up* for `34108001 | Coiled position (finding) |`). The DICOM code meaning is added as a comment behind each line in [data_converter.py](../src/dicom2sphn/data_converter.py). The DCM codes keep their DICOM description.
 
 ### Legacy codes in older DICOM data
 

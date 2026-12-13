@@ -22,7 +22,7 @@ An SPHN AnatomicalProjection has:
 * **one code** (*has code*, cardinality 1:1). SPHN allows descendants of the SNOMED CT codes `260419006 | Projection |`, `103339001 | Long axis |`, `103340004 | Short axis |`, `24422004 | Axial |`, `30730003 | Sagittal |`, `32185000 | Lateral decubitus position |`, `62824007 | Transverse |` and `81654009 | Coronal |`;
 * **zero or more modifier codes** (*has modifier code*, cardinality 0:n). SPHN allows descendants of the SNOMED CT codes `118438002`, `260419006`, `286866000`, `3583002 | Caudal |`, `399295001` and `66787007 | Cephalic |`, and the DICOM code `DCM 111069 | Crosstable |`.
 
-The pydantic model is `SPHNAnatomicalProjection` in [sphn_anatomical_projection.py](src/dicom2sphn/sphn_concepts/sphn_anatomical_projection.py). It requires a code, and the modifier code list must be either non-empty or `None`.
+The pydantic model is `SPHNAnatomicalProjection` in [sphn_anatomical_projection.py](../src/dicom2sphn/sphn_concepts/sphn_anatomical_projection.py). It requires a code, and the modifier code list must be either non-empty or `None`.
 
 Because the code is required, no SPHN AnatomicalProjection is created when no projection can be derived.
 
@@ -53,7 +53,7 @@ The Shared and PerFrame functional groups are the items of the SharedFunctionalG
 
 ## How the projection is derived
 
-The SPHN AnatomicalProjection is created **for every frame**, by `create_sphn_anatomical_projection_for_frame()` in [dicom_anatomical_projection_reader.py](src/dicom2sphn/dicom_anatomical_projection_reader.py). The first source that gives a code is used:
+The SPHN AnatomicalProjection is created **for every frame**, by `create_sphn_anatomical_projection_for_frame()` in [dicom_anatomical_projection_reader.py](../src/dicom2sphn/dicom_anatomical_projection_reader.py). The first source that gives a code is used:
 
 1. **View Code Sequence:** the code of the first item, mapped with `DataConverter.dicom_view_code_dict`. The codes of the nested View Modifier Code Sequence are mapped with `DataConverter.dicom_view_modifier_code_dict` and become the modifier codes.
 2. **View Position:** the defined term (e.g. `AP`), mapped with `DataConverter.dicom_view_position_dict`. The View Modifier Code Sequence codes are also used here: when the view code itself could not be mapped, its modifiers still describe the same view.
@@ -179,7 +179,7 @@ The letters are `A` anterior, `P` posterior, `R` right, `L` left, `H` head and `
 
 These are the side-neutral codes of CID 4010. The Patient Orientation does not show the direction of the X-ray beam: an antero-posterior and a postero-anterior chest radiograph are both displayed as `L\F`. So it can give *frontal*, but not *antero-posterior* or *postero-anterior*.
 
-Values that cannot be used give no code (`get_patient_orientation_from_dicom()` in [dicom_anatomical_projection_reader.py](src/dicom2sphn/dicom_anatomical_projection_reader.py)):
+Values that cannot be used give no code (`get_patient_orientation_from_dicom()` in [dicom_anatomical_projection_reader.py](../src/dicom2sphn/dicom_anatomical_projection_reader.py)):
 
 * an empty value, or not exactly two values;
 * letters other than A, P, R, L, H and F (e.g. the quadruped terms `CR`, `CD`, `D`, `V`);
@@ -189,7 +189,7 @@ Values that cannot be used give no code (`get_patient_orientation_from_dicom()` 
 
 ## Data store fields
 
-The values are kept in the `DataStore` ([data_store.py](src/dicom2sphn/data_store.py)) at three levels, each reset at a different moment:
+The values are kept in the `DataStore` ([data_store.py](../src/dicom2sphn/data_store.py)) at three levels, each reset at a different moment:
 
 | Prefix | Read | Reset |
 |---|---|---|
@@ -209,7 +209,7 @@ The fields:
 
 ## Functions
 
-The functions are in [dicom_anatomical_projection_reader.py](src/dicom2sphn/dicom_anatomical_projection_reader.py). They are called by `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)) and `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)).
+The functions are in [dicom_anatomical_projection_reader.py](../src/dicom2sphn/dicom_anatomical_projection_reader.py). They are called by `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](../src/dicom2sphn/dicom_instance_reader.py)) and `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py)).
 
 Instance level:
 
@@ -236,7 +236,7 @@ Per frame:
 | `get_plane_orientation_dataset_from_functional_group_item()` | The Plane Orientation Sequence (0020,9116) item |
 | `get_positioner_position_dataset_from_functional_group_item()` | The Positioner Position Sequence (0018,9405) item |
 | `get_patient_orientation_in_frame_dataset_from_functional_group_item()` | The Patient Orientation in Frame Sequence (0020,9450) item |
-| `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](src/dicom2sphn/value_selection.py)) |
+| `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](../src/dicom2sphn/value_selection.py)) |
 | `get_positioner_angle_for_frame()` | The instance level angle of a frame of a moving C-arm |
 | `get_projection_codes_from_positioner_angles()` | The C-arm projection and modifier codes |
 | `get_cranio_caudal_modifier_code_from_angle()` | The cranial or caudal modifier from a patient-based angle |
@@ -245,7 +245,7 @@ Per frame:
 | `get_projection_code_from_patient_orientation()` | The projection axis from the Patient Orientation |
 | `create_sphn_anatomical_projection_for_frame()` | Selects the code and modifiers and creates the SPHN AnatomicalProjection |
 
-The mapping tables and codes are in [data_converter.py](src/dicom2sphn/data_converter.py), in the section *Anatomical Projection*: `dicom_view_code_dict`, `dicom_view_modifier_code_dict`, `dicom_view_position_dict`, the `imaging_plane_*_code`, `patient_orientation_*_code` and `positioner_*_code` constants, and `cranio_caudal_modifier_codes`.
+The mapping tables and codes are in [data_converter.py](../src/dicom2sphn/data_converter.py), in the section *Anatomical Projection*: `dicom_view_code_dict`, `dicom_view_modifier_code_dict`, `dicom_view_position_dict`, the `imaging_plane_*_code`, `patient_orientation_*_code` and `positioner_*_code` constants, and `cranio_caudal_modifier_codes`.
 
 
 ## Example

@@ -8,7 +8,7 @@ SOP Classes without image data are not listed, for example structured reports, p
 
 | Column | Meaning |
 |---|---|
-| Supported | `Yes` if the SOP Class is in `allowed_sop_classes` in [config-example.toml](config-example.toml) |
+| Supported | `Yes` if the SOP Class is in `allowed_sop_classes` in [config-example.toml](../config-example.toml) |
 | SOP Class | Name of the SOP Class in DICOM PS3.4 |
 | SOP Class UID | The SOP Class UID, as used in `allowed_sop_classes` |
 | Modality | Value of the DICOM Modality (0008,0060) attribute, as required by the IOD in DICOM PS3.3. `any` means that the IOD allows any modality |

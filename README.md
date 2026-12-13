@@ -67,7 +67,7 @@ conda activate .\.conda
 pip install -e .
 ```
 
-See [README-setup-conda-locally.md](README-setup-conda-locally.md) for more details on activating, updating and deactivating the environment.
+See [README-setup-conda-locally.md](docs/README-setup-conda-locally.md) for more details on activating, updating and deactivating the environment.
 
 ### With pip
 
@@ -92,11 +92,11 @@ The main sections are:
 | Section | Purpose |
 |---|---|
 | `[SPHN]` | Path to the SPHN RDF schema file (`sphn_rdf_schema_file_path`) |
-| `[SPHN.external_terminologies]` | Optional paths to the SPHN SNOMED CT release (`snomed-ct-CH_file_path`), used to check that the body site codes are SNOMED CT body structures (see [BodySite.md](BodySite.md)), and to the SPHN UCUM release (`ucum_file_path`), used to find and check the units of the imaging metric (see [Imaging-Metric.md](Imaging-Metric.md)) |
+| `[SPHN.external_terminologies]` | Optional paths to the SPHN SNOMED CT release (`snomed-ct-CH_file_path`), used to check that the body site codes are SNOMED CT body structures (see [BodySite.md](docs/BodySite.md)), and to the SPHN UCUM release (`ucum_file_path`), used to find and check the units of the imaging metric (see [Imaging-Metric.md](docs/Imaging-Metric.md)) |
 | `[SPHN.data_provider]` | Category, department and institution code of the data provider |
 | `[SPHN.source_system]` | Name, purpose and category of the source system (e.g. the PACS) |
 | `[dicomweb_api_user]` | DICOMweb base URL, username, password and request timeout |
-| `[dicom_options]` | Allowed SOP classes (by default all image SOP classes, see [Supported DICOM SOP Classes](Supported_DICOM_SOP_Classes.md)), local timezone, and fallback dates and times for studies and contrast administrations |
+| `[dicom_options]` | Allowed SOP classes (by default all image SOP classes, see [Supported DICOM SOP Classes](docs/Supported_DICOM_SOP_Classes.md)), local timezone, and fallback dates and times for studies and contrast administrations |
 | `[data_processing]` | Store only unique imaging procedures, series and/or frames |
 
 > **Note:** `config.toml` contains credentials. Do not commit it to version control.
@@ -215,18 +215,25 @@ Project-DICOM2SPHN/
 ├── config-example.toml               Example configuration
 ├── environment.yaml                  Conda environment
 ├── pyproject.toml                    Package definition
-├── Contrast-Agents.md                Background on contrast agents
-├── Contrast-Agent-Trade-Names-and-Ingredients.md
-├── Radiopharmaceuticals.md           Background on radiopharmaceuticals
-├── BodyPosition.md                   Extraction of the SPHN BodyPosition
-├── BodySite.md                       Extraction of the SPHN BodySite
-├── Intent.md                         Derivation of the SPHN Intent of the ImagingProcedure
-├── Imaging-Procedure-Code.md         Derivation of the codes of the SPHN ImagingProcedure
-├── Anatomical-Projection.md          Derivation of the SPHN AnatomicalProjection
-├── Image-and-Frame-Type.md           Conversion of the DICOM Image and Frame Type
-├── Imaging-Metric.md                 Derivation of the SPHN ImagingMetric
-├── Pixel-and-Image-Dimensions.md     Extraction of the SPHN ImageDimensions and PixelDimensions
-├── Supported_DICOM_SOP_Classes.md    The DICOM SOP Classes that can be processed
+├── README.md                         This document
+├── docs/                             Documentation
+│   ├── README-setup-conda-locally.md Setting up the conda environment locally
+│   ├── Contrast-Agents.md            Background on contrast agents
+│   ├── Contrast-Agent-Trade-Names-and-Ingredients.md
+│   ├── Radiopharmaceuticals.md       Background on radiopharmaceuticals
+│   ├── BodyPosition.md               Extraction of the SPHN BodyPosition
+│   ├── BodySite.md                   Extraction of the SPHN BodySite
+│   ├── Intent.md                     Derivation of the SPHN Intent of the ImagingProcedure
+│   ├── Imaging-Procedure-Code.md     Derivation of the codes of the SPHN ImagingProcedure
+│   ├── Physiologic-State.md          Extraction of the physiologic and cardiac procedural state of PET frames
+│   ├── Anatomical-Projection.md      Derivation of the SPHN AnatomicalProjection
+│   ├── Image-and-Frame-Type.md       Conversion of the DICOM Image and Frame Type
+│   ├── Imaging-Metric.md             Derivation of the SPHN ImagingMetric
+│   ├── Pixel-and-Image-Dimensions.md Extraction of the SPHN ImageDimensions and PixelDimensions
+│   ├── Supported_DICOM_SOP_Classes.md
+│   │                                 The DICOM SOP Classes that can be processed
+│   └── dicom_vendors_scanners_tag_mappings.md
+│                                     DICOM tags of vendors and scanners for the imaging device and software
 ├── scripts/
 │   └── run_patient_list.py           Runs DICOM2SPHN for every PatientID in a text file
 └── src/dicom2sphn/
@@ -234,7 +241,7 @@ Project-DICOM2SPHN/
     ├── import_config_settings.py     Reads and checks the configuration
     ├── dw_*_processor.py             DICOMweb processing per level (patient, study, series, instance, frame)
     ├── dicom_*_reader.py             Readers per level (series, instance, frame) and per topic (body position, body site,
-    │                                 anatomical projection, image and frame type, imaging metric, intent, imaging procedure code,
+    │                                 anatomical projection, image and frame type, imaging metric, intent, imaging procedure code, physiologic state,
     │                                 contrast/bolus, PET isotope, device, ...)
     ├── value_selection.py            Selects a frame value: PerFrame, else Shared, else instance level
     ├── data_converter.py             DICOM-to-SPHN code mappings (SNOMED CT, UCUM, DCM)
@@ -249,18 +256,19 @@ Project-DICOM2SPHN/
 
 ## Background documentation
 
-- [Contrast-Agents.md](Contrast-Agents.md): how contrast agents, their ingredients and administrations are represented.
-- [Contrast-Agent-Trade-Names-and-Ingredients.md](Contrast-Agent-Trade-Names-and-Ingredients.md): trade names and active ingredients of contrast agents.
-- [Radiopharmaceuticals.md](Radiopharmaceuticals.md): how radiopharmaceuticals, their radionuclides and administrations are represented.
-- [BodyPosition.md](BodyPosition.md): how the body position of the patient is extracted from DICOM (Patient Position, Patient Orientation, Patient Gantry Relationship and Patient Equipment Relationship) and mapped to SNOMED CT and DCM codes.
-- [BodySite.md](BodySite.md): how the SPHN BodySite, with its laterality, is derived per frame from the DICOM Anatomic Region Sequence, Primary Anatomic Structure Sequence, Body Part Examined and (Image, Frame) Laterality, including enhanced multi-frame instances, and linked to the SPHN ImagingProcedure.
-- [Imaging-Procedure-Code.md](Imaging-Procedure-Code.md): how the codes of the SPHN ImagingProcedure are derived from the DICOM Procedure Code Sequence, Requested Procedure Code Sequence, Performed and Scheduled Protocol Code Sequences and the ModalitiesInStudy, keeping the most specific SNOMED CT imaging procedure codes.
-- [Intent.md](Intent.md): how the SPHN Intent of the SPHN ImagingProcedure is derived from the DICOM Reason For Performed Procedure Code Sequence, the Reason for the Requested Procedure (code and free text) and the procedure descriptions, with keywords and diagnostic questions mapped to SNOMED CT intent codes.
-- [Anatomical-Projection.md](Anatomical-Projection.md): how the SPHN AnatomicalProjection of every frame is derived from DICOM (View Code Sequence, View Position, C-arm positioner angles, column angulation, Image Orientation (Patient) and Patient Orientation), including enhanced multi-frame instances.
-- [Image-and-Frame-Type.md](Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.
-- [Imaging-Metric.md](Imaging-Metric.md): how the SPHN ImagingMetric of every frame (the physical quantity of the pixel values, with its unit) is derived from the DICOM Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type, including enhanced multi-frame instances.
-- [Pixel-and-Image-Dimensions.md](Pixel-and-Image-Dimensions.md): how the SPHN ImageDimensions and PixelDimensions of every frame are extracted (Rows, Columns, Pixel Spacing, Slice Thickness and Spacing Between Slices), including enhanced multi-frame instances.
-- [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
+- [Contrast-Agents.md](docs/Contrast-Agents.md): how contrast agents, their ingredients and administrations are represented.
+- [Contrast-Agent-Trade-Names-and-Ingredients.md](docs/Contrast-Agent-Trade-Names-and-Ingredients.md): trade names and active ingredients of contrast agents.
+- [Radiopharmaceuticals.md](docs/Radiopharmaceuticals.md): how radiopharmaceuticals, their radionuclides and administrations are represented.
+- [BodyPosition.md](docs/BodyPosition.md): how the body position of the patient is extracted from DICOM (Patient Position, Patient Orientation, Patient Gantry Relationship and Patient Equipment Relationship) and mapped to SNOMED CT and DCM codes.
+- [BodySite.md](docs/BodySite.md): how the SPHN BodySite, with its laterality, is derived per frame from the DICOM Anatomic Region Sequence, Primary Anatomic Structure Sequence, Body Part Examined and (Image, Frame) Laterality, including enhanced multi-frame instances, and linked to the SPHN ImagingProcedure.
+- [Imaging-Procedure-Code.md](docs/Imaging-Procedure-Code.md): how the codes of the SPHN ImagingProcedure are derived from the DICOM Procedure Code Sequence, Requested Procedure Code Sequence, Performed and Scheduled Protocol Code Sequences and the ModalitiesInStudy, keeping the most specific SNOMED CT imaging procedure codes.
+- [Physiologic-State.md](docs/Physiologic-State.md): how the subject physiologic state (resting, cardiac stress) and the cardiac procedural state code (reinjection, redistribution) of the SPHN PET ImagingFrame are extracted from the DICOM Patient Physiological State Sequence in the PerFrame and Shared functional groups.
+- [Intent.md](docs/Intent.md): how the SPHN Intent of the SPHN ImagingProcedure is derived from the DICOM Reason For Performed Procedure Code Sequence, the Reason for the Requested Procedure (code and free text) and the procedure descriptions, with keywords and diagnostic questions mapped to SNOMED CT intent codes.
+- [Anatomical-Projection.md](docs/Anatomical-Projection.md): how the SPHN AnatomicalProjection of every frame is derived from DICOM (View Code Sequence, View Position, C-arm positioner angles, column angulation, Image Orientation (Patient) and Patient Orientation), including enhanced multi-frame instances.
+- [Image-and-Frame-Type.md](docs/Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.
+- [Imaging-Metric.md](docs/Imaging-Metric.md): how the SPHN ImagingMetric of every frame (the physical quantity of the pixel values, with its unit) is derived from the DICOM Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type, including enhanced multi-frame instances.
+- [Pixel-and-Image-Dimensions.md](docs/Pixel-and-Image-Dimensions.md): how the SPHN ImageDimensions and PixelDimensions of every frame are extracted (Rows, Columns, Pixel Spacing, Slice Thickness and Spacing Between Slices), including enhanced multi-frame instances.
+- [Supported_DICOM_SOP_Classes.md](docs/Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
 
 ---
 

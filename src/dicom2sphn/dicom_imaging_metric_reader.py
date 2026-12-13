@@ -2,7 +2,7 @@
 dicom_imaging_metric_reader.py:
     Part of the example dicom2sphn package.
     It contains the functions for reading the DICOM metadata for the SPHN ImagingMetric: what physical quantity the pixel values
-    of a frame represent (the type code), its unit and an optional description. See Imaging-Metric.md.
+    of a frame represent (the type code), its unit and an optional description. See docs/Imaging-Metric.md.
 """
 import pydicom
 from pydicom import Dataset

@@ -15,7 +15,7 @@ Every SPHN ImagingFrame (CT, MR, PET, X-Ray and the general ImagingFrame) has *h
 | *has unit* | 0:1 | an SPHN Unit, with a code of the SPHN UCUM release |
 | *has description* | 0:1 | a string |
 
-The allowed SNOMED CT and DCM type codes are not copied into DICOM2SPHN: they are read from the SPHN schema at runtime by `SPHNSchemaGraph.get_imaging_metric_type_codes()` ([sphn_schema_graph.py](src/dicom2sphn/sphn_schema_graph.py)). It returns the members of the `owl:unionOf` in the `sphn:hasTypeCode` restriction of `sphn:ImagingMetric`. With the SPHN schema 2026.1 these are exactly the 157 codes of the SPHN ImagingMetric value set, including the substances (e.g. `256674009` Fat), the MR relaxation and diffusion parameters (e.g. `DCM 113041` Apparent Diffusion Coefficient), the perfusion and tracer-kinetic parameters, and the SUV types (e.g. `DCM 126401` SUVbw).
+The allowed SNOMED CT and DCM type codes are not copied into DICOM2SPHN: they are read from the SPHN schema at runtime by `SPHNSchemaGraph.get_imaging_metric_type_codes()` ([sphn_schema_graph.py](../src/dicom2sphn/sphn_schema_graph.py)). It returns the members of the `owl:unionOf` in the `sphn:hasTypeCode` restriction of `sphn:ImagingMetric`. With the SPHN schema 2026.1 these are exactly the 157 codes of the SPHN ImagingMetric value set, including the substances (e.g. `256674009` Fat), the MR relaxation and diffusion parameters (e.g. `DCM 113041` Apparent Diffusion Coefficient), the perfusion and tracer-kinetic parameters, and the SUV types (e.g. `DCM 126401` SUVbw).
 
 
 ## DICOM sources
@@ -35,14 +35,14 @@ The allowed SNOMED CT and DCM type codes are not copied into DICOM2SPHN: they ar
 
 ### Reading
 
-* At the **instance level**, `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](src/dicom2sphn/dicom_instance_reader.py)) reads the Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type.
-* In the **functional groups**, `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)) reads the Real World Value Mapping and the Rescale Type of the Pixel Value Transformation: from the Shared functional groups once per instance, and from the PerFrame functional groups for every frame.
+* At the **instance level**, `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](../src/dicom2sphn/dicom_instance_reader.py)) reads the Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type.
+* In the **functional groups**, `get_frame_metadata_from_dicom()` ([dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py)) reads the Real World Value Mapping and the Rescale Type of the Pixel Value Transformation: from the Shared functional groups once per instance, and from the PerFrame functional groups for every frame.
 
-The values are stored in the `DataStore` ([data_store.py](src/dicom2sphn/data_store.py)) as (type code, unit code, description) tuples, and the Rescale Type as its DICOM term.
+The values are stored in the `DataStore` ([data_store.py](../src/dicom2sphn/data_store.py)) as (type code, unit code, description) tuples, and the Rescale Type as its DICOM term.
 
 ### Per frame
 
-`create_sphn_imaging_metric_for_frame()` ([dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py)) creates the SPHN ImagingMetric of every frame. It uses the first available source:
+`create_sphn_imaging_metric_for_frame()` ([dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py)) creates the SPHN ImagingMetric of every frame. It uses the first available source:
 
 1. **Real World Value Mapping:** PerFrame, else Shared, else instance level. The type code, unit and description all come from the same Real World Value Mapping item.
 2. **PET:** the SUV type or activity type code and the unit, from the Units and SUV Type.
@@ -54,7 +54,7 @@ The frames of an instance with the same values share one SPHN ImagingMetric obje
 
 ### Real World Value Mapping
 
-`get_imaging_metric_from_real_world_value_mapping_sequence()` ([dicom_imaging_metric_reader.py](src/dicom2sphn/dicom_imaging_metric_reader.py)) reads each item of the Real World Value Mapping Sequence:
+`get_imaging_metric_from_real_world_value_mapping_sequence()` ([dicom_imaging_metric_reader.py](../src/dicom2sphn/dicom_imaging_metric_reader.py)) reads each item of the Real World Value Mapping Sequence:
 
 * **Type code:** the quantity is the CODE content item of the Quantity Definition Sequence with the concept name *Quantity* (`246205007`, SCT, or `G-C1C6`, SRT). TID 15400 allows a similar concept name, so a single CODE content item is also used. The quantity code is converted by `convert_quantity_code_item_to_imaging_metric_type_code()`:
 
@@ -120,7 +120,7 @@ These are the conditions under which DICOM fixes the output of the rescale to HU
 
 The SPHN Unit code is a code of the SPHN UCUM release. Its identifier is the UCUM code with the special characters written out, e.g. `mm2/s` → `mm2pers`, `[hnsf'U]` → `sblhnsfapoUsbr`, `%` → `percent` (`encode_ucum_code_to_sphn_identifier()`).
 
-The SPHN UCUM release is set in the configuration and loaded once at startup into `context.ucum` (`UCUMTerminology` in [ucum_terminology.py](src/dicom2sphn/ucum_terminology.py)):
+The SPHN UCUM release is set in the configuration and loaded once at startup into `context.ucum` (`UCUMTerminology` in [ucum_terminology.py](../src/dicom2sphn/ucum_terminology.py)):
 
 ```toml
 [SPHN.external_terminologies]
@@ -146,7 +146,7 @@ The setting is optional. Without it, a warning is logged at startup and the UCUM
 
 ### Functions
 
-In [dicom_imaging_metric_reader.py](src/dicom2sphn/dicom_imaging_metric_reader.py):
+In [dicom_imaging_metric_reader.py](../src/dicom2sphn/dicom_imaging_metric_reader.py):
 
 | Function | Purpose |
 |---|---|
@@ -162,7 +162,7 @@ In [dicom_imaging_metric_reader.py](src/dicom2sphn/dicom_imaging_metric_reader.p
 | `get_pixel_value_transformation_dataset_from_functional_group_item()` | The Pixel Value Transformation Sequence (0028,9145) item of a functional group item |
 | `convert_ucum_code_to_sphn_unit_code()` | Converts and checks a UCUM unit |
 
-In [dicom_frame_reader.py](src/dicom2sphn/dicom_frame_reader.py): `create_sphn_imaging_metric_for_frame()`. In [sphn_schema_graph.py](src/dicom2sphn/sphn_schema_graph.py): `get_imaging_metric_type_codes()`. In [ucum_terminology.py](src/dicom2sphn/ucum_terminology.py): `UCUMTerminology`, `encode_ucum_code_to_sphn_identifier()` and `get_ucum_code_variants()`.
+In [dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py): `create_sphn_imaging_metric_for_frame()`. In [sphn_schema_graph.py](../src/dicom2sphn/sphn_schema_graph.py): `get_imaging_metric_type_codes()`. In [ucum_terminology.py](../src/dicom2sphn/ucum_terminology.py): `UCUMTerminology`, `encode_ucum_code_to_sphn_identifier()` and `get_ucum_code_variants()`.
 
 
 ## Examples

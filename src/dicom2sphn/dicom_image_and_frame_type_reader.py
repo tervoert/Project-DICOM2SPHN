@@ -2,7 +2,7 @@
 dicom_image_and_frame_type_reader.py:
     Part of the example dicom2sphn package.
     It contains the functions for reading the DICOM Image Type (0008,0008) and Frame Type (0008,9007) for the SPHN ImagingFrame type.
-    See Image-and-Frame-Type.md.
+    See docs/Image-and-Frame-Type.md.
 """
 
 import pydicom

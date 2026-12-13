@@ -3,7 +3,7 @@ dicom_anatomical_projection_reader.py:
     Part of the example dicom2sphn package.
     It contains the functions for reading the DICOM metadata for the SPHN AnatomicalProjection of a frame: the Image Orientation,
     the Patient Orientation, the View Code Sequence, the View Position and the positioner angles, and for deriving the
-    projection codes from them. See Anatomical-Projection.md.
+    projection codes from them. See docs/Anatomical-Projection.md.
 """
 
 from collections.abc import Mapping

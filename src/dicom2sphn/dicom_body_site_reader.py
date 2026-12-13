@@ -3,7 +3,7 @@ dicom_body_site_reader.py:
     Part of the example dicom2sphn package.
     It contains the functions for reading the DICOM metadata for the SPHN BodySite and Laterality of a frame: the Body Part Examined,
     the Anatomic Region Sequence, the Primary Anatomic Structure Sequence, the Frame Anatomy Sequence and the laterality.
-    See BodySite.md.
+    See docs/BodySite.md.
 """
 
 from pydicom import Dataset

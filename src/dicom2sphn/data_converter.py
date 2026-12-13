@@ -1412,7 +1412,7 @@ class DataConverter:
     #
 
     # The SPHN ImagingMetric type codes allowed by SPHN (the SNOMED CT and DCM codes of sphn:ImagingMetric sphn:hasTypeCode)
-    # are read from the SPHN schema: SPHNSchemaGraph.get_imaging_metric_type_codes(). See Imaging-Metric.md.
+    # are read from the SPHN schema: SPHNSchemaGraph.get_imaging_metric_type_codes(). See docs/Imaging-Metric.md.
 
     # The concept name of the quantity in the Quantity Definition Sequence (0040,9220): row 1 of TID 15400 "Real-World Quantity Definition"
     # Key: (coding scheme designator, code value)
