@@ -12,6 +12,10 @@ from pydicom.uid import UID
 
 from .context import Context
 from .dicom_imaging_device_reader import get_imaging_device_metadata_from_dicom
+from .dicom_imaging_procedure_code_reader import (
+    create_sphn_imaging_procedure_code_list,
+    get_imaging_procedure_code_candidates_from_dicom,
+)
 from .dicom_instance_reader import get_instance_metadata_from_dicom
 from .dicom_series_reader import get_series_metadata_from_dicom
 from .dicom_study_reader import get_study_metadata_from_dicom
@@ -225,6 +229,10 @@ class DWInstanceProcessor:
         # Creating the SPHN ImagingProcedure (if it does not exist yet)
         # -------------------------------------------------------------------------------------------------------------
 
+        # The DICOM imaging procedure codes of this instance (Procedure Code Sequence, Requested Procedure Code Sequence,
+        # Performed and Scheduled Protocol Code Sequences), collected for the SPHN ImagingProcedure of the study
+        get_imaging_procedure_code_candidates_from_dicom(instance_ds, context, indent=indent+2)
+
         if data_store.sphn_imaging_procedure is None:
 
             logger.debug(" "*(indent+2) + "Start creating the SPHN ImagingProcedure")
@@ -233,38 +241,13 @@ class DWInstanceProcessor:
             assert data_store.sphn_subject_pseudo_identifier is not None
             assert data_store.sphn_schema is not None
 
-            # The SPHN ImagingProcedure requires a has_code that indicates the imaging procedure. 
-            # In DICOM there is a Procedure Code Sequence Attribute (0008,1032), but the Procedure Codes are not always provided. 
-            # However, the modalities found by the dw_study_processor in the DICOMweb API "Study Resource Search Response Payload" 
-            # can possibly be used to determine a procedure code. They are stored in the data_store in modality_based_imaging_procedure_code_dict
+            # The SPHN ImagingProcedure requires a has_code that indicates the imaging procedure:
+            # the DICOM imaging procedure codes of the instances read so far, and the codes based on the modalities found by the
+            # dw_study_processor in the DICOMweb API "Study Resource Search Response Payload" (modality_based_imaging_procedure_code_list).
+            # The final codes are set after the last series of the study (update_sphn_imaging_procedure_code_list()).
+            sphn_code_list = create_sphn_imaging_procedure_code_list(context, indent=indent+2)
 
-            if data_store.modality_based_imaging_procedure_code_list is not None:
-
-                assert isinstance(data_store.modality_based_imaging_procedure_code_list, list) and len(data_store.modality_based_imaging_procedure_code_list) > 0
-
-                sphn_code_list = []
-
-                for imaging_procedure_code in data_store.modality_based_imaging_procedure_code_list:
-
-                    assert isinstance(imaging_procedure_code, tuple) and len(imaging_procedure_code) == 3
-
-                    imaging_procedure_coding_scheme_designator = imaging_procedure_code[0]
-                    imaging_procedure_code_value = imaging_procedure_code[1]
-                    imaging_procedure_code_descr = imaging_procedure_code[2]
-
-                    assert is_valid_string(imaging_procedure_coding_scheme_designator)
-                    assert is_valid_string(imaging_procedure_code_value)
-                    assert is_valid_string(imaging_procedure_code_descr)
-
-                    # Create an instance of SPHN Code
-                    assert imaging_procedure_coding_scheme_designator == "SNOMED"
-                    sphn_code = SPHNCode(
-                        sphn_schema = data_store.sphn_schema,
-                        has_coding_system_and_version = imaging_procedure_coding_scheme_designator,
-                        has_identifier = imaging_procedure_code_value,
-                        has_name = imaging_procedure_code_descr
-                    )
-                    sphn_code_list.append(sphn_code)
+            if sphn_code_list is not None:
 
                 sphn_imaging_procedure = SPHNImagingProcedure(
                     sphn_schema = data_store.sphn_schema,
@@ -279,7 +262,8 @@ class DWInstanceProcessor:
                 #sphn_imaging_procedure.get_metadata_from_dicom(metadata_ds, indent=indent+4)
 
             else:
-                logger.warning(" "*(indent+2) + "SPHN ImagingProcedure not created, because no modality-based imaging procedure codes are defined")
+                logger.warning(" "*(indent+2) + "SPHN ImagingProcedure not created, because no imaging procedure codes are defined" +
+                               " (no modality-based codes and no DICOM imaging procedure codes)")
                 data_store.increment_dicom_instances_skipped_counter()
                 return
 

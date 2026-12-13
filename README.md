@@ -220,6 +220,8 @@ Project-DICOM2SPHN/
 ├── Radiopharmaceuticals.md           Background on radiopharmaceuticals
 ├── BodyPosition.md                   Extraction of the SPHN BodyPosition
 ├── BodySite.md                       Extraction of the SPHN BodySite
+├── Intent.md                         Derivation of the SPHN Intent of the ImagingProcedure
+├── Imaging-Procedure-Code.md         Derivation of the codes of the SPHN ImagingProcedure
 ├── Anatomical-Projection.md          Derivation of the SPHN AnatomicalProjection
 ├── Image-and-Frame-Type.md           Conversion of the DICOM Image and Frame Type
 ├── Imaging-Metric.md                 Derivation of the SPHN ImagingMetric
@@ -232,7 +234,8 @@ Project-DICOM2SPHN/
     ├── import_config_settings.py     Reads and checks the configuration
     ├── dw_*_processor.py             DICOMweb processing per level (patient, study, series, instance, frame)
     ├── dicom_*_reader.py             Readers per level (series, instance, frame) and per topic (body position, body site,
-    │                                 anatomical projection, image and frame type, imaging metric, contrast/bolus, PET isotope, device, ...)
+    │                                 anatomical projection, image and frame type, imaging metric, intent, imaging procedure code,
+    │                                 contrast/bolus, PET isotope, device, ...)
     ├── value_selection.py            Selects a frame value: PerFrame, else Shared, else instance level
     ├── data_converter.py             DICOM-to-SPHN code mappings (SNOMED CT, UCUM, DCM)
     ├── data_store.py                 Collects the SPHN concepts and writes the JSON
@@ -251,6 +254,8 @@ Project-DICOM2SPHN/
 - [Radiopharmaceuticals.md](Radiopharmaceuticals.md): how radiopharmaceuticals, their radionuclides and administrations are represented.
 - [BodyPosition.md](BodyPosition.md): how the body position of the patient is extracted from DICOM (Patient Position, Patient Orientation, Patient Gantry Relationship and Patient Equipment Relationship) and mapped to SNOMED CT and DCM codes.
 - [BodySite.md](BodySite.md): how the SPHN BodySite, with its laterality, is derived per frame from the DICOM Anatomic Region Sequence, Primary Anatomic Structure Sequence, Body Part Examined and (Image, Frame) Laterality, including enhanced multi-frame instances, and linked to the SPHN ImagingProcedure.
+- [Imaging-Procedure-Code.md](Imaging-Procedure-Code.md): how the codes of the SPHN ImagingProcedure are derived from the DICOM Procedure Code Sequence, Requested Procedure Code Sequence, Performed and Scheduled Protocol Code Sequences and the ModalitiesInStudy, keeping the most specific SNOMED CT imaging procedure codes.
+- [Intent.md](Intent.md): how the SPHN Intent of the SPHN ImagingProcedure is derived from the DICOM Reason For Performed Procedure Code Sequence, the Reason for the Requested Procedure (code and free text) and the procedure descriptions, with keywords and diagnostic questions mapped to SNOMED CT intent codes.
 - [Anatomical-Projection.md](Anatomical-Projection.md): how the SPHN AnatomicalProjection of every frame is derived from DICOM (View Code Sequence, View Position, C-arm positioner angles, column angulation, Image Orientation (Patient) and Patient Orientation), including enhanced multi-frame instances.
 - [Image-and-Frame-Type.md](Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.
 - [Imaging-Metric.md](Imaging-Metric.md): how the SPHN ImagingMetric of every frame (the physical quantity of the pixel values, with its unit) is derived from the DICOM Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type, including enhanced multi-frame instances.

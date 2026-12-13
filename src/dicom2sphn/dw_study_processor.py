@@ -11,6 +11,11 @@ from pydicom import Dataset
 
 from .context import Context
 from .data_converter import DataConverter
+from .dicom_imaging_procedure_code_reader import (
+    get_modality_based_imaging_procedure_codes_from_dicomweb_response,
+    update_sphn_imaging_procedure_code_list,
+)
+from .dicom_intent_reader import create_sphn_intent_for_procedure
 from .dw_series_processor import DWSeriesProcessor
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_quantity import SPHNQuantity
@@ -139,7 +144,7 @@ class DWStudyProcessor:
         #
 
         # Get the modality-based Imaging Procedure SNOMED-CT code(s)
-        modality_based_imaging_procedure_code_list = self.get_modality_based_imaging_procedure_codes_from_dicomweb_response(study_search_response_item_ds, context, indent=indent+4)
+        modality_based_imaging_procedure_code_list = get_modality_based_imaging_procedure_codes_from_dicomweb_response(study_search_response_item_ds, context, indent=indent+4)
 
         if modality_based_imaging_procedure_code_list is not None:
             
@@ -329,6 +334,13 @@ class DWStudyProcessor:
             #break  # ToDo: Edwin - 2026-08-06 - Remove this break after testing the first DICOM Series
         # -------------------------------------------------------------------------------------------------------------
         # Done processing all DICOM Series in the current DICOM Study
+
+        # Add the SPHN Intent, selected from the intent candidates of all instances of the study
+        if data_store.sphn_imaging_procedure is not None and data_store.sphn_imaging_procedure.has_intent is None:
+            data_store.sphn_imaging_procedure.has_intent = create_sphn_intent_for_procedure(context, indent=indent+2)
+
+        # Set the final SPHN ImagingProcedure codes, from the DICOM codes of all instances of the study and the modalities
+        update_sphn_imaging_procedure_code_list(context, indent=indent+2)
 
         # Add the SPHN ImagingSeries list to the SPHN ImagingProcedure
         # if data_store.sphn_imaging_procedure is not None:
@@ -775,155 +787,3 @@ class DWStudyProcessor:
             return None
 
         return modality_code_list if len(modality_code_list)>0 else None
-
-
-    #
-    # Edwin 2026-09-28
-    #
-    def get_modality_based_imaging_procedure_codes_from_dicomweb_response(self, dataset: Dataset, context: Context, indent: int=0) -> list[tuple[str, str, str]]|None:
-        """
-        Returns a list with SNOMED-CT codes corresponding to the values of the DICOM ModalitiesInStudy tag
-        Parameters:
-            - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
-            - context: The Context object that holds the data_store, logger and other relevant information
-            - indent: The indentation level for logging (default is 0)
-
-        Note 1: DICOM codes not having a corresponding Imaging Procedure SNOMED-CT code will be skipped.
-        Note 2: The DICOM ModalitiesInStudy tag is part of the DICOMweb API "Study Resource Search 
-                Response Payload". It's type is '[R]equired'
-                For more info see: 
-                https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
-        """
-
-        # Keyword:              ModalitiesInStudy
-        # Value Representation: Code String (CS)
-        # Type:	                Required, Empty if Unknown (2)
-        # Value Multiplicity:   1-n
-
-        # Check
-        assert isinstance(dataset, Dataset)
-        assert isinstance(context, Context)
-        assert isinstance(indent,int) and indent>=0
-
-        logger = context.logger
-
-        # Set initial value
-        imaging_procedure_code_list = []
-
-        if "ModalitiesInStudy" not in dataset:
-            logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag was not found")  
-            return None
-
-        # Get the DataElement
-        data_element = dataset["ModalitiesInStudy"]
-
-        # Get the value
-        value = data_element.value
-        
-        # Get the Value Multiplicity
-        value_multiplicity = data_element.VM
-        
-        # Check if it is empty
-        if value_multiplicity == 0 or value is None:
-            logger.debug(" "*(indent+0) + "DICOM ModalitiesInStudy tag value was not provided")
-            return None
-
-        # It could be a multi-valued tag
-        if value_multiplicity >= 1 and isinstance(value, pydicom.multival.MultiValue):
-
-            # For each value in the multi-value list
-            for value_item in value:
-
-                if not isinstance(value_item, str):
-                    logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag value-item has an unknown format")
-                    continue
-
-                # Remove whitespace
-                modality_code_str = value_item.strip()
-
-                # Check if value is not empty
-                if len(modality_code_str) == 0:
-                    logger.debug(" "*(indent+0) + "DICOM ModalitiesInStudy tag value-item contains only whitespace")
-                    continue
-
-                # Convert the value to a corresponding SNOMED CT code
-                result = DataConverter.dicom_modality_code_dict.get(modality_code_str.upper(), None)
-
-                # Check if it is a know SNOMED-CT code
-                if result is None:
-                    logger.warning(" "*(indent+0) + f"DICOM ModalitiesInStudy tag value-item: '{modality_code_str}' is unknown")
-                    continue
-
-                assert isinstance(result, tuple) and len(result) == 2
-                assert isinstance(result[1], tuple) and len(result[1]) == 3
-                assert isinstance(result[1][0], str)
-                assert isinstance(result[1][1], str)
-                assert isinstance(result[1][2], str)
-
-                # Convert the value to a corresponding Imaging Procedure SNOMED-CT code
-                imaging_procedure_coding_scheme_designator = result[1][0]
-                imaging_procedure_code_value = result[1][1]
-                imaging_procedure_code_descr = result[1][2]
-
-                if imaging_procedure_coding_scheme_designator == "" or imaging_procedure_code_value == "" or imaging_procedure_code_descr == "":
-                    logger.warning(" "*(indent+0) + f"DICOM ModalitiesInStudy tag value-item: '{modality_code_str}' could not be converted to a corresponding Imaging Procedure code")
-                    continue
-
-                # Check conversion is ok
-                assert is_valid_string(imaging_procedure_coding_scheme_designator)
-                assert is_valid_string(imaging_procedure_code_value)
-                assert is_valid_string(imaging_procedure_code_descr)
-
-                # Add to the list, ensuring no duplicates
-                if (imaging_procedure_coding_scheme_designator, imaging_procedure_code_value, imaging_procedure_code_descr) not in imaging_procedure_code_list:
-                    imaging_procedure_code_list.append((imaging_procedure_coding_scheme_designator, imaging_procedure_code_value, imaging_procedure_code_descr))
-
-        # It could be a single-valued tag, a string
-        elif value_multiplicity == 1 and isinstance(value, str):
-
-            # Remove whitespace
-            modality_code_str = value.strip()
-
-            # Check if value is not empty
-            if len(modality_code_str) == 0:
-                logger.debug(" "*(indent+0) + "DICOM ModalitiesInStudy tag value contains only whitespace")
-                return None
-
-            # Convert the value to a corresponding SNOMED CT code
-            result = DataConverter.dicom_modality_code_dict.get(modality_code_str.upper(), None)
-
-            # Check if it is a know SNOMED-CT code
-            if result is None:
-                logger.warning(" "*(indent+0) + f"DICOM ModalitiesInStudy tag value: '{modality_code_str}' is unknown")
-                return None
-
-            assert isinstance(result, tuple) and len(result) == 2
-            assert isinstance(result[1], tuple) and len(result[1]) == 3
-            assert isinstance(result[1][0], str)
-            assert isinstance(result[1][1], str)
-            assert isinstance(result[1][2], str)
-
-            # Convert the value to a corresponding Imaging Procedure SNOMED-CT code
-            imaging_procedure_coding_scheme_designator = result[1][0]
-            imaging_procedure_code_value = result[1][1]
-            imaging_procedure_code_descr = result[1][2]
-
-            if imaging_procedure_coding_scheme_designator == "" or imaging_procedure_code_value == "" or imaging_procedure_code_descr == "":
-                logger.warning(" "*(indent+0) + f"DICOM ModalitiesInStudy tag value: '{modality_code_str}' could not be converted to a corresponding Imaging Procedure code")
-                return None
-
-            # Check conversion is ok
-            assert is_valid_string(imaging_procedure_coding_scheme_designator)
-            assert is_valid_string(imaging_procedure_code_value)
-            assert is_valid_string(imaging_procedure_code_descr)
-
-            # Add to the list, ensuring no duplicates
-            imaging_procedure_code_list = [(imaging_procedure_coding_scheme_designator, imaging_procedure_code_value, imaging_procedure_code_descr)]
-
-        else:
-            logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag has an unknown format")
-            return None
-
-        return imaging_procedure_code_list if len(imaging_procedure_code_list)>0 else None
-
-

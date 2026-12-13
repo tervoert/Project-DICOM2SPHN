@@ -40,7 +40,7 @@ class SPHNImagingProcedure(SPHNConcept):
     has_subject_body_mass_index: SPHNBodyMassIndex|None=None            # (0:1) SPHN BodyMassIndex
     has_subject_administrative_sex: SPHNAdministrativeSex|None=None     # (0:1) SPHN AdministrativeSex
     has_subject_pregnancy_status_code: SPHNCode|None=None               # (0:1) SPHN Code or SPHN Terminology
-    has_intent: SPHNIntent|None=None                                    # (0:1) SPHN Intent                 # Not Implemented
+    has_intent: SPHNIntent|None=None                                    # (0:1) SPHN Intent
     
     has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)
     has_code_list: list[SPHNCode]                                       # (1:n) SPHN Code or SPHN Terminology (list)

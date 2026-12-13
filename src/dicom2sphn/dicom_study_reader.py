@@ -10,6 +10,7 @@ from pydicom import Dataset
 
 from .context import Context
 from .data_converter import DataConverter
+from .dicom_intent_reader import get_intent_candidates_from_dicom
 from .sphn_concepts.sphn_administrative_sex import SPHNAdministrativeSex
 from .sphn_concepts.sphn_age import SPHNAge
 from .sphn_concepts.sphn_body_height import SPHNBodyHeight
@@ -150,6 +151,15 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
     #
 
     # DICOM Procedure Code Sequence tag is not implemented yet
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # Intent: the candidates of all instances are collected here, the SPHN Intent is selected after the
+    # last series of the study (DWStudyProcessor, create_sphn_intent_for_procedure())
+    #
+
+    get_intent_candidates_from_dicom(dataset, context, indent=indent+2)
 
     # -------------------------------------------------------------------------------------------------------------
 

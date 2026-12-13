@@ -131,6 +131,9 @@ class DataStore:
     number_of_study_related_instances: int|None=None
     modalities_in_study_code_list: list[tuple[str, str, str]]|None=None                  # ToDo: Edwin: Not Used Yet
     modality_based_imaging_procedure_code_list: list[tuple[str, str, str]]|None=None
+    intent_candidate_list: list[tuple[int, tuple[str, str, str], str]]|None=None       # The SPHN Intent candidates of the imaging study (dicom_intent_reader.py)
+    intent_checked_text_list: list[tuple[int, str, str]]|None=None                    # The texts already checked for intent keywords in the imaging study
+    imaging_procedure_code_candidate_list: list[tuple[int, tuple[str, str, str], str]]|None=None  # The DICOM imaging procedure codes of the study (dicom_imaging_procedure_code_reader.py)
 
     sphn_imaging_series_list: list[SPHNImagingSeries]
 
@@ -471,6 +474,9 @@ class DataStore:
         self.sphn_body_site_list_procedure = None
         self.modalities_in_study_code_list = None
         self.modality_based_imaging_procedure_code_list = None
+        self.intent_candidate_list = None
+        self.intent_checked_text_list = None
+        self.imaging_procedure_code_candidate_list = None
         self.sphn_imaging_series_list = []
 
         self.number_of_dicom_series_processed = 0
