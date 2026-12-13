@@ -155,7 +155,9 @@ class DWFrameProcessor:
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_radiopharmaceutical_administration_event = data_store.sphn_radiopharmaceutical_administration_event_list[0] \
                     if data_store.sphn_radiopharmaceutical_administration_event_list is not None \
-                        and len(data_store.sphn_radiopharmaceutical_administration_event_list) > 0 else None
+                        and len(data_store.sphn_radiopharmaceutical_administration_event_list) > 0 else None,
+                has_subject_physiologic_state = data_store.sphn_subject_physiologic_state,
+                has_cardiac_procedural_state_code = data_store.sphn_cardiac_procedural_state_code
             )
         elif sop_class_uid in [
             pydicom.uid.ComputedRadiographyImageStorage,

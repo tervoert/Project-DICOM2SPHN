@@ -37,6 +37,10 @@ from .dicom_instance_reader import (
     create_sphn_quantity_for_number_of_items,
     get_pixel_measures_from_dicom,
 )
+from .dicom_physiologic_state_reader import (
+    create_sphn_physiologic_state_for_frame,
+    get_physiological_state_from_dicom,
+)
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_image_dimensions import SPHNImageDimensions
 from .sphn_concepts.sphn_imaging_metric import SPHNImagingMetric
@@ -232,6 +236,10 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
                 data_store.shared_frame_rescale_type = get_rescale_type_from_dicom(pixel_value_transformation_dataset, context, indent=indent+2)
                 logger.debug(" "*(indent+0) + f"Shared frame RescaleType: '{data_store.shared_frame_rescale_type}'")
 
+            # Patient Physiological State functional group
+            data_store.shared_frame_physiological_state = get_physiological_state_from_dicom(
+                shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
+
             # X-Ray Positioner Macro in the Shared functional groups: the positioner did not move during the acquisition
             if data_store.instance_level_positioner_angles_applicable or data_store.instance_level_column_angulation_applicable:
 
@@ -304,6 +312,10 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
             data_store.perframe_frame_rescale_type = get_rescale_type_from_dicom(pixel_value_transformation_dataset, context, indent=indent+2)
             logger.debug(" "*(indent+0) + f"PerFrame RescaleType: '{data_store.perframe_frame_rescale_type}'")
 
+        # Patient Physiological State functional group
+        data_store.perframe_frame_physiological_state = get_physiological_state_from_dicom(
+            per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
+
         # X-Ray Positioner Macro in the PerFrame functional groups: the positioner moved during the acquisition (DYNAMIC)
         if data_store.instance_level_positioner_angles_applicable or data_store.instance_level_column_angulation_applicable:
 
@@ -375,6 +387,18 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
         logger.debug(" "*(indent+0) + "SPHN ImagingMetric added to the data_store")
     else:
         logger.debug(" "*(indent+0) + "No SPHN ImagingMetric metadata found")
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # SPHN PhysiologicState and cardiac procedural state code (created for every frame, used by the SPHN PET ImagingFrame)
+    #
+
+    data_store.sphn_subject_physiologic_state, data_store.sphn_cardiac_procedural_state_code = \
+        create_sphn_physiologic_state_for_frame(context, indent=indent+2)
+
+    if data_store.sphn_subject_physiologic_state is not None or data_store.sphn_cardiac_procedural_state_code is not None:
+        logger.debug(" "*(indent+0) + "SPHN PhysiologicState or cardiac procedural state code added to the data_store")
 
 
 # -----------------------------------------------------------------------------------------------------------------

@@ -41,6 +41,7 @@ from .dicom_imaging_metric_reader import (
     get_rescale_type_from_dicom,
 )
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
+from .dicom_physiologic_state_reader import get_physiological_state_from_dicom
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_data_compression_algorithm import SPHNDataCompressionAlgorithm
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
@@ -252,6 +253,17 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
                  f", anatomic regions: '{data_store.instance_level_anatomic_region_list}'" +
                  f", primary anatomic structures: '{data_store.instance_level_primary_anatomic_structure_list}'" +
                  f", laterality: '{data_store.instance_level_laterality}'")
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # Patient Physiological State at the instance level (a functional group macro, used when present at the instance level)
+    #
+
+    data_store.instance_level_physiological_state = get_physiological_state_from_dicom(dataset, "Instance level", context, indent=indent+2)
+
+    if data_store.instance_level_physiological_state is not None:
+        logger.debug(" "*(indent+0) + f"Instance level Patient Physiological State: '{data_store.instance_level_physiological_state}'")
 
     # -------------------------------------------------------------------------------------------------------------
 

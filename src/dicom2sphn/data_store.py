@@ -15,6 +15,7 @@ from dicom2sphn.protocols import LoggerProtocol
 
 from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_concepts.sphn_body_site import SPHNBodySite
+from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_contrast_agent_administration_event import (
     SPHNContrastAgentAdministrationEvent,
 )
@@ -27,6 +28,7 @@ from .sphn_concepts.sphn_imaging_frame import SPHNImagingFrame
 from .sphn_concepts.sphn_imaging_metric import SPHNImagingMetric
 from .sphn_concepts.sphn_imaging_procedure import SPHNImagingProcedure
 from .sphn_concepts.sphn_imaging_series import SPHNImagingSeries
+from .sphn_concepts.sphn_physiologic_state import SPHNPhysiologicState
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
 from .sphn_concepts.sphn_radiopharmaceutical_administration_event import (
     SPHNRadiopharmaceuticalAdministrationEvent,
@@ -272,6 +274,14 @@ class DataStore:
     instance_level_rescale_type: str|None=None                  # RescaleType (0028,1054), else ModalityLUTSequence > ModalityLUTType (0028,3004), else HU for CT Image
     shared_frame_rescale_type: str|None=None                    # Shared PixelValueTransformationSequence (0028,9145) > RescaleType: read once per instance
     perframe_frame_rescale_type: str|None=None                  # PerFrame PixelValueTransformationSequence (0028,9145) > RescaleType: read for every frame
+
+    # Patient physiological state (PET imaging frame): created for every frame, see dicom_physiologic_state_reader.py and Physiologic-State.md
+    sphn_subject_physiologic_state: SPHNPhysiologicState|None=None                  # The SPHN PhysiologicState of the current frame (reset per frame)
+    sphn_cardiac_procedural_state_code: SPHNCode|None=None                          # The SPHN cardiac procedural state code of the current frame (reset per frame)
+    # Patient physiological state values: ("physiologic state" or "cardiac procedural state", SPHN code)
+    instance_level_physiological_state: tuple|None=None         # PatientPhysiologicalStateSequence (0018,9771) at the instance level (not standard)
+    shared_frame_physiological_state: tuple|None=None           # Shared PatientPhysiologicalStateSequence (0018,9771): read once per instance
+    perframe_frame_physiological_state: tuple|None=None         # PerFrame PatientPhysiologicalStateSequence (0018,9771): read for every frame
 
     image_types_sphn_valueset_members_list: list[str]|None=None
     shared_frame_types_sphn_valuesset_members_list: list[str]|None=None
@@ -594,6 +604,8 @@ class DataStore:
         self.instance_level_pet_metric = None
         self.instance_level_rescale_type = None
         self.shared_frame_rescale_type = None
+        self.instance_level_physiological_state = None
+        self.shared_frame_physiological_state = None
 
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Frame level - SPHNImagingFrame
@@ -626,6 +638,9 @@ class DataStore:
         self.sphn_imaging_metric = None
         self.perframe_frame_real_world_value_metric = None
         self.perframe_frame_rescale_type = None
+        self.sphn_subject_physiologic_state = None
+        self.sphn_cardiac_procedural_state_code = None
+        self.perframe_frame_physiological_state = None
 
         self.perframe_frame_types_sphn_valuesset_members_list = None
         self.perframe_frame_type_found = False

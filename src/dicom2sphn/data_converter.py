@@ -1373,7 +1373,38 @@ class DataConverter:
         ("SRT", "G-A102"):      laterality_right_and_left_code,
         ("SCT", "66459002"):    laterality_unilateral_code,
         ("SRT", "G-A103"):      laterality_unilateral_code,
-    }    
+    }
+
+
+    #
+    # Patient Physiological State (PET imaging frame)
+    #
+
+    # The SPHN codes of the SPHN PositronEmissionTomographyImagingFrame properties (no subclasses allowed):
+    #   - sphn:hasSubjectPhysiologicState > sphn:PhysiologicState > sphn:hasCode: SNOMED CT 128975004 or 432655005
+    #   - sphn:hasCardiacProceduralStateCode: DCM 109092, 109093 or 109094
+    physiologic_state_resting_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "128975004", "| Resting state (finding) |")
+    physiologic_state_cardiac_stress_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "432655005", "| Cardiac stress state (finding) |")
+    cardiac_procedural_state_reinjection_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("DCM", "109092", "| Reinjection State |")
+    cardiac_procedural_state_redistribution_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("DCM", "109093", "| Redistribution State |")
+    cardiac_procedural_state_delayed_redistribution_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("DCM", "109094", "| Delayed Redistribution State |")
+
+    # A dictionary mapping the codes of the DICOM Patient Physiological State Sequence (0018,9771) >
+    # Patient Physiological State Code Sequence (0018,9772) to the SPHN property and code:
+    #   - "physiologic state": sphn:hasSubjectPhysiologicState (an SPHN PhysiologicState with the code)
+    #   - "cardiac procedural state": sphn:hasCardiacProceduralStateCode
+    # Key: Tuple of DICOM coding scheme designator and code value: DICOM CID 3101 Cardiac Procedural State Value, and the
+    #      codes of the older DICOM CID 3102 Rest/Stress State (SNOMED-RT F-01604 Resting State, DCM 109091 Cardiac Stress State)
+    # Note: Other codes (CID 3101 is extensible) are not used: SPHN allows no other codes for the physiologic state
+    dicom_physiological_state_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, tuple[str, str, str]]]]] = {
+        ("SCT", "128975004"):   ("physiologic state", physiologic_state_resting_code),                          # Resting State
+        ("SRT", "F-01604"):     ("physiologic state", physiologic_state_resting_code),                          # Resting State (CID 3102, older editions)
+        ("SCT", "432655005"):   ("physiologic state", physiologic_state_cardiac_stress_code),                   # Cardiac Stress State
+        ("DCM", "109091"):      ("physiologic state", physiologic_state_cardiac_stress_code),                   # Cardiac Stress State (CID 3102)
+        ("DCM", "109092"):      ("cardiac procedural state", cardiac_procedural_state_reinjection_code),        # Reinjection State
+        ("DCM", "109093"):      ("cardiac procedural state", cardiac_procedural_state_redistribution_code),     # Redistribution State
+        ("DCM", "109094"):      ("cardiac procedural state", cardiac_procedural_state_delayed_redistribution_code),  # Delayed Redistribution State
+    }
 
 
     #
