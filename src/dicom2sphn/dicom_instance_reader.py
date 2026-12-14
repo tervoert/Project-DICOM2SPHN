@@ -41,6 +41,7 @@ from .dicom_imaging_metric_reader import (
     get_rescale_type_from_dicom,
 )
 from .dicom_frame_datetime_reader import get_acquisition_duration_from_dicom
+from .dicom_number_of_slices_reader import get_number_of_slices_from_dicom, get_stack_number_of_slices_per_frame_from_dicom
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
 from .dicom_physiologic_state_reader import get_physiological_state_from_dicom
 from .dicom_synchronization_reader import create_sphn_synchronization_list_from_dicom
@@ -220,6 +221,16 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     logger.debug(" "*(indent+0) + f"Instance level Rows: '{data_store.instance_level_rows}'" +
                  f", Columns: '{data_store.instance_level_columns}'" +
                  f", SamplesPerPixel: '{data_store.instance_level_samples_per_pixel}'")
+
+    #
+    # Number of slices of the volume (stack): NumberOfSlices (PET, NM), and the stacks of enhanced multi-frame instances
+    # (see docs/Pixel-and-Image-Dimensions.md)
+    #
+
+    data_store.instance_level_number_of_slices = get_number_of_slices_from_dicom(dataset, context, indent=indent+2)
+    data_store.instance_level_stack_number_of_slices_per_frame = get_stack_number_of_slices_per_frame_from_dicom(dataset, context, indent=indent+2)
+
+    logger.debug(" "*(indent+0) + f"Instance level NumberOfSlices: '{data_store.instance_level_number_of_slices}'")
 
     #
     # PixelSpacing, SliceThickness and SpacingBetweenSlices (instance level: legacy single-frame instances)

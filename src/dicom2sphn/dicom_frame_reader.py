@@ -47,6 +47,7 @@ from .dicom_instance_reader import (
     create_sphn_quantity_for_number_of_items,
     get_pixel_measures_from_dicom,
 )
+from .dicom_number_of_slices_reader import select_number_of_slices_for_frame
 from .dicom_physiologic_state_reader import (
     create_sphn_physiologic_state_for_frame,
     get_physiological_state_from_dicom,
@@ -369,7 +370,7 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
     # SPHN PixelDimensions and SPHN ImageDimensions (created for every frame)
     #
 
-    data_store.sphn_pixel_dimensions, data_store.sphn_image_dimensions = create_sphn_image_dimensions_for_frame(context, indent=indent+2)
+    data_store.sphn_pixel_dimensions, data_store.sphn_image_dimensions = create_sphn_image_dimensions_for_frame(frame_number, context, indent=indent+2)
 
     if data_store.sphn_image_dimensions is not None:
         logger.debug(" "*(indent+0) + "SPHN ImageDimensions created and added to the data_store")
@@ -459,13 +460,15 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 #
 # Edwin 2026-12-09
 #
-def create_sphn_image_dimensions_for_frame(context: Context, indent: int=0) -> tuple[SPHNPixelDimensions|None, SPHNImageDimensions|None]:
+def create_sphn_image_dimensions_for_frame(frame_number: int, context: Context, indent: int=0) -> tuple[SPHNPixelDimensions|None, SPHNImageDimensions|None]:
     """
     Returns a tuple with a new SPHN PixelDimensions and a new SPHN ImageDimensions for the current frame
         (each None if no metadata is available), created from the values in the data_store:
         - Rows, Columns and SamplesPerPixel: instance level
         - PixelSpacing, SliceThickness and SpacingBetweenSlices: PerFrame, with Shared frame and instance level as fallbacks (per value)
+        - Number of slices: the stack of the frame (enhanced multi-frame), else NumberOfSlices (PET, NM), see docs/Pixel-and-Image-Dimensions.md
     Parameters:
+        - frame_number: The frame number (1-based index)
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
     """
@@ -520,6 +523,10 @@ def create_sphn_image_dimensions_for_frame(context: Context, indent: int=0) -> t
     sphn_quantity_slice_spacing = create_sphn_quantity_for_distance_in_mm(spacing_between_slices, context, indent=indent+2) \
         if spacing_between_slices is not None else None
 
+    number_of_slices = select_number_of_slices_for_frame(frame_number, context, indent=indent)
+    sphn_quantity_number_of_slices = create_sphn_quantity_for_number_of_items(number_of_slices, context, indent=indent+2) \
+        if number_of_slices is not None else None
+
     #
     # Create the SPHN ImageDimensions
     #
@@ -527,6 +534,7 @@ def create_sphn_image_dimensions_for_frame(context: Context, indent: int=0) -> t
     if sphn_pixel_dimensions is None \
         and sphn_quantity_rows is None \
         and sphn_quantity_columns is None \
+        and sphn_quantity_number_of_slices is None \
         and sphn_quantity_slice_spacing is None \
         and sphn_quantity_slice_thickness is None:
         # ToDo: Edwin, and sphn_quantity_samples_per_pixel is None: (not an SPHN property yet)
@@ -536,7 +544,7 @@ def create_sphn_image_dimensions_for_frame(context: Context, indent: int=0) -> t
         sphn_schema=data_store.sphn_schema,
         has_number_of_rows=sphn_quantity_rows,
         has_number_of_columns=sphn_quantity_columns,
-        has_number_of_slices=None,
+        has_number_of_slices=sphn_quantity_number_of_slices,
         has_slice_spacing=sphn_quantity_slice_spacing,
         has_slice_thickness=sphn_quantity_slice_thickness,
         has_pixel_dimensions=sphn_pixel_dimensions,

@@ -150,7 +150,8 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
     # Imaging Procedure Code list
     #
 
-    # DICOM Procedure Code Sequence tag is not implemented yet
+    # The DICOM ProcedureCodeSequence and RequestedProcedureCodeSequence are read by dicom_imaging_procedure_code_reader.py
+    # (via dw_instance_processor.py), and the SPHN ImagingProcedure code list is updated in dw_study_processor.py
 
     # -------------------------------------------------------------------------------------------------------------
 

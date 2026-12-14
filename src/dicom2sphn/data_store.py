@@ -197,6 +197,8 @@ class DataStore:
     instance_level_pixel_spacing: tuple[float,float]|None=None
     instance_level_slice_thickness: float|None=None
     instance_level_spacing_between_slices: float|None=None
+    instance_level_number_of_slices: int|None=None                                  # DICOM NumberOfSlices (PET, NM)
+    instance_level_stack_number_of_slices_per_frame: list[int|None]|None=None       # Enhanced multi-frame: number of slices of each frame's stack
 
     # Image dimension values: SharedFunctionalGroupsSequence > PixelMeasuresSequence (read once per instance by dicom_frame_reader.py)
     shared_frame_functional_groups_read: bool=False     # Set when the Shared functional group values (pixel measures, plane orientation) were read
@@ -588,6 +590,8 @@ class DataStore:
         self.instance_level_pixel_spacing = None
         self.instance_level_slice_thickness = None
         self.instance_level_spacing_between_slices = None
+        self.instance_level_number_of_slices = None
+        self.instance_level_stack_number_of_slices_per_frame = None
         self.shared_frame_functional_groups_read = False
         self.shared_frame_pixel_spacing = None
         self.shared_frame_slice_thickness = None

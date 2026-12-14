@@ -34,7 +34,7 @@ class SPHNImagingFrame(SPHNConcept):
     has_image_dimensions: SPHNImageDimensions|None=None                 # (0:1) SPHN ImageDimensions
     has_content_qualification: str|None=None                            # (0:1) SPHN ImagingFrame_contentQualification ValueSet member
     has_imaging_metric: SPHNImagingMetric|None=None                     # (0:1) SPHN ImagingMetric
-    has_anatomical_projection: SPHNAnatomicalProjection|None=None       # (0:1) SPHN AnatomicalProjection   # Not implemented
+    has_anatomical_projection: SPHNAnatomicalProjection|None=None       # (0:1) SPHN AnatomicalProjection   # See docs/Anatomical-Projection.md
     has_type_list: list[str]|None=None                                  # (0:n) SPHN ImagingFrame_type ValueSet member (list)
     has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)
     has_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None    # (0:n) SPHN DataCompressionAlgorithm (list)

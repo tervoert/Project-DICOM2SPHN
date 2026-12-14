@@ -23,7 +23,7 @@ An SPHN ImageDimensions has (each cardinality 0:1):
 |---|---|---|
 | *has number of rows* | SPHN Quantity, unit `{#}` | Rows (0028,0010) |
 | *has number of columns* | SPHN Quantity, unit `{#}` | Columns (0028,0011) |
-| *has number of slices* | SPHN Quantity, unit `{#}` | not filled (see [Not implemented](#not-implemented)) |
+| *has number of slices* | SPHN Quantity, unit `{#}` | the number of slices of the frame's stack (enhanced multi-frame), else Number of Slices (0054,0081) (PET, NM); see [Number of slices](#number-of-slices) |
 | *has slice thickness* | SPHN Quantity, unit `mm` | Slice Thickness (0018,0050) |
 | *has slice spacing* | SPHN Quantity, unit `mm` | Spacing Between Slices (0018,0088) |
 | *has pixel dimensions* | SPHN PixelDimensions | Pixel Spacing (0028,0030) |
@@ -45,6 +45,8 @@ The pydantic models are `SPHNImageDimensions` in [sphn_image_dimensions.py](../s
 | Pixel Spacing | (0028,0030) | yes (legacy single-frame) | Pixel Measures Sequence (0028,9110) |
 | Slice Thickness | (0018,0050) | yes (legacy single-frame) | Pixel Measures Sequence (0028,9110) |
 | Spacing Between Slices | (0018,0088) | yes (legacy single-frame) | Pixel Measures Sequence (0028,9110) |
+| Number of Slices | (0054,0081) | yes (PET, NM) | – |
+| Stack ID, In-Stack Position Number | (0020,9056), (0020,9057) | – | PerFrame: Frame Content Sequence (0020,9111) |
 
 * **Rows, Columns and Samples per Pixel** are always at the instance level (Image Pixel module): all frames of an instance have the same size.
 * **Pixel Spacing, Slice Thickness and Spacing Between Slices** are at the instance level in legacy single-frame instances (e.g. CT Image, MR Image). In enhanced multi-frame instances (e.g. Enhanced CT, Enhanced MR) they are in the Pixel Measures macro: the Pixel Measures Sequence in the item of the SharedFunctionalGroupsSequence (5200,9229) when they are the same for all frames, or in the frame's item of the PerFrameFunctionalGroupsSequence (5200,9230) when they differ per frame.
@@ -60,6 +62,7 @@ In `get_instance_metadata_from_dicom()` ([dicom_instance_reader.py](../src/dicom
 
 * Rows, Columns and Samples per Pixel are stored in `DataStore.instance_level_rows`, `instance_level_columns` and `instance_level_samples_per_pixel`;
 * `get_pixel_measures_from_dicom(dataset, "Instance level", ...)` reads Pixel Spacing, Slice Thickness and Spacing Between Slices from the instance dataset into `instance_level_pixel_spacing`, `instance_level_slice_thickness` and `instance_level_spacing_between_slices`.
+* `get_number_of_slices_from_dicom()` reads Number of Slices into `instance_level_number_of_slices`, and `get_stack_number_of_slices_per_frame_from_dicom()` the number of slices of each frame's stack into `instance_level_stack_number_of_slices_per_frame` (see [Number of slices](#number-of-slices)).
 
 ### Per frame
 
@@ -119,6 +122,14 @@ In [dicom_frame_reader.py](../src/dicom2sphn/dicom_frame_reader.py):
 | `select_first_available_value()` | The PerFrame → Shared → instance level fallback ([value_selection.py](../src/dicom2sphn/value_selection.py)) |
 | `create_sphn_image_dimensions_for_frame()` | Creates the SPHN PixelDimensions and ImageDimensions for the current frame |
 
+In [dicom_number_of_slices_reader.py](../src/dicom2sphn/dicom_number_of_slices_reader.py):
+
+| Function | Purpose |
+|---|---|
+| `get_number_of_slices_from_dicom()` | Reads Number of Slices (0054,0081) |
+| `get_stack_number_of_slices_per_frame_from_dicom()` | The number of slices of each frame's stack (enhanced multi-frame) |
+| `select_number_of_slices_for_frame()` | The stack value of the frame, else Number of Slices |
+
 
 ## Example
 
@@ -168,8 +179,18 @@ DICOM always gives these distances in mm, so the unit is fixed: the UCUM code `m
 In some IODs the sign of the Spacing Between Slices gives the stacking direction. SPHN stores a distance, so the absolute value is used. A value of 0 has no meaning and is ignored.
 
 
+## Number of slices
+
+An SPHN ImagingFrame is "a medical image slice or frame", so its number of slices is the number of slices of the volume (stack) the frame belongs to. It is filled from explicit DICOM attributes only:
+
+1. **Enhanced multi-frame instances** (Enhanced CT, MR, PET, ...): the frames are grouped in stacks by the Stack ID (0020,9056) in the PerFrame Frame Content Sequence, and numbered within the stack by the In-Stack Position Number (0020,9057), from 1. The number of slices of a frame is the highest In-Stack Position Number of the frames with the same Stack ID. This also holds when a stack has more than one temporal position (dynamic, multi-phase): the positions repeat for every time point. A frame without a stack gets the value of 2.
+2. **PET and NM**: Number of Slices (0054,0081), the number of slices in each separate volume of the series (PET Series module, NM Multi-frame module), at the instance level.
+
+The PerFrame functional groups are read once per instance; the frames of a stack all get the same value, so this does not make frames unique.
+
+Not filled for **legacy single-frame CT and MR** images: there, each slice is a separate instance, and the number of slices would have to be counted over the instances of the series. That count is wrong when a series has more than one stack (e.g. a 3-plane localizer, or several acquisitions in one series), and it is only known after the last instance.
+
 ## Not implemented
 
-* **Number of slices** (*has number of slices*) is not filled. In DICOM a slice is usually a separate instance (legacy) or a frame (enhanced), and the number of slices of a volume is not a single DICOM attribute.
 * **Imager Pixel Spacing** (0018,1164) and **Nominal Scanned Pixel Spacing** (0018,2010) of projection images (CR, DX, MG, XA) are not used. They give the spacing at the detector, not in the patient. The Pixel Spacing is used only when it is present.
 * **Samples per Pixel** is read, but not part of the SPHN schema, so it is not written to the output.
