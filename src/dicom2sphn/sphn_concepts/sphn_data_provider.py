@@ -1,5 +1,5 @@
 """
-sphn_data_provider.py: 
+sphn_data_provider.py:
     Part of the example dicom2sphn package.
     It contains the SPHNDataProvider class, which represents the SPHN DataProvider concept in the SPHN schema.
 """
@@ -26,8 +26,8 @@ class SPHNDataProvider(SPHNConcept):
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
-     
-   
+
+
     @model_validator(mode='after')
     def validate_sphn_data_provider_category_value_set_member(self) -> Self:
         if self.has_category is not None:
@@ -46,12 +46,12 @@ class SPHNDataProvider(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_category, 
-                    self.has_institution_code, 
+                    self.has_category,
+                    self.has_institution_code,
                     self.has_department
                 ) == (
-                    other.has_category, 
-                    other.has_institution_code, 
+                    other.has_category,
+                    other.has_institution_code,
                     other.has_department
                 )
 
@@ -88,12 +88,12 @@ class SPHNDataProvider(SPHNConcept):
     # - No content and no source_concept_id are provided
     #
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         json_dict = {
             "id": f"{self.id}"

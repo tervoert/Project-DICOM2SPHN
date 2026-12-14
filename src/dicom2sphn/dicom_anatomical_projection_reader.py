@@ -565,7 +565,7 @@ def get_image_orientation_from_dicom(dataset: Dataset, context: Context, indent:
         not isinstance(value[5], pydicom.valuerep.DSfloat):
         logger.warning(" "*(indent+0) + "DICOM ImageOrientationPatient tag has an unknown format")
         return None
-            
+
     # Try to convert DSfloat to float
     try:
         row_x_value = float(value[0])

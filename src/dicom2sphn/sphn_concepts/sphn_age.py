@@ -1,6 +1,6 @@
 """
-sphn_age.py: 
-    Part of the example dicom2sphn package. 
+sphn_age.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNAge class, which represents the SPHN Age concept in the SPHN schema.
 """
 from datetime import datetime
@@ -29,7 +29,7 @@ class SPHNAge(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -47,14 +47,14 @@ class SPHNAge(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_determination_datetime, 
-                    self.has_quantity, 
-                    self.has_subject_pseudo_identifier, 
+                    self.has_determination_datetime,
+                    self.has_quantity,
+                    self.has_subject_pseudo_identifier,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_determination_datetime, 
-                    other.has_quantity, 
-                    other.has_subject_pseudo_identifier, 
+                    other.has_determination_datetime,
+                    other.has_quantity,
+                    other.has_subject_pseudo_identifier,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -67,7 +67,7 @@ class SPHNAge(SPHNConcept):
     #
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -82,15 +82,15 @@ class SPHNAge(SPHNConcept):
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -115,7 +115,7 @@ class SPHNAge(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.Age.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

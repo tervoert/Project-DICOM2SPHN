@@ -41,7 +41,7 @@ from .tools import is_valid_string
 class DWInstanceProcessor:
 
     def __init__(self):
-        """ 
+        """
         Initializes the instance
         """
 
@@ -51,7 +51,7 @@ class DWInstanceProcessor:
 
     def process(self, instance_search_response_item_ds: Dataset, current_instance_number: int, context: Context, indent: int=0) -> None:
         """
-        Processes the Instance level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using 
+        Processes the Instance level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using
         the DICOMweb API and collecting the metadata related to the SPHN ImagingFrame and its related SPHN concepts.
         """
 
@@ -104,7 +104,7 @@ class DWInstanceProcessor:
             sop_class_uid_name = UID(sop_class_uid).name
         else:
             sop_class_uid_name = None
-            
+
         if sop_class_uid is not None and sop_class_uid_name is not None:
             data_store.sop_class_uid = sop_class_uid
             data_store.sop_class_uid_name = sop_class_uid_name
@@ -114,7 +114,7 @@ class DWInstanceProcessor:
             data_store.increment_dicom_instances_skipped_counter()
             return
 
-        # 
+        #
         # NumberOfFrames
         #
 
@@ -129,7 +129,7 @@ class DWInstanceProcessor:
         else:
             logger.debug(" "*(indent+4) + "NumberOfFrames not defined")
 
-        # 
+        #
         # Done
         #
         logger.debug(" "*(indent+2) + "Done  collecting DICOM metadata from instance_search_response")
@@ -161,11 +161,11 @@ class DWInstanceProcessor:
             return
 
         # -------------------------------------------------------------------------------------------------------------
-        # Get the entire DICOM header (metadata) belonging to the DICOM SOP Instance 
+        # Get the entire DICOM header (metadata) belonging to the DICOM SOP Instance
         # from the DICOMweb server (WADO-RS RetrieveMetadata)
         # -------------------------------------------------------------------------------------------------------------
 
-        logger.debug(" "*(indent+2) + "Start querying DICOMweb server for the metadata of this DICOM Instance" + 
+        logger.debug(" "*(indent+2) + "Start querying DICOMweb server for the metadata of this DICOM Instance" +
                      " related to the DICOM Series and DICOM Study"
         )
         start_time_t99 = time.perf_counter()
@@ -177,9 +177,9 @@ class DWInstanceProcessor:
             series_instance_uid=data_store.series_instance_uid,
             sop_instance_uid=data_store.sop_instance_uid
         )
-        
+
         stop_time_t99 = time.perf_counter()
-        logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for the metadata of this DICOM Instance" + 
+        logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for the metadata of this DICOM Instance" +
                      " related to the DICOM Series and DICOM Study" +
                      f" in '{stop_time_t99 - start_time_t99:.6f}' seconds" +
                      f" ({timedelta(seconds=(stop_time_t99 - start_time_t99))!s})"
@@ -197,7 +197,7 @@ class DWInstanceProcessor:
 
         # Converting JSON to DICOM Dataset
         instance_ds = Dataset.from_json(instance_metadata_json)
-        
+
         # Store the data in the data_store
         data_store.instance_ds = instance_ds
 
@@ -275,7 +275,7 @@ class DWInstanceProcessor:
         # -------------------------------------------------------------------------------------------------------------
         # Creating the SPHN ImagingSeries (if it does not exist yet)
         # -------------------------------------------------------------------------------------------------------------
-        
+
         if data_store.sphn_imaging_series is None:
 
             logger.debug(" "*(indent+2) + "Start creating the SPHN ImagingSeries")
@@ -427,7 +427,7 @@ class DWInstanceProcessor:
         # Getting number of frames again, but now from the entire DICOM Instance metadata
         # -------------------------------------------------------------------------------------------------------------
 
-        # 
+        #
         # NumberOfFrames
         #
 
@@ -486,7 +486,7 @@ class DWInstanceProcessor:
         # For every DICOM Frame
         # -------------------------------------------------------------------------------------------------------------
 
-        for current_frame_number, current_frame_index in enumerate(range(data_store.number_of_frames_in_instance), start=1):
+        for current_frame_number in range(1, data_store.number_of_frames_in_instance + 1):
 
             logger.debug(" "*(indent+2) + f"Start processing DICOM Frame number: '{current_frame_number}'" +
                         f" of '{data_store.number_of_frames_in_instance}'"
@@ -528,13 +528,13 @@ class DWInstanceProcessor:
                     assert isinstance(data_store.sphn_imaging_series.has_imaging_frame_list, list)
 
                     # Add if not similar to a previous SPHN ImagingFrame in the list (to avoid duplicates)
-                    if context.add_only_unique_sphn_imaging_frames == False \
+                    if not context.add_only_unique_sphn_imaging_frames \
                         or data_store.sphn_imaging_frame not in data_store.sphn_imaging_series.has_imaging_frame_list:
                         data_store.sphn_imaging_series.has_imaging_frame_list.append(data_store.sphn_imaging_frame)
                         logger.debug(" "*(indent+2) + "Added the SPHN ImagingFrame to the SPHN ImagingSeries in the data_store")
                         data_store.increment_sphn_imaging_frames_added_to_sphn_imaging_series_counter()
                     else:
-                        logger.debug(" "*(indent+2) + "SPHN ImagingFrame not added to the SPHN ImagingSeries" + 
+                        logger.debug(" "*(indent+2) + "SPHN ImagingFrame not added to the SPHN ImagingSeries" +
                                     " in the data_store as a similar SPHN ImagingFrame already existed." +
                                     f" Frame number: '{current_frame_number}' of '{data_store.number_of_frames_in_instance}'" +
                                     f" in instance number : '{data_store.current_instance_number}'" +
@@ -543,7 +543,7 @@ class DWInstanceProcessor:
                         )
 
             else:
-                logger.debug(" "*(indent+2) + "SPHN ImagingFrame not added to the SPHN ImagingSeries" + 
+                logger.debug(" "*(indent+2) + "SPHN ImagingFrame not added to the SPHN ImagingSeries" +
                             " in the data_store as the SPHN ImagingFrame was not created." +
                             f" Frame number: '{current_frame_number}' of '{data_store.number_of_frames_in_instance}'" +
                             f" in instance number : '{data_store.current_instance_number}'" +
@@ -557,7 +557,7 @@ class DWInstanceProcessor:
             data_store.reset_imaging_frame_level()
 
             stop_time_t2 = time.perf_counter()
-            logger.debug(" "*(indent+2) + f"Done  processing DICOM frame number: '{current_frame_number}'" + 
+            logger.debug(" "*(indent+2) + f"Done  processing DICOM frame number: '{current_frame_number}'" +
                         f" of '{data_store.number_of_frames_in_instance}'" +
                         f" in instance number : '{data_store.current_instance_number}'" +
                         f" in series number : '{data_store.current_series_number}'" +
@@ -596,9 +596,9 @@ class DWInstanceProcessor:
         Returns the value corresponding to the value of the DICOM SOPInstanceUID tag
           - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
 
-        Note: The DICOM SOPInstanceUID tag is part of the DICOMweb API "Instance Resource Search 
+        Note: The DICOM SOPInstanceUID tag is part of the DICOMweb API "Instance Resource Search
               Response Payload". It's type is '[U]nique and Required'
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-5
         """
 
@@ -623,20 +623,20 @@ class DWInstanceProcessor:
 
         # Get the value
         value = data_element.value
-            
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-            
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.warning(" "*(indent+0) + "DICOM SOPInstanceUID tag value was not provided")
             return None
 
-        # It should be a single-valued tag, a string            
+        # It should be a single-valued tag, a string
         if value_multiplicity != 1 or not isinstance(value, str):
             logger.warning(" "*(indent+0) + "DICOM SOPInstanceUID tag has an unknown format")
             return None
-            
+
         # Remove whitespace
         sop_instance_uid_str = value.strip()
 
@@ -655,9 +655,9 @@ class DWInstanceProcessor:
         Returns the value corresponding to the value of the DICOM SOPClassUID tag
           - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
 
-        Note: The DICOM SOPClassUID tag is part of the DICOMweb API "Instance Resource Search 
+        Note: The DICOM SOPClassUID tag is part of the DICOMweb API "Instance Resource Search
               Response Payload". It's type is '[R]equired'
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-5
         """
 
@@ -682,20 +682,20 @@ class DWInstanceProcessor:
 
         # Get the value
         value = data_element.value
-            
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-            
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.warning(" "*(indent+0) + "DICOM SOPClassUID tag value was not provided")
             return None
 
-        # It should be a single-valued tag, a string            
+        # It should be a single-valued tag, a string
         if value_multiplicity != 1 or not isinstance(value, str):
             logger.warning(" "*(indent+0) + "DICOM SOPClassUID tag has an unknown format")
             return None
-            
+
         # Remove whitespace
         sop_class_uid_str = value.strip()
 
@@ -705,8 +705,8 @@ class DWInstanceProcessor:
             return None
 
         return sop_class_uid_str
-    
-    # 
+
+    #
     # Edwin - 2026-07-24
     #
     def get_number_of_frames_from_dicomweb_response(self, dataset: Dataset, context: Context, indent: int=0) -> int|None:
@@ -714,9 +714,9 @@ class DWInstanceProcessor:
         Returns the value corresponding to the value of the DICOM NumberOfFrames tag
           - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
 
-        Note: The DICOM NumberOfFrames tag is part of the DICOMweb API "Instance Resource Search 
+        Note: The DICOM NumberOfFrames tag is part of the DICOMweb API "Instance Resource Search
               Response Payload". It's type is '[C]onditional' "Shall be present if known"
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-5
         """
 
@@ -735,7 +735,7 @@ class DWInstanceProcessor:
         logger = context.logger
 
         if "NumberOfFrames" not in dataset:
-            logger.debug(" "*(indent+0) + "DICOM NumberOfFrames tag was not found")  
+            logger.debug(" "*(indent+0) + "DICOM NumberOfFrames tag was not found")
             return None
 
         # Get the DataElement
@@ -743,20 +743,20 @@ class DWInstanceProcessor:
 
         # Get the value
         value = data_element.value
-        
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-        
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.warning(" "*(indent+0) + "DICOM NumberOfFrames tag value was not provided")
             return None
-        
+
         # It should be a single-valued tag, an integer
         if value_multiplicity != 1 or not isinstance(value, pydicom.valuerep.IS):
             logger.warning(" "*(indent+0) + "DICOM NumberOfFrames tag has an unknown format")
             return None
-        
+
         # Try to convert IS to int
         try:
             number_of_frames = int(value)

@@ -85,7 +85,6 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     logger = context.logger
     data_store = context.data_store
-    sphn_schema = data_store.sphn_schema
 
     # -------------------------------------------------------------------------------------------------------------
 
@@ -132,7 +131,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     if data_store.acquisition_start_datetime is None:
 
         acquisition_datetime_str = get_acquisition_datetime_from_dicom(dataset, context, indent=indent+2)
-        
+
         if acquisition_datetime_str is not None:
 
             assert isinstance(acquisition_datetime_str, str)
@@ -153,15 +152,15 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
         else:
             logger.debug(" "*(indent+0) + "AcquisitionDateTime not found")
 
-    # 
+    #
     # AcquisitionDate and AcquisitionTime
     #
-    
+
     if data_store.acquisition_start_datetime is None:
 
         # Date
         acquisition_date = get_acquisition_date_from_dicom(dataset, context, indent=indent+2)
-        
+
         if acquisition_date is not None:
             assert isinstance(acquisition_date, str)
             logger.debug(" "*(indent+0) + f"AcquisitionDate string from DICOM: '{acquisition_date}'")
@@ -170,7 +169,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
         # Time
         acquisition_time = get_acquisition_time_from_dicom(dataset, context, indent=indent+2)
-        
+
         if acquisition_time is not None:
             assert isinstance(acquisition_time, str)
             logger.debug(" "*(indent+0) + f"AcquisitionTime string from DICOM: '{acquisition_time}'")
@@ -184,7 +183,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
             # Combine the AcquisitionDate and AcquisitionTime strings into a single complete DICOM datetime (DT) object
             # - acquisition datetime is completed by filling in missing components for Month, Day, Hour, Minute, Second
             acquisition_start_datetime_obj = combine_dicom_date_and_time(acquisition_date, acquisition_time, dicom_timezone, logger, indent=indent+2)
-        
+
         elif acquisition_date and not acquisition_time:
 
             # Combine the AcquisitionDate and a missing or empty AcquisitionTime strings into a single complete DICOM datetime (DT) object
@@ -192,7 +191,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
             acquisition_start_datetime_obj = combine_dicom_date_and_time(acquisition_date, "", dicom_timezone, logger, indent=indent+2)
         else:
             logger.debug(" "*(indent+0) + "Could not combine AcquisitionDate and AcquisitionTime: Acquisition Date not defined")
-        
+
         if acquisition_start_datetime_obj is not None:
             # Set the acquisition start datetime in the data store
             data_store.acquisition_start_datetime = acquisition_start_datetime_obj
@@ -319,40 +318,40 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # LossyImageCompression
     #
 
-    has_lossy_compression = get_lossy_image_compression_from_dicom(dataset, context, indent=indent+2) 
+    has_lossy_compression = get_lossy_image_compression_from_dicom(dataset, context, indent=indent+2)
 
     if has_lossy_compression is not None:
         logger.debug(" "*(indent+0) + f"LossyImageCompression: '{has_lossy_compression}'")
     else:
         logger.debug(" "*(indent+0) + "LossyImageCompression not found")
 
-    # 
+    #
     # LossyImageCompressionMethod
     #
 
-    lossy_compression_method_list = get_lossy_image_compression_method_list_from_dicom(dataset, context, indent=indent+2) 
+    lossy_compression_method_list = get_lossy_image_compression_method_list_from_dicom(dataset, context, indent=indent+2)
 
     if lossy_compression_method_list is not None:
         logger.debug(" "*(indent+0) + f"LossyImageCompressionMethod list: '{lossy_compression_method_list}'")
     else:
         logger.debug(" "*(indent+0) + "LossyImageCompressionMethod not found")
 
-    # 
+    #
     # LossyImageCompressionRatio
     #
 
-    lossy_compression_ratio_list = get_lossy_image_compression_ratio_list_from_dicom(dataset, context, indent=indent+2) 
+    lossy_compression_ratio_list = get_lossy_image_compression_ratio_list_from_dicom(dataset, context, indent=indent+2)
 
     if lossy_compression_ratio_list is not None:
         logger.debug(" "*(indent+0) + f"LossyImageCompressionRatio list: '{lossy_compression_ratio_list}'")
     else:
         logger.debug(" "*(indent+0) + "LossyImageCompressionRatio not found")
 
-    # 
+    #
     # Convert LossyImageCompression data to a list of SPHN DataCompressionAlgorithm
     #
 
@@ -382,7 +381,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # ContentQualification
     #
 
@@ -399,7 +398,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # Image Position (Patient)
     #
 
@@ -407,7 +406,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     #   Not available in CR, DX
     #   Available in CT, MR, PT, enhanced CT, enhanced MR, enhanced PT
 
-    image_position = get_image_position_from_dicom(dataset, context, indent=indent+2) 
+    image_position = get_image_position_from_dicom(dataset, context, indent=indent+2)
 
     if image_position is not None:
 
@@ -420,7 +419,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     else:
         logger.debug(" "*(indent+0) + "ImagePositionPatient not found")
 
-    # 
+    #
     # Image Orientation (Patient)
     #
 
@@ -434,7 +433,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     data_store.instance_level_image_orientation = image_orientation
 
     if image_orientation is not None:
-    
+
         # Create NumPy arrays
         image_orientation_row_np = np.array([image_orientation[0][0], image_orientation[0][1], image_orientation[0][2]])
         image_orientation_column_np = np.array([image_orientation[1][0], image_orientation[1][1], image_orientation[1][2]])
@@ -446,7 +445,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     else:
         logger.debug(" "*(indent+0) + "ImageOrientationPatient not defined")
 
-    # 
+    #
     # Calculate the Normal and slice location to be able to sort the image slices in a 3D image volume
     #
 
@@ -455,7 +454,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     slice_location = None
 
     if image_position is not None and image_orientation is not None:
-        
+
         # Check
         assert isinstance(image_position_np, np.ndarray)
         assert isinstance(image_orientation_row_np, np.ndarray)
@@ -464,7 +463,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
         # Caluculate the normal to the imaging plane
         image_orientation_normal_np = np.cross(image_orientation_row_np, image_orientation_column_np)
 
-        # Calculate the projection. The projection gives the ‘distance’ of each slice along the normal imaging axis. Also known as the slice location
+        # Calculate the projection. The projection gives the 'distance' of each slice along the normal imaging axis. Also known as the slice location
         slice_location = np.dot(image_position_np, image_orientation_normal_np)
 
         logger.debug(" "*(indent+0) + f"SliceLocation (calculated): '{slice_location}'")
@@ -613,7 +612,7 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
     #
     # Contrast/Bolus
     #
-    
+
     # Only for CT, X-rax, MR images , etc.
     if dataset.get("Modality", None) in ["CT", "MR", "XA", "RF", "US", "MG", "RTIMAGE",     # Both Legacy and Enhanced Module
                                          "CR", "DX", "IO", "ES", "GM", "XC", "OT", "SC",    # Only Legacy Module (SC only multi-frame)
@@ -745,7 +744,7 @@ def create_sphn_quantity_for_number_of_items(number_of_items: int, context: Cont
     # Set unit using UCUM annotation
     unit_code = ("UCUM", "cblnbcbr", "{#}") # SPHN UCUM unit code, label: "{#}", comment: "number"
 
-    sphn_code = SPHNCode( 
+    sphn_code = SPHNCode(
         sphn_schema = sphn_schema,
         has_coding_system_and_version = unit_code[0],
         has_identifier = unit_code[1],
@@ -784,7 +783,7 @@ def create_sphn_quantity_for_distance_in_mm(distance: float, context: Context, i
     # Set unit using UCUM annotation
     unit_code = ("UCUM", "mm", "mm") # SPHN UCUM unit code, label: "mm", comment: "millimeters"
 
-    sphn_code = SPHNCode( 
+    sphn_code = SPHNCode(
         sphn_schema = sphn_schema,
         has_coding_system_and_version = unit_code[0],
         has_identifier = unit_code[1],
@@ -841,7 +840,7 @@ def get_acquisition_date_from_dicom(dataset: Dataset, context: Context, indent: 
     aq_date = dataset.get("AcquisitionDate", None)
 
     if aq_date is None:
-        logger.debug(" "*(indent+0) + "DICOM AcquisitionDate tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM AcquisitionDate tag was not found or empty")
         return None
 
     # Convert a possible DICOM DA object to a string representation
@@ -883,7 +882,7 @@ def get_acquisition_time_from_dicom(dataset: Dataset, context: Context, indent: 
     aq_time = dataset.get("AcquisitionTime", None)
 
     if aq_time is None:
-        logger.debug(" "*(indent+0) + "DICOM AcquisitionTime tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM AcquisitionTime tag was not found or empty")
         return None
 
     # Convert a possible DICOM TM object to a string representation
@@ -930,7 +929,7 @@ def get_acquisition_datetime_from_dicom(dataset: Dataset, context: Context, inde
     dt_obj = dataset.get("AcquisitionDateTime", None)
 
     if dt_obj is None:
-        logger.debug(" "*(indent+0) + "DICOM AcquisitionDateTime tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM AcquisitionDateTime tag was not found or empty")
         return None
 
     # Convert a possible DICOM DT object to a string representation
@@ -1025,7 +1024,7 @@ def get_pixel_spacing_from_dicom(dataset: Dataset, context: Context, indent: int
     except (ValueError, TypeError):
         logger.warning(" "*(indent+0) + "DICOM PixelSpacing values could not be converted to float values")
         return None
-    
+
     if pixel_spacing[0] < 0.0 or pixel_spacing[1] < 0.0:
         logger.warning(" "*(indent+0) + f"DICOM PixelSpacing values: '{pixel_spacing}' are likely not valid")
         return None
@@ -1138,7 +1137,7 @@ def get_spacing_between_slices_from_dicom(dataset: Dataset, context: Context, in
         - indent: The indentation level for logging (default is 0)
     """
 
-    # Tag:                  (0018,0088) 
+    # Tag:                  (0018,0088)
     # Keyword:              SpacingBetweenSlices
     # Value Representation: Decimal String (DS)
     # Type:	                Optional (3)
@@ -1153,13 +1152,13 @@ def get_spacing_between_slices_from_dicom(dataset: Dataset, context: Context, in
 
     value = dataset.get("SpacingBetweenSlices", None)
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SpacingBetweenSlices tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM SpacingBetweenSlices tag was not found or empty")
         return None
-    
+
     if not isinstance(value, pydicom.valuerep.DSfloat):
         logger.warning(" "*(indent+0) + "DICOM SpacingBetweenSlices tag has an unknown format")
         return None
-    
+
     # Try to convert DSfloat to float
     try:
         spacing_between_slices = float(value)
@@ -1193,7 +1192,7 @@ def get_slice_thickness_from_dicom(dataset: Dataset, context: Context, indent: i
         - indent: The indentation level for logging (default is 0)
     """
 
-    # Tag:                  (0018,0050) 
+    # Tag:                  (0018,0050)
     # Keyword:              SliceThickness
     # Value Representation: Decimal String (DS)
     # Type:	                Required, Empty if Unknown (2)
@@ -1212,13 +1211,13 @@ def get_slice_thickness_from_dicom(dataset: Dataset, context: Context, indent: i
 
     value = dataset.get("SliceThickness", None)
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SliceThickness tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM SliceThickness tag was not found or empty")
         return None
 
     if not isinstance(value, pydicom.valuerep.DSfloat):
         logger.warning(" "*(indent+0) + "DICOM SliceThickness tag has an unknown format")
         return None
-    
+
     # Try to convert DSfloat to float
     try:
         slice_thickness = float(value)
@@ -1263,13 +1262,13 @@ def get_samples_per_pixel_from_dicom(dataset: Dataset, context: Context, indent:
 
     value = dataset.get("SamplesPerPixel", None)
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SamplesPerPixel tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM SamplesPerPixel tag was not found or empty")
         return None
 
     if not isinstance(value, int):
         logger.warning(" "*(indent+0) + "DICOM SamplesPerPixel tag has an unknown format")
         return None
-            
+
     # Should already be int
     samples_per_pixel = value
 
@@ -1329,7 +1328,7 @@ def get_lossy_image_compression_from_dicom(dataset: Dataset, context: Context, i
     if has_lossy_image_compression is None:
         logger.warning(" "*(indent+0) + f"DICOM LossyImageCompression tag value: '{lossy_image_compression_code}' could not be converted to a corresponding boolean value")
         return None
-    
+
     # Check conversion is ok
     assert isinstance(has_lossy_image_compression, bool)
 
@@ -1378,7 +1377,7 @@ def get_lossy_image_compression_method_list_from_dicom(dataset: Dataset, context
 
             if not isinstance(value_item, str):
                 logger.warning(" "*(indent+0) + "DICOM LossyImageCompressionMethod tag value-item has an unknown format")
-                
+
                 # Add None to the list, to keep the same order
                 method_str_list.append(None)
                 continue
@@ -1389,7 +1388,7 @@ def get_lossy_image_compression_method_list_from_dicom(dataset: Dataset, context
             # Check if value is not empty
             if len(compression_method) == 0:
                 logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionMethod tag value-item contains only whitespace")
-                
+
                 # Add None to the list, to keep the same order
                 method_str_list.append(None)
                 continue
@@ -1407,7 +1406,7 @@ def get_lossy_image_compression_method_list_from_dicom(dataset: Dataset, context
         if len(compression_method) == 0:
             logger.debug(" "*(indent+0) + "DICOM LossyImageCompressionMethod tag value contains only whitespace")
             return None
-        
+
         # Add as single item to the list
         method_str_list=[compression_method]
 
@@ -1457,10 +1456,10 @@ def get_lossy_image_compression_ratio_list_from_dicom(dataset: Dataset, context:
 
         # For each value in the multi-value list
         for value_item in value:
-            
+
             if not isinstance(value_item, pydicom.valuerep.DSfloat):
                 logger.warning(" "*(indent+0) + "DICOM LossyImageCompressionRatio tag value-item has an unknown format")
-                
+
                 # Add None to the list, to keep the same order
                 ratio_float_list.append(None)
                 continue
@@ -1501,13 +1500,13 @@ def get_lossy_image_compression_ratio_list_from_dicom(dataset: Dataset, context:
 # Edwin 2026-08-01
 #
 def convert_to_data_compression_algorithm_list(
-        has_lossy_compression: bool|None, 
-        lossy_compression_method_list: list|None, 
+        has_lossy_compression: bool|None,
+        lossy_compression_method_list: list|None,
         lossy_compression_ratio_list: list|None,
         context: Context,
         indent: int=0
     ) -> list[SPHNDataCompressionAlgorithm]|None:
-    
+
     """
     Returns a list with unique SPHN DataCompressionAlgorithm instances corresponding to the values of the DICOM LossyImageCompression, LossyImageCompressionMethod and LossyImageCompressionRatio tags
     Parameters:
@@ -1597,7 +1596,7 @@ def convert_to_data_compression_algorithm_list(
 
                 if ratio > 0.00:
 
-                    sphn_code_ratio = SPHNCode( 
+                    sphn_code_ratio = SPHNCode(
                         sphn_schema = sphn_schema,
                         has_identifier = "cblratiocbr",  # SPHN UCUM unit code, label: "{ratio}", comment: "ratio"
                         has_coding_system_and_version = "UCUM"
@@ -1654,7 +1653,7 @@ def convert_to_data_compression_algorithm_list(
 #
 def get_content_qualification_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> SPHN_ImageFrame_content_qualification_ValueSet_Member | None:
     """
-    Returns the SPHN ImagingSeries_contentQualification ValueSet member corresponding to 
+    Returns the SPHN ImagingSeries_contentQualification ValueSet member corresponding to
         the value of the DICOM ContentQualification tag
     Parameters:
         - dataset: The DICOM Dataset (DICOM header) that contains DICOM DataElements (tags)
@@ -1700,7 +1699,7 @@ def get_content_qualification_from_dicom(dataset: Dataset, context: Context, ind
     if content_qualification_valueset_member is None:
         logger.warning(" "*(indent+0) + f"DICOM ContentQualification tag value: '{content_qualification_str}' could not be converted to a corresponding SPHN ImagingSeries_contentQualification ValueSet member")
         return None
-    
+
     # Check conversion is ok
     assert is_valid_string(content_qualification_valueset_member)
     assert sphn_schema is not None
@@ -1754,7 +1753,7 @@ def get_image_position_from_dicom(dataset: Dataset, context: Context, indent: in
         not isinstance(value[2], pydicom.valuerep.DSfloat):
         logger.warning(" "*(indent+0) + "DICOM ImagePositionPatient tag has an unknown format")
         return None
-            
+
     # Try to convert DSfloat to float
     try:
         x_value = float(value[0])

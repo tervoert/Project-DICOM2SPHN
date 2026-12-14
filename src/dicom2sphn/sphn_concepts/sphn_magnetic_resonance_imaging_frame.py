@@ -1,5 +1,5 @@
 """
-sphn_magnetic_resonance_imaging_frame.py: 
+sphn_magnetic_resonance_imaging_frame.py:
     Part of the example dicom2sphn package.
     It contains the SPHNMagneticResonanceImagingFrame class, which represents the SPHN Magnetic Resonance Imaging Frame concept in the SPHN schema.
 """
@@ -70,7 +70,7 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
                 raise TypeError("One or more items in SPHN 'has_synchronization' list are not SPHN Synchronization instances")
         return value
 
-    @field_validator('has_body_site_list', mode='after')  
+    @field_validator('has_body_site_list', mode='after')
     @classmethod
     def validate_body_site_list(cls, value: list[SPHNBodySite]|None, info: ValidationInfo) -> list[SPHNBodySite]|None:
         if value is not None:
@@ -80,7 +80,7 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
                 raise TypeError("One or more items in SPHN 'has_body_site' list are not SPHN BodySite instances")
         return value
 
-    @field_validator('has_algorithm_list', mode='after')  
+    @field_validator('has_algorithm_list', mode='after')
     @classmethod
     def validate_algorithm_list(cls, value: list[SPHNDataCompressionAlgorithm]|None, info: ValidationInfo) -> list[SPHNDataCompressionAlgorithm]|None:
         if value is not None:
@@ -119,9 +119,9 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_start_datetime, 
-                    self.has_end_datetime, 
-                    self.has_content_qualification, 
+                    self.has_start_datetime,
+                    self.has_end_datetime,
+                    self.has_content_qualification,
                     self.has_image_dimensions,
                     self.has_imaging_metric,
                     self.has_anatomical_projection,
@@ -132,10 +132,10 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
                     UnorderedList(self.has_body_site_list),
                     UnorderedList(self.has_algorithm_list)
                 ) == (
-                    other.has_start_datetime, 
-                    other.has_end_datetime, 
-                    other.has_content_qualification, 
-                    other.has_image_dimensions, 
+                    other.has_start_datetime,
+                    other.has_end_datetime,
+                    other.has_content_qualification,
+                    other.has_image_dimensions,
                     other.has_imaging_metric,
                     other.has_anatomical_projection,
                     other.has_contrast_agent_administration_event,
@@ -154,7 +154,7 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
     # Edwin 2026-08-05
     # (Not used)
     def add_image_type(self, image_type: str) -> None:
-        """ 
+        """
         Adds the type to the list
         """
         # Checks
@@ -172,7 +172,7 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_body_site(self, body_site: SPHNBodySite) -> None:
-        """ 
+        """
         Adds the body_site to the list
         """
         # Checks
@@ -189,7 +189,7 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_data_compression_algorithm(self, data_compression_algorithm: SPHNDataCompressionAlgorithm) -> None:
-        """ 
+        """
         Adds the data_compression_algorithm to the list
         """
         # Checks
@@ -207,13 +207,13 @@ class SPHNMagneticResonanceImagingFrame(SPHNImagingFrame):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

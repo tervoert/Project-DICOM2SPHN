@@ -1,6 +1,6 @@
 """
 sphn_drug_administration_event.py:
-    Part of the example dicom2sphn package. 
+    Part of the example dicom2sphn package.
     It contains the SPHNDrugAdministrationEvent class, which represents the SPHN Drug Administration Event concept in the SPHN schema.
 """
 
@@ -36,12 +36,12 @@ class SPHNDrugAdministrationEvent(SPHNConcept):
     has_subject_pseudo_identifier: SPHNSubjectPseudoIdentifier          # (1:1) SPHN Subject Pseudo Identifier
     has_administrative_case: SPHNAdministrativeCase|None=None           # (0:1) SPHN Administrative Case
     has_source_system_list: list[SPHNSourceSystem]                      # (1:n) SPHN SourceSystem (list)
-    
+
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -59,26 +59,26 @@ class SPHNDrugAdministrationEvent(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_start_datetime, 
-                    self.has_end_datetime, 
-                    self.has_drug, 
-                    self.has_administration_route_code, 
-                    self.has_reason_to_stop_code, 
-                    self.has_duration, 
-                    self.has_time_pattern, 
-                    self.has_subject_pseudo_identifier, 
-                    self.has_administrative_case, 
+                    self.has_start_datetime,
+                    self.has_end_datetime,
+                    self.has_drug,
+                    self.has_administration_route_code,
+                    self.has_reason_to_stop_code,
+                    self.has_duration,
+                    self.has_time_pattern,
+                    self.has_subject_pseudo_identifier,
+                    self.has_administrative_case,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_start_datetime, 
-                    other.has_end_datetime, 
-                    other.has_drug, 
-                    other.has_administration_route_code, 
-                    other.has_reason_to_stop_code, 
-                    other.has_duration, 
-                    other.has_time_pattern, 
-                    other.has_subject_pseudo_identifier, 
-                    other.has_administrative_case, 
+                    other.has_start_datetime,
+                    other.has_end_datetime,
+                    other.has_drug,
+                    other.has_administration_route_code,
+                    other.has_reason_to_stop_code,
+                    other.has_duration,
+                    other.has_time_pattern,
+                    other.has_subject_pseudo_identifier,
+                    other.has_administrative_case,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -90,7 +90,7 @@ class SPHNDrugAdministrationEvent(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -99,21 +99,21 @@ class SPHNDrugAdministrationEvent(SPHNConcept):
         if source_system not in self.has_source_system_list:
             self.has_source_system_list.append(source_system)
 
-    
+
     #
     # Edwin 2026-08-013
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -156,7 +156,7 @@ class SPHNDrugAdministrationEvent(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.DrugAdministrationEvent.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

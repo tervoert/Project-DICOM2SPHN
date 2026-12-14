@@ -1,6 +1,6 @@
 """
-sphn_hash.py: 
-    Part of the example dicom2sphn package. 
+sphn_hash.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNHash class, which represents the SPHN Hash concept in the SPHN schema.
 """
 
@@ -23,7 +23,7 @@ class SPHNHash(SPHNConcept):
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
-     
+
     @field_validator('has_string_value', mode='after')
     @classmethod
     def validate_string(cls, value: str) -> str:
@@ -64,13 +64,13 @@ class SPHNHash(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

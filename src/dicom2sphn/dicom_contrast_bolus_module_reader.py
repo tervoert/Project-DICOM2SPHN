@@ -555,7 +555,7 @@ def process_legacy_contrast_flow_profile(dataset: Dataset, context: Context, ind
 
     sphn_flow_profile_interval_list: list[SPHNFlowProfileInterval] = []
 
-    for flow_rate, flow_duration in zip(flow_rate_list, flow_duration_list):
+    for flow_rate, flow_duration in zip(flow_rate_list, flow_duration_list, strict=True):
 
         sphn_flow_profile_interval = create_sphn_flow_profile_interval(
             start_datetime=None,
@@ -965,9 +965,9 @@ def process_contrast_bolus_agent_dict(contrast_agent_dict: dict, context: Contex
 
     logger = context.logger
 
-    agent_name = contrast_agent_dict.get("agent", None)
-    concentration = contrast_agent_dict.get("concentration", None)
-    dose_dict = contrast_agent_dict.get("dose", None) or {}
+    agent_name = contrast_agent_dict.get("agent")
+    concentration = contrast_agent_dict.get("concentration")
+    dose_dict = contrast_agent_dict.get("dose") or {}
     dose_value = dose_dict.get("value", None)
     dose_unit = dose_dict.get("unit", None)
 
@@ -1331,7 +1331,7 @@ def process_coded_item(
 
     # Map the DICOM code to the SPHN compatible code
     # (the designators in the contrast agent and route mappings are upper case, and older DICOM data may use "SNM3" instead of "SRT")
-    result = mapping.get((get_lookup_coding_scheme_designator(coding_scheme_designator.upper()), code_value), None)
+    result = mapping.get((get_lookup_coding_scheme_designator(coding_scheme_designator.upper()), code_value))
 
     if result is None:
         logger.warning(" "*(indent+0) + f"DICOM {sequence_name} item code '{(coding_scheme_designator, code_value, code_descr)}' could not be mapped to a known code")

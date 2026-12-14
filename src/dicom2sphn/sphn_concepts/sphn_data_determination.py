@@ -1,5 +1,5 @@
 """
-sphn_data_determination.py: 
+sphn_data_determination.py:
     Part of the example dicom2sphn package.
     It contains the SPHNDataDetermination class, which represents the SPHN DataDetermination concept in the SPHN schema.
 """
@@ -45,13 +45,13 @@ class SPHNDataDetermination(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

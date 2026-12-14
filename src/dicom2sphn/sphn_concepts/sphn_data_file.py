@@ -1,5 +1,5 @@
 """
-sphn_data_file.py: 
+sphn_data_file.py:
     Part of the example dicom2sphn package.
     It contains the SPHNDataFile class, which represents the SPHN DataFile concept in the SPHN schema.
 """
@@ -27,7 +27,7 @@ from .sphn_subject_pseudo_identifier import SPHNSubjectPseudoIdentifier
 #
 class SPHNDataFile(SPHNConcept):
 
-    has_name: str|None=None                                                             # (0:1) xsd:string 
+    has_name: str|None=None                                                             # (0:1) xsd:string
     has_encoding: str|None=None                                                         # (0:1) SPHN Data_File_Encoding ValueSet member
     has_uniform_resource_identifier: str|None=None                                      # (0:1) xsd:string
     has_creation_datetime: datetime|None=None                                          # (0:1) xsd:dateTime
@@ -45,7 +45,7 @@ class SPHNDataFile(SPHNConcept):
     def validate_string_or_none(cls, value: str|None, info: ValidationInfo) -> str|None:
         if value is not None and not is_valid_string(value):
             raise ValueError(f'SPHN {info.field_name} value is not a valid string or None')
-        return value  
+        return value
 
     @field_validator('has_subject_pseudo_identifier_list', mode='after')
     @classmethod
@@ -57,7 +57,7 @@ class SPHNDataFile(SPHNConcept):
                 raise TypeError('One or more items in has_subject_pseudo_identifier_list are not SPHNSubjectPseudoIdentifier instances.')
         return value
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -83,23 +83,23 @@ class SPHNDataFile(SPHNConcept):
     def __eq__(self, other):
         if not isinstance(other, type(self)):
             return NotImplemented
-        return (    
-                    self.has_name, 
-                    self.has_encoding, 
-                    self.has_uniform_resource_identifier, 
-                    self.has_creation_datetime, 
-                    self.has_format_code, 
-                    self.has_hash, 
-                    UnorderedList(self.has_subject_pseudo_identifier_list), 
+        return (
+                    self.has_name,
+                    self.has_encoding,
+                    self.has_uniform_resource_identifier,
+                    self.has_creation_datetime,
+                    self.has_format_code,
+                    self.has_hash,
+                    UnorderedList(self.has_subject_pseudo_identifier_list),
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_name, 
-                    other.has_encoding, 
-                    other.has_uniform_resource_identifier, 
-                    other.has_creation_datetime, 
-                    other.has_format_code, 
-                    other.has_hash, 
-                    UnorderedList(other.has_subject_pseudo_identifier_list), 
+                    other.has_name,
+                    other.has_encoding,
+                    other.has_uniform_resource_identifier,
+                    other.has_creation_datetime,
+                    other.has_format_code,
+                    other.has_hash,
+                    UnorderedList(other.has_subject_pseudo_identifier_list),
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -111,7 +111,7 @@ class SPHNDataFile(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -125,15 +125,15 @@ class SPHNDataFile(SPHNConcept):
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -172,7 +172,7 @@ class SPHNDataFile(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.DataFile.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

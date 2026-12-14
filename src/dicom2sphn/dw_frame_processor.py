@@ -27,7 +27,7 @@ from .sphn_concepts.sphn_xray_imaging_frame import SPHNXRayImagingFrame
 class DWFrameProcessor:
 
     def __init__(self):
-        """ 
+        """
         Initializes the instance
         """
 
@@ -37,7 +37,7 @@ class DWFrameProcessor:
 
     def process(self, instance_ds: Dataset, current_frame_number: int, context: Context, indent: int=0) -> None:
         """
-        Processes the Instance level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using 
+        Processes the Instance level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using
         the DICOMweb API and collecting the metadata related to the SPHN ImagingFrame and its related SPHN concepts.
         """
 
@@ -91,7 +91,7 @@ class DWFrameProcessor:
 
         # Selecting the general or one of the specific SPHN ImagingFrames based on the SOP Class UID of the DICOM Instance dataset
         if sop_class_uid in [
-            pydicom.uid.CTImageStorage, 
+            pydicom.uid.CTImageStorage,
             pydicom.uid.EnhancedCTImageStorage,
             pydicom.uid.LegacyConvertedEnhancedCTImageStorage
             ]:

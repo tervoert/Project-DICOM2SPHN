@@ -1,6 +1,6 @@
 """
 sphn_pharmaceutical_dose_form.py:
-    Part of the example dicom2sphn package. 
+    Part of the example dicom2sphn package.
     It contains the SPHNPharmaceuticalDoseForm class, which represents the SPHN Pharmaceutical Dose Form concept in the SPHN schema.
 """
 
@@ -45,12 +45,12 @@ class SPHNPharmaceuticalDoseForm(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {

@@ -1,5 +1,5 @@
 """
-extract_contrast_agents.py: 
+extract_contrast_agents.py:
     Part of the example dicom2sphn package.
     It attempts to extract contrast agent or active ingredient and related concentration and dose information from free text.
 """
@@ -15,13 +15,13 @@ from .context import Context
 from .data_converter import DataConverter
 from .protocols import LoggerProtocol
 
-# Notes: 
+# Notes:
 # 1) The DICOM Contrast/Bolus tag should contain a text string with information about the contrast agent used.
 # 2) Technicians may not always provide complete or accurate information in the free text.
 # 3) The free text might also contain default values which are incorrect as the technician might not have updated them.
 # 4) There can also be multiple contrast agents mentioned in the free text. For example one oral and one intravenous contrast agent.
 # 5) The contrast agent may be represented by a brand name, its generic name, or only the active ingredient.
-# 6) It may also contain "unknown" or empty values. 
+# 6) It may also contain "unknown" or empty values.
 #    Or "Oral" or "IV" indicating the route of administration.
 #    Or "Y" or "Yes" indicating the presence of a contrast agent without specifying details.
 
@@ -31,7 +31,7 @@ from .protocols import LoggerProtocol
 # "Omnipaque" is then the example agent brand name
 # The 300 refers to the concentration of the active ingredient in the contrast agent. The unit is typically in mg/ml or %, but it is not written explicitly in the text.
 # The 50ml refers to the volume of the contrast agent administered. It is called "dose" here.
- 
+
 
 # The location of the dose information relative to the contrast agent name can vary, and is here indicated by the DoseLocation enum.
 # For example:
@@ -63,7 +63,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
         - indent: The indentation level for logging (default is 0)
     Returns:
         A list of dictionaries representing extracted contrast agents:
-        {   
+        {
             "agent": "agent name",
             "concentration": integer|None,
             "dose": {
@@ -82,7 +82,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
 
     logger.debug(" "*(indent+0) + f"Start extracting contrast agent info from text: '{text}'")
 
-    start_time_t1 = time.perf_counter()    
+    start_time_t1 = time.perf_counter()
 
     #
     # 1. List of known contrast agent names, active ingredient names and active element(s) or functional atom(groups)
@@ -103,7 +103,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
         if result_1 is None and result_2 is None and result_3 is None:
             raise ValueError(f"Contrast agent '{name}' not found in any mapping dictionary.")
 
-    # 
+    #
     # 2. List of known active element (groups) concentrations
     #
 
@@ -122,7 +122,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
     # e.g. "300" must not match inside "1300" or "3000".
     conc_pattern = r"(?<!\d)(?:" + "|".join(re.escape(conc) for conc in conc_sorted) + r")(?!\d)"
 
-    # 
+    #
     # 3. Dictionary for standardizing units
     #
 
@@ -137,7 +137,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
     # Create a regex pattern for doses (value + unit)
     dose_pattern = rf"(\d+(?:[\.,]\d+)?)\s*({unit_pattern})\b"
 
-    # 
+    #
     # 4. Compile the two main regex
     #
 
@@ -184,12 +184,12 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
         curr_name, curr_match = matches[i]
         if prev_match.end() > curr_match.start():
             raise ValueError(f"Overlapping contrast agent matches found: '{prev_name}' at {prev_match.span()} and '{curr_name}' at {curr_match.span()}")
-        
+
     # Status flag indicating whether to stop processing concentration and dose information if the text is too complex
     too_complex = False
 
     # 5.2 Iterate over each matched contrast agent in the text
-    for i, (normalized_name, match) in enumerate(matches): 
+    for i, (normalized_name, match) in enumerate(matches):
         logger.debug(" "*(indent+2) + f"Match {i+1}: normalized name: '{normalized_name}', span: {match.span()}")
 
         # Adding agent to the results with default None values for concentration and dose
@@ -231,16 +231,16 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
             # 5.2.3 Find concentration and dose information in the text parts before and after the matched agent
 
             # We try to match the following in the text string before and after the current agent:
-            # - "conc" has one group for the concentration value (no unit). Example: "300" in the string: "Omnipaque 300 50ml" 
-            # - "dose" has two groups: one for the value and one for the unit. Example: "50" and "ml" in the string: "Omnipaque 300 50ml" 
-            
+            # - "conc" has one group for the concentration value (no unit). Example: "300" in the string: "Omnipaque 300 50ml"
+            # - "dose" has two groups: one for the value and one for the unit. Example: "50" and "ml" in the string: "Omnipaque 300 50ml"
+
             # Before:
             # conc dose dose Agent : groups [0],    groups[1-2],  groups[3-4]
             # dose dose      Agent : groups [5-6],  groups[7-8],
             # conc dose      Agent : groups [9],    groups[10-11],
             # dose           Agent : groups [12-13],
             # conc           Agent : groups [14],
-            
+
             # After:
             # Agent conc dose dose : groups [0],    groups[1-2],  groups[3-4]
             # Agent dose dose      : groups [5-6],  groups[7-8],
@@ -263,7 +263,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
             for cd_match in conc_dose_matches_before:
                 groups_before = cd_match.groups()
                 logger.debug(" "*(indent+4) + f"  Groups (before): {groups_before}")
-            
+
             # There should only be zero or one cd_match
             # Extract groups (15) from the concentration and dose regex matches after the current agent
             groups_after = (None,)*15
@@ -289,21 +289,21 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
 
             if dose_location_prev == DoseLocation.BEFORE:
 
-                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it, 
+                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it,
                 # we can not have two times dose information before the current agent.
                 if any(groups_before[0:4]):
                     logger.debug(" "*(indent+4) + "Ambiguous concentration/dose information found. Skipping the concentration and dose extractions.")
                     too_complex = True
                     continue
-                
-                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it, 
+
+                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it,
                 # we can not have two times dose information before the current agent.
                 if any(groups_before[5:8]):
                     logger.debug(" "*(indent+4) + "Ambiguous concentration/dose information found. Skipping the concentration and dose extractions.")
                     too_complex = True
                     continue
 
-                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it, 
+                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it,
                 # we can have dose information listed before the current agent as well.
                 # The concentration is then related to the previous Contract Agent.
                 if any(groups_before[9:11]):
@@ -311,14 +311,14 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
                     raw_dose_unit = groups_before[11]
                     dose_location = DoseLocation.BEFORE
 
-                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it, 
+                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it,
                 # we can have dose information listed before the current agent as well.
                 if any(groups_before[12:13]):
                     raw_dose_value = groups_before[12]
                     raw_dose_unit = groups_before[13]
                     dose_location = DoseLocation.BEFORE
 
-                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it, 
+                # If there was a Contrast Agent listed before the current one, and it had it's dose information listed before it,
                 # The concentration is then related to the previous Contract Agent.
                 if groups_before[14]:
                     pass
@@ -356,7 +356,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
                     pass
 
                 # If there was a Contrast Agent listed before the current one, and it had it's dose information listed after it,
-                # it cannot be that now there is no dose information listed before the current Contrast Agent, 
+                # it cannot be that now there is no dose information listed before the current Contrast Agent,
                 # as it would belong the previous Contrast Agent.
                 if groups_before[14]:
                     raise AssertionError("This should not happen: dose after previous and group 14 is present.")
@@ -366,33 +366,33 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
 
             if dose_location_prev == DoseLocation.NODOSE:
 
-                # If there was no dose information for the previous Contrast Agent, 
+                # If there was no dose information for the previous Contrast Agent,
                 # we should not have two times dose information before the current agent,
                 # as the first one would be assumed to belong to the previous Contrast Agent.
                 if any(groups_before[0:4]):
                     raise AssertionError("This should not happen: no dose previous and group 0-4 is present.")
 
-                # If there was no dose information for the previous Contrast Agent, 
+                # If there was no dose information for the previous Contrast Agent,
                 # we should not have two times dose information before the current agent,
                 # as the first one would be assumed to belong to the previous Contrast Agent.
                 if any(groups_before[5:8]):
                     raise AssertionError("This should not happen: no dose previous and group 5-8 is present.")
-                
-                # If there was no dose information for the previous Contrast Agent, 
+
+                # If there was no dose information for the previous Contrast Agent,
                 # we should not have dose information before the current agent,
                 # as it would be assumed to belong to the previous Contrast Agent.
                 # The concentration is then related to the previous Contract Agent.
                 if any(groups_before[9:11]):
                     raise AssertionError("This should not happen: no dose previous and group 9-11 is present.")
 
-                # If there was no dose information for the previous Contrast Agent, 
+                # If there was no dose information for the previous Contrast Agent,
                 # we should not have dose information before the current agent,
                 # as it would be assumed to belong to the previous Contrast Agent.
                 # But only in case it is not the very first contrast agent in the text.
                 if i>0 and any(groups_before[12:13]):
                     raise AssertionError("This should not happen: no dose previous and group 12-13 is present.")
 
-                # If there was no dose information for the previous Contrast Agent, 
+                # If there was no dose information for the previous Contrast Agent,
                 # we should not have dose information before the current agent,
                 # as it would be assumed to belong to the previous Contrast Agent.
                 # Unless it is the very first contrast agent in the text.
@@ -491,7 +491,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
                 if groups_after[14]:
                     raw_conc_value = groups_after[14]
 
-            # 5.2.4.7 If by now, there was dose information obtained after the previous contrast agent, 
+            # 5.2.4.7 If by now, there was dose information obtained after the previous contrast agent,
             # and no dose information was obtained before or after the current contrast agent,
             # the dose information is ambiguous, as it is unclear whether it belongs to the previous or the current contrast agent
             if dose_location_prev == DoseLocation.AFTER and dose_location == DoseLocation.NODOSE:
@@ -530,7 +530,7 @@ def extract_contrast_agents(text: str, context: Context, indent: int=0) -> list:
             results[-1].update({"dose": {"value": dose_value, "unit": dose_unit}})
 
         # End of: if not too_complex
-    
+
     # End of: for each contrast agent match
 
     # Remove all the contrast agent concentration and dose info from results if too complex
@@ -574,7 +574,7 @@ def test_extraction() -> None:
         "Cholographin 15mL.",                                               # The contrast agent should be recognized by its short name
         "Omnipaque 300 50ml. given.",                                       # The concentration and volume should be recognized, even with point notation
         "100 cc Visipaque-320 liquid.",                                     # The cc unit should be recognised and converted to 'ml', the concentration should still be recognized with a desh-notation
-        "Iomeron400 80 mg and then Ultravist without concentration 20ml.",  # The concentration and volume should be recognized for Iomeron, and the concentration should be recognized even without a space, 
+        "Iomeron400 80 mg and then Ultravist without concentration 20ml.",  # The concentration and volume should be recognized for Iomeron, and the concentration should be recognized even without a space,
                                                                             # and the volume for Ultravist is not recognized
         "No contrast agents in this scan.",                                 # No contrast agents should be recognized
         "No contrast 300 agents 20 mg in this scan.",                       # No contrast agents should be recognized

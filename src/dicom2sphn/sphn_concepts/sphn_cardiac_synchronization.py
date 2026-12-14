@@ -1,5 +1,5 @@
 """
-sphn_cardiac_synchronization.py: 
+sphn_cardiac_synchronization.py:
     Part of the example dicom2sphn package.
     It contains the SPHNCardiacSynchronization class, which represents the SPHN Cardiac Synchronization concept in the SPHN schema.
 """
@@ -23,8 +23,8 @@ class SPHNCardiacSynchronization(SPHNSynchronization):
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
-     
-   
+
+
     @model_validator(mode='after')
     def validate_sphn_cardiac_synchronization_method_value_set_member(self) -> Self:
         if self.has_method is not None:
@@ -53,10 +53,10 @@ class SPHNCardiacSynchronization(SPHNSynchronization):
         if not isinstance(other, SPHNSynchronization) or type(other) is not type(self):
             return NotImplemented
         return (
-                    self.has_method, 
+                    self.has_method,
                     self.has_signal_source
                 ) == (
-                    other.has_method, 
+                    other.has_method,
                     other.has_signal_source
                 )
 
@@ -70,12 +70,12 @@ class SPHNCardiacSynchronization(SPHNSynchronization):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         json_dict = {
             "id": f"{self.id}"

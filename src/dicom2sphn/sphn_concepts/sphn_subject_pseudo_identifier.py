@@ -1,6 +1,6 @@
 """
-sphn_subject_pseudo_identifier.py: 
-    Part of the example dicom2sphn package. 
+sphn_subject_pseudo_identifier.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNSubjectPseudoIdentifier class, which represents the SPHN SubjectPseudoIdentifier concept in the SPHN schema.
 """
 
@@ -25,14 +25,14 @@ class SPHNSubjectPseudoIdentifier(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_identifier', mode='after')  
+    @field_validator('has_identifier', mode='after')
     @classmethod
     def validate_string(cls, value: str) -> str:
         if not is_valid_string(value):
             raise ValueError(f"SPHN 'has_identifier' value '{value}' is not a valid string")
-        return value  
+        return value
 
-    @field_validator('has_shared_identifier_list', mode='after')  
+    @field_validator('has_shared_identifier_list', mode='after')
     @classmethod
     def validate_shared_identifier_list(cls, value: list[str]|None) -> list[str]|None:
         if value is not None:
@@ -51,12 +51,12 @@ class SPHNSubjectPseudoIdentifier(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_identifier, 
-                    self.has_data_provider, 
+                    self.has_identifier,
+                    self.has_data_provider,
                     UnorderedList(self.has_shared_identifier_list)
                 ) == (
-                    other.has_identifier, 
-                    other.has_data_provider, 
+                    other.has_identifier,
+                    other.has_data_provider,
                     UnorderedList(other.has_shared_identifier_list)
                 )
 
@@ -64,8 +64,8 @@ class SPHNSubjectPseudoIdentifier(SPHNConcept):
     # Public functions
     # -----------------------------------------------------------------------------------------------------------------
 
-    # "sphn:SubjectPseudoIdentifier": { 
-    #      "id": "patient_1", 
+    # "sphn:SubjectPseudoIdentifier": {
+    #      "id": "patient_1",
     #      "sphn:hasIdentifier": "patient_1"
     # }
 
@@ -76,12 +76,12 @@ class SPHNSubjectPseudoIdentifier(SPHNConcept):
     # - No content and no source_concept_id are provided
     #
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output (Special Concept)
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         json_dict = {
             "id": f"{self.id}"

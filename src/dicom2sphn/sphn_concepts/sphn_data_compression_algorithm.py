@@ -1,6 +1,6 @@
 """
-sphn_data_compression_algorithm.py: 
-    Part of the example dicom2sphn package. 
+sphn_data_compression_algorithm.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNDataCompressionAlgorithm class, which represents the SPHN Data Compression Algorithm concept in the SPHN schema.
 """
 from typing import Self
@@ -29,16 +29,16 @@ class SPHNDataCompressionAlgorithm(SPHNConcept):
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
-     
+
 
     @field_validator('has_name', 'has_version','has_description', 'has_uniform_resource_locator', mode='after')
     @classmethod
     def validate_string_or_none(cls, value: str|None, info: ValidationInfo) -> str|None:
         if value is not None and not is_valid_string(value):
             raise ValueError(f'SPHN {info.field_name} value is not a valid string or None')
-        return value  
+        return value
 
-    @field_validator('has_ratio', mode='after')  
+    @field_validator('has_ratio', mode='after')
     @classmethod
     def validate_ratio(cls, value: SPHNQuantity|None, info: ValidationInfo) -> SPHNQuantity|None:
         if value is not None and value.has_value <= 0:
@@ -65,21 +65,21 @@ class SPHNDataCompressionAlgorithm(SPHNConcept):
     def __eq__(self, other):
         if not isinstance(other, type(self)):
             return NotImplemented
-        return (    
-                    self.has_name, 
-                    self.has_version, 
-                    self.has_description, 
-                    self.has_uniform_resource_locator, 
-                    self.has_type, 
-                    self.has_method, 
+        return (
+                    self.has_name,
+                    self.has_version,
+                    self.has_description,
+                    self.has_uniform_resource_locator,
+                    self.has_type,
+                    self.has_method,
                     self.has_ratio
                 ) == (
-                    other.has_name, 
-                    other.has_version, 
-                    other.has_description, 
-                    other.has_uniform_resource_locator, 
-                    other.has_type, 
-                    other.has_method, 
+                    other.has_name,
+                    other.has_version,
+                    other.has_description,
+                    other.has_uniform_resource_locator,
+                    other.has_type,
+                    other.has_method,
                     other.has_ratio
                 )
 
@@ -92,13 +92,13 @@ class SPHNDataCompressionAlgorithm(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

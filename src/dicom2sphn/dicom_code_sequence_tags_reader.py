@@ -27,7 +27,7 @@ def get_code_value_from_dicom(dataset: Dataset, context: Context, indent: int=0)
     # Keyword:	            CodeValue
     # Value Multiplicity	1
     # Value Representation:	Short String (SH)
-    
+
     # Check
     assert isinstance(dataset, Dataset)
     assert isinstance(context, Context)
@@ -40,7 +40,7 @@ def get_code_value_from_dicom(dataset: Dataset, context: Context, indent: int=0)
 
     # Check if the value is None
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM CodeValue tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM CodeValue tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -75,7 +75,7 @@ def get_coding_scheme_designator_from_dicom(dataset: Dataset, context: Context, 
     # Keyword:	            CodingSchemeDesignator
     # Value Multiplicity	1
     # Value Representation:	Short String (SH)
-    
+
     # Check
     assert isinstance(dataset, Dataset)
     assert isinstance(context, Context)
@@ -88,7 +88,7 @@ def get_coding_scheme_designator_from_dicom(dataset: Dataset, context: Context, 
 
     # Check if the value is None
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM Coding Scheme Designator tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM Coding Scheme Designator tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -123,7 +123,7 @@ def get_coding_scheme_version_from_dicom(dataset: Dataset, context: Context, ind
     # Keyword:	            CodingSchemeVersion
     # Value Multiplicity	1
     # Value Representation:	Short String (SH)
-    
+
     # Check
     assert isinstance(dataset, Dataset)
     assert isinstance(context, Context)
@@ -136,7 +136,7 @@ def get_coding_scheme_version_from_dicom(dataset: Dataset, context: Context, ind
 
     # Check if the value is None
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM Coding Scheme Version tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM Coding Scheme Version tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -170,7 +170,7 @@ def get_code_meaning_from_dicom(dataset: Dataset, context: Context, indent: int=
     # Keyword:	            CodeMeaning
     # Value Multiplicity	1
     # Value Representation:	Long String (LO)
-    
+
     # Check
     assert isinstance(dataset, Dataset)
     assert isinstance(context, Context)
@@ -183,7 +183,7 @@ def get_code_meaning_from_dicom(dataset: Dataset, context: Context, indent: int=
 
     # Check if the value is None
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM Code Meaning tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM Code Meaning tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -218,7 +218,7 @@ def get_long_code_value_from_dicom(dataset: Dataset, context: Context, indent: i
     # Keyword:	            LongCodeValue
     # Value Multiplicity	1
     # Value Representation:	Unlimited Characters (UC)
-    
+
     # Check
     assert isinstance(dataset, Dataset)
     assert isinstance(context, Context)
@@ -230,7 +230,7 @@ def get_long_code_value_from_dicom(dataset: Dataset, context: Context, indent: i
     value = dataset.get("LongCodeValue", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM Long Code Value tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM Long Code Value tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -264,8 +264,8 @@ def get_urn_code_value_from_dicom(dataset: Dataset, context: Context, indent: in
     # Type:	                Conditionally Required (1C)
     # Keyword:	            URNCodeValue
     # Value Multiplicity	1
-    # Value Representation:	URL (UR) 
-    
+    # Value Representation:	URL (UR)
+
     # Check
     assert isinstance(dataset, Dataset)
     assert isinstance(context, Context)
@@ -277,7 +277,7 @@ def get_urn_code_value_from_dicom(dataset: Dataset, context: Context, indent: in
     value = dataset.get("URNCodeValue", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM URN Code Value tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM URN Code Value tag was not found")
         return None
 
     # Convert value to str and trim whitespace

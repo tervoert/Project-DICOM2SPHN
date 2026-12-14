@@ -383,7 +383,7 @@ def get_mapped_code_string_value(dataset: Dataset, keyword: str, mapping: dict[s
         context.logger.debug(" "*(indent+0) + f"DICOM {keyword} '{value}' has no SPHN value set member: no signal source")
         return None
 
-    member = mapping.get(value, None)
+    member = mapping.get(value)
     if member is None:
         context.logger.warning(" "*(indent+0) + f"DICOM {keyword} '{value}' is not a known Defined Term: no signal source")
 

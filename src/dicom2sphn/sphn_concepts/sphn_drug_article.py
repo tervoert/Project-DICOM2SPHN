@@ -1,6 +1,6 @@
 """
 sphn_drug_article.py:
-    Part of the example dicom2sphn package. 
+    Part of the example dicom2sphn package.
     It contains the SPHNDrugArticle class, which represents the SPHN Drug Article concept in the SPHN schema.
 """
 
@@ -26,7 +26,7 @@ class SPHNDrugArticle(SPHNConcept):
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
-     
+
     @field_validator('has_name', mode='after')
     @classmethod
     def validate_string(cls, value: str|None=None) -> str|None:
@@ -34,7 +34,7 @@ class SPHNDrugArticle(SPHNConcept):
             raise ValueError(f"SPHN 'has_name' value '{value}' is not a valid string")
         return value
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -52,14 +52,14 @@ class SPHNDrugArticle(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_name, 
-                    self.has_code, 
-                    self.has_manufactured_dose_form, 
+                    self.has_name,
+                    self.has_code,
+                    self.has_manufactured_dose_form,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_name, 
-                    other.has_code, 
-                    other.has_manufactured_dose_form, 
+                    other.has_name,
+                    other.has_code,
+                    other.has_manufactured_dose_form,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -71,7 +71,7 @@ class SPHNDrugArticle(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -86,12 +86,12 @@ class SPHNDrugArticle(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {

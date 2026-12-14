@@ -29,7 +29,7 @@ from .tools import is_valid_string
 class DWStudyProcessor:
 
     def __init__(self):
-        """ 
+        """
         Initializes the instance
         """
 
@@ -39,7 +39,7 @@ class DWStudyProcessor:
 
     def process(self, study_search_response_item_ds: Dataset, current_study_number: int, context: Context, indent: int=0) -> None:
         """
-        Processes the Study level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using 
+        Processes the Study level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using
         the DICOMweb API and collecting the metadata related to the SPHN ImagingStudy and its related SPHN concepts.
         """
 
@@ -98,7 +98,7 @@ class DWStudyProcessor:
                 logger.warning(" "*(indent+4) + "No DICOM Series defined")
                 data_store.increment_dicom_studies_skipped_counter()
                 return
-            
+
         else:
             logger.debug(" "*(indent+4) + "NumberOfStudyRelatedSeries is not defined")
 
@@ -118,7 +118,7 @@ class DWStudyProcessor:
                 logger.warning(" "*(indent+4) + "No DICOM Instances defined")
                 data_store.increment_dicom_studies_skipped_counter()
                 return
-            
+
         else:
             logger.debug(" "*(indent+4) + "NumberOfStudyRelatedInstances is not defined")
 
@@ -150,16 +150,16 @@ class DWStudyProcessor:
         modality_based_imaging_procedure_code_list = get_modality_based_imaging_procedure_codes_from_dicomweb_response(study_search_response_item_ds, context, indent=indent+4)
 
         if modality_based_imaging_procedure_code_list is not None:
-            
+
             assert isinstance(modality_based_imaging_procedure_code_list, list) and len(modality_based_imaging_procedure_code_list) > 0
 
             data_store.modality_based_imaging_procedure_code_list = modality_based_imaging_procedure_code_list
             logger.debug(" "*(indent+4) + f"Modality-based Imaging Procedure code(s): '{data_store.modality_based_imaging_procedure_code_list}'")
-        
+
         else:
             logger.debug(" "*(indent+4) + "Modality-based Imaging Procedure codes are not defined")
 
-        # 
+        #
         # Done
         #
         logger.debug(" "*(indent+2) + "Done  collecting DICOM metadata from study_search_response")
@@ -171,10 +171,10 @@ class DWStudyProcessor:
         # Check
         assert is_valid_string(data_store.study_instance_uid)
         assert data_store.number_of_study_related_series is None \
-                or (isinstance(data_store.number_of_study_related_series, int) and data_store.number_of_study_related_series>0) 
+                or (isinstance(data_store.number_of_study_related_series, int) and data_store.number_of_study_related_series>0)
 
         assert data_store.number_of_study_related_instances is None \
-                or (isinstance(data_store.number_of_study_related_instances, int) and data_store.number_of_study_related_instances>0) 
+                or (isinstance(data_store.number_of_study_related_instances, int) and data_store.number_of_study_related_instances>0)
 
         assert data_store.modalities_in_study_code_list is None \
                 or (isinstance(data_store.modalities_in_study_code_list, list) \
@@ -185,13 +185,13 @@ class DWStudyProcessor:
         # Find all DICOM Series belonging to the DICOM Study on the DICOMweb server
         # -------------------------------------------------------------------------------------------------------------
 
-        logger.debug(" "*(indent+2) + "Start querying DICOMweb server for DICOM Series" + 
+        logger.debug(" "*(indent+2) + "Start querying DICOMweb server for DICOM Series" +
                      " related to the DICOM Study")
         # Set timing
         start_time_t99 = time.perf_counter()
 
         # Run Query
-        # The series_search_response_json is the DICOMweb API "Series Resource Search Response Payload" 
+        # The series_search_response_json is the DICOMweb API "Series Resource Search Response Payload"
         #  - For more info see: https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-4
         # The parameters "offset" and "limit" seems to be not implemented, hence get_remaining is set to False
         series_search_response_json = dw_client.search_for_series(
@@ -201,7 +201,7 @@ class DWStudyProcessor:
 
         # Set timing
         stop_time_t99 = time.perf_counter()
-        logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for DICOM Series" + 
+        logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for DICOM Series" +
                      " related to the DICOM Study" +
                      f" in '{stop_time_t99 - start_time_t99:.6f}' seconds" +
                      f" ({timedelta(seconds=(stop_time_t99 - start_time_t99))!s})"
@@ -226,8 +226,8 @@ class DWStudyProcessor:
         # -------------------------------------------------------------------------------------------------------------
 
         for current_series_number, series_search_response_item_json in enumerate(series_search_response_json, start=1):
-    
-            logger.info(" "*(indent+2) + f"Start processing DICOM Series number: '{current_series_number}'" + 
+
+            logger.info(" "*(indent+2) + f"Start processing DICOM Series number: '{current_series_number}'" +
                         f" of '{number_of_series_in_current_study}'" +
                         f" in study number : '{data_store.current_study_number}'" +
                         f" for patient with PatientID: '{data_store.patient_id}'"
@@ -258,7 +258,7 @@ class DWStudyProcessor:
                 assert data_store.number_of_frames_in_series > 0
 
                 # Add number of frames to the SPHN ImagingSeries as a SPHN Quantity
-                sphn_code_num_of_frames = SPHNCode( 
+                sphn_code_num_of_frames = SPHNCode(
                     sphn_schema = data_store.sphn_schema,
                     has_identifier = "cblnbcbr", # UCUM | {#} |
                     has_coding_system_and_version = "UCUM"
@@ -297,13 +297,13 @@ class DWStudyProcessor:
                     assert isinstance(data_store.sphn_imaging_procedure.has_imaging_series_list, list)
 
                     # Add if not similar to a previous SPHN ImagingSeries in the list (to avoid duplicates)
-                    if context.add_only_unique_sphn_imaging_series == False \
+                    if not context.add_only_unique_sphn_imaging_series \
                         or data_store.sphn_imaging_series not in data_store.sphn_imaging_procedure.has_imaging_series_list:
                         data_store.sphn_imaging_procedure.has_imaging_series_list.append(data_store.sphn_imaging_series)
                         logger.debug(" "*(indent+2) + "Added the SPHN ImagingSeries to the SPHN ImagingProcedure in the data_store")
                         data_store.increment_sphn_imaging_series_added_to_sphn_imaging_procedure_counter()
                     else:
-                        logger.debug(" "*(indent+2) + "SPHN ImagingSeries not added to the SPHN ImagingProcedure" + 
+                        logger.debug(" "*(indent+2) + "SPHN ImagingSeries not added to the SPHN ImagingProcedure" +
                                     " in the data_store as a similar SPHN ImagingSeries already existed." +
                                     f" Series number: '{data_store.current_series_number}'" +
                                     f" in study number : '{data_store.current_study_number}'" +
@@ -312,7 +312,7 @@ class DWStudyProcessor:
 
 
             else:
-                logger.debug(" "*(indent+2) + "SPHN ImagingSeries not added to the SPHN ImagingProcedure" + 
+                logger.debug(" "*(indent+2) + "SPHN ImagingSeries not added to the SPHN ImagingProcedure" +
                             " in the data_store as the SPHN ImagingSeries was not created." +
                             f" Series number: '{data_store.current_series_number}'" +
                             f" in study number : '{data_store.current_study_number}'" +
@@ -325,7 +325,7 @@ class DWStudyProcessor:
             data_store.reset_imaging_series_level()
 
             stop_time_t2 = time.perf_counter()
-            logger.info(" "*(indent+2) + f"Done  processing DICOM Series number: '{current_series_number}'" + 
+            logger.info(" "*(indent+2) + f"Done  processing DICOM Series number: '{current_series_number}'" +
                         f" of '{number_of_series_in_current_study}'" +
                         f" in study number : '{current_study_number}'" +
                         f" for patient with PatientID: '{data_store.patient_id}'" +
@@ -356,13 +356,13 @@ class DWStudyProcessor:
         #         data_store.sphn_imaging_procedure.has_imaging_series_list = data_store.sphn_imaging_series_list
         #         logger.debug(" "*(indent+2) + "Added the SPHN ImagingSeries list to the SPHN ImagingProcedure")
         #     else:
-        #         logger.debug(" "*(indent+2) + "SPHN ImagingSeries list was not added to the SPHN ImagingProcedure" + 
+        #         logger.debug(" "*(indent+2) + "SPHN ImagingSeries list was not added to the SPHN ImagingProcedure" +
         #                     " as it was empty." +
         #                     f" In study number : '{data_store.current_study_number}'" +
         #                     f" for patient with PatientID: '{data_store.patient_id}'"
         #         )
         # else:
-        #     logger.debug(" "*(indent+2) + "SPHN ImagingSeries list was not added to the SPHN ImagingProcedure" + 
+        #     logger.debug(" "*(indent+2) + "SPHN ImagingSeries list was not added to the SPHN ImagingProcedure" +
         #                 " as the SPHN ImagingProcedure was not created." +
         #                 f" In study number : '{data_store.current_study_number}'" +
         #                 f" for patient with PatientID: '{data_store.patient_id}'"
@@ -411,10 +411,10 @@ class DWStudyProcessor:
             - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
             - context: The Context object that holds the data_store, logger and other relevant information
             - indent: The indentation level for logging (default is 0)
-        
-        Note: The DICOM PatientID tag is part of the DICOMweb API "Study Resource Search 
+
+        Note: The DICOM PatientID tag is part of the DICOMweb API "Study Resource Search
               Response Payload". It's type is '[R]equired'
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
         """
 
@@ -439,20 +439,20 @@ class DWStudyProcessor:
 
         # Get the value
         value = data_element.value
-            
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-            
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.warning(" "*(indent+0) + "DICOM PatientID tag value was not provided")
             return None
 
-        # It should be a single-valued tag, a string            
+        # It should be a single-valued tag, a string
         if value_multiplicity != 1 or not isinstance(value, str):
             logger.warning(" "*(indent+0) + "DICOM PatientID tag has an unknown format")
             return None
-            
+
         # Remove whitespace
         patient_id_str = value.strip()
 
@@ -472,9 +472,9 @@ class DWStudyProcessor:
         Returns the value corresponding to the value of the DICOM StudyInstanceUID tag
           - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
 
-        Note: The DICOM StudyInstanceUID tag is part of the DICOMweb API "Study Resource Search 
+        Note: The DICOM StudyInstanceUID tag is part of the DICOMweb API "Study Resource Search
               Response Payload". It's type is '[U]nique and Required'
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
         """
 
@@ -499,20 +499,20 @@ class DWStudyProcessor:
 
         # Get the value
         value = data_element.value
-            
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-            
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.warning(" "*(indent+0) + "DICOM StudyInstanceUID tag value was not provided")
             return None
 
-        # It should be a single-valued tag, a string            
+        # It should be a single-valued tag, a string
         if value_multiplicity != 1 or not isinstance(value, str):
             logger.warning(" "*(indent+0) + "DICOM StudyInstanceUID tag has an unknown format")
             return None
-            
+
         # Remove whitespace
         study_instance_uid_str = value.strip()
 
@@ -522,7 +522,7 @@ class DWStudyProcessor:
             return None
 
         return study_instance_uid_str
-    
+
     #
     # Edwin 2026-07-24
     #
@@ -531,9 +531,9 @@ class DWStudyProcessor:
         Returns the value corresponding to the value of the DICOM NumberOfStudyRelatedSeries tag
           - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
 
-        Note: The DICOM NumberOfStudyRelatedSeries tag is part of the DICOMweb API "Study Resource Search 
+        Note: The DICOM NumberOfStudyRelatedSeries tag is part of the DICOMweb API "Study Resource Search
               Response Payload". It's type is '[R]equired'
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
         """
 
@@ -550,7 +550,7 @@ class DWStudyProcessor:
         logger = context.logger
 
         if "NumberOfStudyRelatedSeries" not in dataset:
-            logger.warning(" "*(indent+0) + "DICOM NumberOfStudyRelatedSeries tag was not found")  
+            logger.warning(" "*(indent+0) + "DICOM NumberOfStudyRelatedSeries tag was not found")
             return None
 
         # Get the DataElement
@@ -558,15 +558,15 @@ class DWStudyProcessor:
 
         # Get the value
         value = data_element.value
-        
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-        
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.debug(" "*(indent+0) + "DICOM NumberOfStudyRelatedSeries tag value was not provided")
             return None
-        
+
         # It should be a single-valued tag, an integer
         if value_multiplicity != 1 or not isinstance(value, pydicom.valuerep.IS):
             logger.warning(" "*(indent+0) + "DICOM NumberOfStudyRelatedSeries tag has an unknown format")
@@ -583,7 +583,7 @@ class DWStudyProcessor:
             logger.warning(" "*(indent+0) + f"DICOM NumberOfStudyRelatedSeries tag value: '{number_of_study_related_series}' is likely not a valid value")
 
         return number_of_study_related_series
-    
+
     #
     # Edwin 2026-07-24
     #
@@ -592,9 +592,9 @@ class DWStudyProcessor:
         Returns the value corresponding to the value of the DICOM NumberOfStudyRelatedInstances tag
           - dataset is a DICOM dataset (DICOM header) that contains DICOM DataElements (tags)
 
-        Note: The DICOM NumberOfStudyRelatedInstances tag is part of the DICOMweb API "Study Resource Search 
+        Note: The DICOM NumberOfStudyRelatedInstances tag is part of the DICOMweb API "Study Resource Search
               Response Payload". It's type is '[R]equired'
-              For more info see: 
+              For more info see:
               https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
         """
 
@@ -611,7 +611,7 @@ class DWStudyProcessor:
         logger = context.logger
 
         if "NumberOfStudyRelatedInstances" not in dataset:
-            logger.warning(" "*(indent+0) + "DICOM NumberOfStudyRelatedInstances tag was not found")  
+            logger.warning(" "*(indent+0) + "DICOM NumberOfStudyRelatedInstances tag was not found")
             return None
 
         # Get the DataElement
@@ -619,15 +619,15 @@ class DWStudyProcessor:
 
         # Get the value
         value = data_element.value
-        
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-        
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.debug(" "*(indent+0) + "DICOM NumberOfStudyRelatedInstances tag value was not provided")
             return None
-        
+
         # It should be a single-valued tag, an integer
         if value_multiplicity != 1 or not isinstance(value, pydicom.valuerep.IS):
             logger.warning(" "*(indent+0) + "DICOM NumberOfStudyRelatedInstances tag has an unknown format")
@@ -657,9 +657,9 @@ class DWStudyProcessor:
             - indent: The indentation level for logging (default is 0)
 
         Note 1: DICOM codes not having a corresponding DCM code will be skipped.
-        Note 2: The DICOM ModalitiesInStudy tag is part of the DICOMweb API "Study Resource Search 
+        Note 2: The DICOM ModalitiesInStudy tag is part of the DICOMweb API "Study Resource Search
                 Response Payload". It's type is '[R]equired'
-                For more info see: 
+                For more info see:
                 https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
         """
 
@@ -679,7 +679,7 @@ class DWStudyProcessor:
         modality_code_list = []
 
         if "ModalitiesInStudy" not in dataset:
-            logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag was not found")  
+            logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag was not found")
             return None
 
         # Get the DataElement
@@ -687,10 +687,10 @@ class DWStudyProcessor:
 
         # Get the value
         value = data_element.value
-        
+
         # Get the Value Multiplicity
         value_multiplicity = data_element.VM
-        
+
         # Check if it is empty
         if value_multiplicity == 0 or value is None:
             logger.debug(" "*(indent+0) + "DICOM ModalitiesInStudy tag value was not provided")
@@ -756,7 +756,7 @@ class DWStudyProcessor:
             if len(modality_code_str) == 0:
                 logger.debug(" "*(indent+0) + "DICOM ModalitiesInStudy tag value contains only whitespace")
                 return None
-            
+
             # Convert the value to a corresponding DCM code
             result = DataConverter.dicom_modality_code_dict.get(modality_code_str.upper(), None)
 
@@ -779,7 +779,7 @@ class DWStudyProcessor:
             if modality_coding_scheme_designator == "" or modality_code_value == "" or modality_code_descr == "":
                 logger.warning(" "*(indent+0) + f"DICOM ModalitiesInStudy tag value: '{modality_code_str}' could not be converted to a Modality code")
                 return None
-    
+
             # Check conversion is ok
             assert is_valid_string(modality_coding_scheme_designator)
             assert is_valid_string(modality_code_value)

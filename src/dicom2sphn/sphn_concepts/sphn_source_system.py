@@ -1,6 +1,6 @@
 """
-sphn_source_system.py: 
-    Part of the example dicom2sphn package. 
+sphn_source_system.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNSourceSystem class, which represents the SPHN SourceSystem concept in the SPHN schema.
 """
 
@@ -31,12 +31,12 @@ class SPHNSourceSystem(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_name', mode='after')  
+    @field_validator('has_name', mode='after')
     @classmethod
     def validate_name(cls, value: str|None) -> str|None:
         if value is not None and not is_valid_string(value):
             raise ValueError(f"SPHN 'has_name' value '{value}' is not a valid string")
-        return value  
+        return value
 
     @model_validator(mode='after')
     def validate_sphn_source_system_purpose_category_value_set_member(self) -> Self:
@@ -61,14 +61,14 @@ class SPHNSourceSystem(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_name, 
-                    self.has_purpose, 
-                    self.has_category, 
+                    self.has_name,
+                    self.has_purpose,
+                    self.has_category,
                     self.has_primary_system
                 ) == (
-                    other.has_name, 
-                    other.has_purpose, 
-                    other.has_category, 
+                    other.has_name,
+                    other.has_purpose,
+                    other.has_category,
                     other.has_primary_system
                 )
 
@@ -81,15 +81,15 @@ class SPHNSourceSystem(SPHNConcept):
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -121,7 +121,7 @@ class SPHNSourceSystem(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.SourceSystem.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

@@ -1,5 +1,5 @@
 """
-dicom_frame_reader.py: 
+dicom_frame_reader.py:
     Part of the example dicom2sphn package.
     It contains functions for reading DICOM Frame metadata for the SPHN ImagingFrame concept.
 """
@@ -67,7 +67,7 @@ type CodeTuple = tuple[str, str, str]  # (coding scheme designator, code value, 
 
 #
 # Edwin 2026-08-09
-# 
+#
 def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: Context, indent: int=0) -> None:
     """
     Get the metadata related to SPHN ImagingFrame from the dataset
@@ -91,10 +91,10 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 
     #
     # SharedFunctionalGroupsSequence
-    # 
+    #
 
     shared_functional_groups_sequence_dataset = get_shared_functional_groups_sequence_dataset_from_dicom(dataset, context, indent=indent)
-    
+
     if shared_functional_groups_sequence_dataset is not None:
         logger.debug(" "*(indent+0) + "Found SharedFunctionalGroupsSequence dataset")
     else:
@@ -102,9 +102,9 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # PerFrameFunctionalGroupsSequence
-    # 
+    #
 
     per_frame_functional_groups_sequence_dataset = get_perframe_functional_groups_sequence_dataset_from_dicom(dataset, frame_number, context, indent=indent)
 
@@ -116,7 +116,7 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # FrameAcquisitionDateTime and FrameAcquisitionDuration: read below in the Shared and PerFrame functional groups,
     # only when not adding only unique frames (the datetimes make almost every frame unique)
     #

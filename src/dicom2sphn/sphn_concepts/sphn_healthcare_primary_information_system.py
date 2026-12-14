@@ -1,6 +1,6 @@
 """
-sphn_healthcare_primary_information_system.py: 
-    Part of the example dicom2sphn package. 
+sphn_healthcare_primary_information_system.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNHealthcarePrimaryInformationSystem class, which represents the SPHN HealthcarePrimaryInformationSystem concept in the SPHN schema.
 """
 
@@ -24,12 +24,12 @@ class SPHNHealthcarePrimaryInformationSystem(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_name', mode='after')  
+    @field_validator('has_name', mode='after')
     @classmethod
     def validate_string_or_none(cls, value: str|None) -> str|None:
         if value is not None and not is_valid_string(value):
             raise ValueError(f'SPHN has_name value {value} is not a valid string or None')
-        return value  
+        return value
 
     # ----------------------------------------------------------------------------------------------------------
 
@@ -56,13 +56,13 @@ class SPHNHealthcarePrimaryInformationSystem(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

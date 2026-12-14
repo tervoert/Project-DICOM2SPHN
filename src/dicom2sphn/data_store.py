@@ -1,5 +1,5 @@
 """
-data_store.py: 
+data_store.py:
     Part of the example dicom2sphn package.
     It contains the DataStore class, which handles data storage.
 """
@@ -64,7 +64,7 @@ class DataStore:
     # Class variables set during the processing of the DICOM Patient - Study - Series - Instance hierarchical tree
     # -----------------------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # Statistics
     #
     total_number_of_dicom_studies_processed: int=0
@@ -118,15 +118,15 @@ class DataStore:
     unknown_contrast_bolus_routes_dict: dict[str, int] # Key: ContrastBolusRoute, Value: Count
     contrast_bolus_routes_dict: dict[tuple[str, list[str]], int] # Key: Tuple of (ContrastBolusRoute, list of matched routes), Value: Count
 
-    # 
+    #
     # Patient level
     #
     patient_id: str|None=None
     file_id: str|None=None
 
     sphn_imaging_procedure_list: list[SPHNImagingProcedure]
-    
-    # 
+
+    #
     # Study level
     #
     current_study_number: int|None=None
@@ -142,7 +142,7 @@ class DataStore:
     sphn_imaging_series_list: list[SPHNImagingSeries]
 
 
-    # 
+    #
     # Series level
     #
     current_series_number: int|None=None
@@ -156,7 +156,7 @@ class DataStore:
     number_of_frames_in_series: int=0
 
 
-    # 
+    #
     # Imaging Device related
     #
     manufacturer_name: str|None=None
@@ -166,7 +166,7 @@ class DataStore:
 
     sphn_imaging_device: SPHNImagingDevice|None=None
 
-    # 
+    #
     # Instance level
     #
     current_instance_number: int|None=None
@@ -182,7 +182,7 @@ class DataStore:
     sphn_imaging_series: SPHNImagingSeries|None=None
 
 
-    # 
+    #
     # Frame level - Values are set by the dw_frame_processor.py module
     #
     current_frame_number: int|None=None
@@ -317,15 +317,15 @@ class DataStore:
     study_start_datetime: datetime|None = None
     series_start_datetime: datetime|None = None
     acquisition_start_datetime: datetime|None = None
-    
+
     #
     # Edwin 2026-07-16
     #
-    def __init__(self, 
-                 sphn_data_release: SPHNDataRelease, 
-                 sphn_data_provider: SPHNDataProvider, 
-                 sphn_source_system: SPHNSourceSystem, 
-                 sphn_schema: SPHNSchemaGraph, 
+    def __init__(self,
+                 sphn_data_release: SPHNDataRelease,
+                 sphn_data_provider: SPHNDataProvider,
+                 sphn_source_system: SPHNSourceSystem,
+                 sphn_schema: SPHNSchemaGraph,
                  valid_sop_classes: dict[str, str],
                  fallback_study_datetime: datetime,
                  fallback_contrast_agent_datetime: datetime):
@@ -362,7 +362,7 @@ class DataStore:
         self.contrast_bolus_agent_dict = {}
 
         self.known_contrast_bolus_ingredient_dict = {}
-        self.unknown_contrast_bolus_ingredient_dict = {}        
+        self.unknown_contrast_bolus_ingredient_dict = {}
 
         self.known_contrast_bolus_agent_sequence_codes_dict = {}
         self.unknown_contrast_bolus_agent_sequence_codes_dict = {}
@@ -381,7 +381,7 @@ class DataStore:
     # -----------------------------------------------------------------------------------------------------------------
 
     #
-    # Edwin 2026-07-16 
+    # Edwin 2026-07-16
     #
     def generate_json_string_for_sphn_connector(self, indent: int=0) -> str:
         """
@@ -410,9 +410,9 @@ class DataStore:
         # Get "content" by calling get_json_dict for each SPHNImagingProcedure in the list
         content = {}
         for imaging_procedure in self.sphn_imaging_procedure_list:
-            
+
             #assert isinstance(imaging_procedure, SPHNImagingProcedure)
-            
+
             # Get the JSON dict for the imaging procedure and add it to the content
             # The returned Reference ID is ignored
             # The source_concept_id is set to 'fake_id' because it is not used in the content
@@ -433,7 +433,7 @@ class DataStore:
 
         json_output_string = json.dumps(output_dict, indent=4)
         return json_output_string
-    
+
 
     #
     # Edwin 2026-07-16
@@ -460,7 +460,7 @@ class DataStore:
         file_path_sanitized = sanitize_filepath(file_path=file_path_replaced, replacement_text="_")
 
         file_path = Path(file_path_sanitized)
-        
+
         if file_path.is_file():
             raise FileExistsError(f"Output file path:'{file_path}' already exists.")
 
@@ -781,7 +781,7 @@ class DataStore:
         """
         Adds a skipped frame (or image) type to the dictionary for statistics.
         """
-        
+
         # Checks
         assert is_valid_string(frame_type)
         assert self.skipped_frame_type_dict is not None and isinstance(self.skipped_frame_type_dict, dict)
@@ -799,7 +799,7 @@ class DataStore:
         """
         Adds a skipped SOPClassUID and its name to the dictionary for statistics.
         """
-        
+
         # Checks
         assert is_valid_string(sop_class_uid)
         assert is_valid_string(sop_class_uid_name)
@@ -818,7 +818,7 @@ class DataStore:
         """
         Adds a contrast bolus agent to the dictionary for statistics.
         """
-        
+
         # Checks
         assert is_valid_string(contrast_bolus_agent)
         assert self.contrast_bolus_agent_dict is not None and isinstance(self.contrast_bolus_agent_dict, dict)
@@ -835,7 +835,7 @@ class DataStore:
         """
         Adds a known contrast bolus ingredient term to the dictionary for statistics.
         """
-        
+
         # Checks
         assert is_valid_string(contrast_bolus_ingredient_term)
         assert self.known_contrast_bolus_ingredient_dict is not None and isinstance(self.known_contrast_bolus_ingredient_dict, dict)
@@ -852,7 +852,7 @@ class DataStore:
         """
         Adds an unknown contrast bolus ingredient term to the dictionary for statistics.
         """
-        
+
         # Checks
         assert is_valid_string(contrast_bolus_ingredient_term)
         assert self.unknown_contrast_bolus_ingredient_dict is not None and isinstance(self.unknown_contrast_bolus_ingredient_dict, dict)
@@ -887,7 +887,7 @@ class DataStore:
         """
         Adds an unknown contrast bolus agent sequence code to the dictionary for statistics.
         """
-        
+
         # Checks
         assert coding_scheme_designator is None or is_valid_string(coding_scheme_designator)
         assert code_value is None or is_valid_string(code_value)
@@ -1153,11 +1153,11 @@ class DataStore:
 
         assert self.sphn_imaging_procedure_list is not None and isinstance(self.sphn_imaging_procedure_list, list)
 
-        #n_procedures = len(self.sphn_imaging_procedure_list) 
+        #n_procedures = len(self.sphn_imaging_procedure_list)
         #n_series = sum(len(proc.has_imaging_series_list) if proc.has_imaging_series_list is not None else 0 for proc in self.sphn_imaging_procedure_list)
         #n_frames = sum(len(series.has_imaging_frame_list) if series.has_imaging_frame_list is not None else 0 for proc in self.sphn_imaging_procedure_list for series in proc.has_imaging_series_list if proc.has_imaging_series_list is not None)
         #return n_procedures, n_series, n_frames
-    
+
         n_procedures = len(self.sphn_imaging_procedure_list)
         n_series = 0
         n_frames = 0

@@ -1,6 +1,6 @@
 """
 sphn_radiopharmaceutical.py:
-    Part of the example dicom2sphn package. 
+    Part of the example dicom2sphn package.
     It contains the SPHNRadiopharmaceutical class, which represents the SPHN Radiopharmaceutical concept in the SPHN schema.
 """
 
@@ -32,7 +32,7 @@ class SPHNRadiopharmaceutical(SPHNDrug):
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
-    @field_validator('has_radionuclide_list', mode='after')  
+    @field_validator('has_radionuclide_list', mode='after')
     @classmethod
     def validate_radionuclide_list(cls, value: list[SPHNRadionuclide]|None=None) -> list[SPHNRadionuclide]|None:
         if value is not None:
@@ -42,7 +42,7 @@ class SPHNRadiopharmaceutical(SPHNDrug):
                 raise TypeError("One or more items in the 'has_radionuclide_list' are not SPHN Radionuclide instances.")
         return value
 
-    @field_validator('has_active_ingredient_list', mode='after')  
+    @field_validator('has_active_ingredient_list', mode='after')
     @classmethod
     def validate_active_ingredient_list(cls, value: list[SPHNSubstance]|None=None) -> list[SPHNSubstance]|None:
         if value is not None:
@@ -52,7 +52,7 @@ class SPHNRadiopharmaceutical(SPHNDrug):
                 raise TypeError("One or more items in the 'has_active_ingredient_list' are not SPHN Substance instances.")
         return value
 
-    @field_validator('has_inactive_ingredient_list', mode='after')  
+    @field_validator('has_inactive_ingredient_list', mode='after')
     @classmethod
     def validate_inactive_ingredient_list(cls, value: list[SPHNSubstance]|None=None) -> list[SPHNSubstance]|None:
         if value is not None:
@@ -62,7 +62,7 @@ class SPHNRadiopharmaceutical(SPHNDrug):
                 raise TypeError("One or more items in the 'has_inactive_ingredient_list' are not SPHN Substance instances.")
         return value
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -80,18 +80,18 @@ class SPHNRadiopharmaceutical(SPHNDrug):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_quantity, 
-                    self.has_article, 
-                    UnorderedList(self.has_radionuclide_list), 
-                    UnorderedList(self.has_active_ingredient_list), 
-                    UnorderedList(self.has_inactive_ingredient_list), 
+                    self.has_quantity,
+                    self.has_article,
+                    UnorderedList(self.has_radionuclide_list),
+                    UnorderedList(self.has_active_ingredient_list),
+                    UnorderedList(self.has_inactive_ingredient_list),
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_quantity, 
-                    other.has_article, 
-                    UnorderedList(other.has_radionuclide_list), 
-                    UnorderedList(other.has_active_ingredient_list), 
-                    UnorderedList(other.has_inactive_ingredient_list), 
+                    other.has_quantity,
+                    other.has_article,
+                    UnorderedList(other.has_radionuclide_list),
+                    UnorderedList(other.has_active_ingredient_list),
+                    UnorderedList(other.has_inactive_ingredient_list),
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -103,7 +103,7 @@ class SPHNRadiopharmaceutical(SPHNDrug):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -111,18 +111,18 @@ class SPHNRadiopharmaceutical(SPHNDrug):
 
         if source_system not in self.has_source_system_list:
             self.has_source_system_list.append(source_system)
-    
+
     #
     # Edwin 2026-08-13
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {

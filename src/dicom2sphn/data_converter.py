@@ -58,20 +58,20 @@ class DataConverter:
         Initializes the DataConverter instance.
         """
 
-    # 
+    #
     # General note:
     #
-    # - The DICOM standard defines various terms, enumerates, etc. 
+    # - The DICOM standard defines various terms, enumerates, etc.
     # - DICOM also uses its own coding scheme: DICOM Controlled Terminology Definitions (DICOM DCM)
     #   - Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/chapter_D.html#DCM_111001
-    # - DICOM also uses other coding schemes: 
+    # - DICOM also uses other coding schemes:
     #   - SNOMED-CT:
     #     - DICOM uses "SCT" as the coding scheme designator for SNOMED-CT
     #     - Link: https://www.snomed.org/
     #     - SNOMED-CT browser: https://browser.ihtsdotools.org/
 
 
-    # 
+    #
     # DICOM Modalities and SPHN Procedures
     #
 
@@ -80,8 +80,8 @@ class DataConverter:
     # - DICOM defined terms: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.7.3.html#sect_C.7.3.1.1.1
     #
     # The DICOM DCM modality related codes can be divided into multiple categories: Acquisition modalities, Non-acquisition modalities,...
-    # Acquisition modalities:     https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_29.html 
-    # Non-acquisition modalities: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_32.html 
+    # Acquisition modalities:     https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_29.html
+    # Non-acquisition modalities: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_32.html
 
 
     # A dictionary mapping DICOM defined modality terms to a corresponding DICOM DCM code and a possible "SNOMED-CT: descendant of: 363679005 |Imaging (procedure)|" code for SPHN Procedure
@@ -175,7 +175,7 @@ class DataConverter:
         "XAPROTOCOL":   (("",    "",           "| XA Protocol (Performed) |"),                         ("", "", ""))
     }
 
-    
+
     #
     # Lossy Image Compression
     #
@@ -186,7 +186,7 @@ class DataConverter:
         "01":  True
     }
 
-    # A dictionary mapping a DICOM DataCompressionAlgorithm tag value to corresponding SPHN ValueSet members: 
+    # A dictionary mapping a DICOM DataCompressionAlgorithm tag value to corresponding SPHN ValueSet members:
     # Key: DICOM DataCompressionAlgorithm tag value
     # Value: a tuple containing:
     # - SPHN DataCompressionAlgorithm_method ValueSet member (e.g. "ISO109181")
@@ -203,7 +203,7 @@ class DataConverter:
         "ISO_23008_2":  ("ISO230082",  "LossyCompression", "HEVC/H.265 Lossy Compression")
     }
 
-    # 
+    #
     # Patient Sex
     #
 
@@ -213,10 +213,10 @@ class DataConverter:
     dicom_patient_sex_code_dict: ClassVar[Mapping[str, tuple[str,str,str]]] = {
         "F":    ("SNOMED", "248152002",         "| Female (finding) |"),            # Female
         "M":    ("SNOMED", "248153007",         "| Male (finding) |"),              # Male
-        "O":    ("SNOMED", "32570681000036106", "| Indeterminate sex (finding) |")  # Other 
+        "O":    ("SNOMED", "32570681000036106", "| Indeterminate sex (finding) |")  # Other
     }
 
-    # 
+    #
     # Pregnancy Status
     #
 
@@ -259,7 +259,7 @@ class DataConverter:
     _patient_position_decubitus_left: ClassVar[tuple[str,str,str]]  = ("SNOMED", "102536004", "| Left lateral decubitus position (finding) |")         # DICOM: "left lateral decubitus"
     _patient_position_inverted: ClassVar[tuple[str,str,str]]        = ("SNOMED", "272587006", "| Position with tilt (finding) |")                      # DICOM: "inverted"
 
-    # Note: The DICOM terms with I (Inverted: the patient's head in a downward (gravity) direction) are converted to 
+    # Note: The DICOM terms with I (Inverted: the patient's head in a downward (gravity) direction) are converted to
     #       SNOMED-CT 272587006 | Position with tilt (finding) |, as SNOMED-CT has no body position finding for an inverted body position
     # Note: The DICOM terms with V (Vertical: the patient's feet in a downward (gravity) direction) are not converted:
     #       Vertical is ambiguous, as it could mean standing or sitting:
@@ -710,7 +710,7 @@ class DataConverter:
         ClassVar[Mapping[str, str]] = \
             {k.lower(): v for k, v in dicom_content_qualification_dict.items()}
 
-    # 
+    #
     # Image and Frame Type
     #
 
@@ -754,140 +754,140 @@ class DataConverter:
         "Eff Atomic Num":           "EffAtomicNum",
         "Electron Density":         "ElectronDensity",
         "Emission":                 "Emission",
-        "Endocavitary":             "Endocavitary", 
-        "Endorectal":               "Endorectal", 
-        "Endovaginal":              "Endovaginal", 
-        "Energy Prop Wt":           "EnergyPropWt", 
-        "Epicardial":               "Epicardial", 
-        "Fetal Heart":              "FetalHeart", 
-        "Filtered":                 "Filtered", 
-        "Flow Encoded":             "FlowEncoded", 
-        "Fluence":                  "Fluence", 
-        "Fluid Attenuated":         "FluidAttenuated", 
-        "Fluoroscopy":              "Fluoroscopy", 
-        "FMRI":                     "FMRI", 
-        "Gated":                    "Gated", 
-        "Gated Tomo":               "GatedTomo", 
-        "Generated 2D":             "Generated2D", 
-        "Gynecology":               "Gynecology", 
-        "High Energy":              "HighEnergy", 
-        "Image Addition":           "ImageAddition", 
-        "Intracardiac":             "Intracardiac", 
-        "Intraoperative":           "Intraoperative", 
-        "Intravascular":            "Intravascular", 
-        "Label":                    "Label", 
-        "Localizer":                "Localizer", 
-        "Longitudinal":             "Longitudinal", 
-        "Low Energy":               "LowEnergy", 
-        "M Mode":                   "MMode", 
-        "Masked":                   "Masked", 
-        "Mat Fractional":           "MatFractional", 
-        "Mat Modified":             "MatModified", 
-        "Mat Removed":              "MatRemoved", 
-        "Mat Specific":             "MatSpecific", 
-        "Mat Value Based":          "MatValueBased", 
-        "Max IP":                   "MaxIP", 
-        "Maximum":                  "Maximum", 
-        "Mean":                     "Mean", 
-        "Median":                   "Median", 
-        "Metabolite Map":           "MetaboliteMap", 
-        "Min IP":                   "MinIP", 
-        "Minimum":                  "Minimum", 
-        "Mixed":                    "Mixed", 
-        "Modulus Subtract":         "ModulusSubtract", 
-        "Montage":                  "Montage", 
-        "Motion":                   "Motion", 
-        "MPR":                      "MPR", 
-        "Multiecho":                "Multiecho", 
-        "Multiplication":           "Multiplication", 
-        "Musculoskeletal":          "Musculoskeletal", 
-        "Neonatal Head":            "NeonatalHead", 
-        "Non Parallel":             "NonParallel", 
-        "None":                     "None", 
-        "Obstetrical":              "Obstetrical", 
-        "ONH":                      "ONH", 
-        "Ophthalmic":               "Ophthalmic", 
-        "Original":                 "Original", 
-        "Other":                    "Other", 
-        "Overview":                 "Overview", 
-        "Parallel":                 "Parallel", 
-        "Pediatric":                "Pediatric", 
-        "Pelvic":                   "Pelvic", 
-        "Perfusion":                "Perfusion", 
-        "Phase Map":                "PhaseMap", 
-        "Phase Subtract":           "PhaseSubtract", 
-        "Portal":                   "Portal", 
-        "Post Contrast":            "PostContrast", 
-        "Postbiopsy":               "Postbiopsy", 
-        "Postbiopsy Minus":         "PostbiopsyMinus", 
-        "Postbiopsy Plus":          "PostbiopsyPlus", 
-        "Postfire":                 "Postfire", 
-        "Postfire Minus":           "PostfireMinus", 
-        "Postfire Plus":            "PostfirePlus", 
-        "Postmarker":               "Postmarker", 
-        "Postmarker Minus":         "PostmarkerMinus", 
-        "Postmarker Plus":          "PostmarkerPlus", 
-        "Pre Contrast":             "PreContrast", 
-        "Prefire":                  "Prefire", 
-        "Prefire Minus":            "PrefireMinus", 
-        "Prefire Plus":             "PrefirePlus", 
-        "Primary":                  "Primary", 
-        "Projection Image":         "ProjectionImage", 
-        "Proton Density":           "ProtonDensity", 
-        "PW Doppler":               "PWDoppler", 
-        "Quantity":                 "Quantity", 
-        "Radiograph":               "Radiograph", 
-        "Realtime":                 "Realtime", 
-        "Recon Gated Tomo":         "ReconGatedTomo", 
-        "Recon Tomo":               "ReconTomo", 
-        "Reference":                "Reference", 
-        "Resampled":                "Resampled", 
-        "Resp Gated":               "RespGated", 
-        "Rest":                     "Rest", 
-        "Retinal Thick":            "RetinalThick", 
-        "Retroperitoneal":          "Retroperitoneal", 
-        "Scrotal":                  "Scrotal", 
-        "Secondary":                "Secondary", 
-        "Simulator":                "Simulator", 
-        "Single Plane":             "SinglePlane", 
-        "Small Parts":              "SmallParts", 
-        "Spatially-Related Frames": "SpatiallyRelatedFrames", 
-        "Spectroscopy":             "Spectroscopy", 
-        "Static":                   "Static", 
-        "Std Deviation":            "StdDeviation", 
-        "Stereo L":                 "StereoL", 
-        "Stereo Minus":             "StereoMinus", 
-        "Stereo Plus":              "StereoPlus", 
-        "Stereo R":                 "StereoR", 
-        "Stereo Scout":             "StereoScout", 
-        "STIR":                     "STIR", 
-        "Stress":                   "Stress", 
-        "Subtraction":              "Subtraction", 
-        "T1":                       "T1", 
-        "T1 Map":                   "T1Map", 
-        "T2":                       "T2", 
-        "T2 Map":                   "T2Map", 
-        "T2 Star":                  "T2Star", 
-        "Tagging":                  "Tagging", 
-        "TEE":                      "TEE", 
-        "Temperature":              "Temperature", 
-        "Thumbnail":                "Thumbnail", 
-        "Thyroid":                  "Thyroid", 
-        "Tissue Characterization":  "TissueCharacterization", 
-        "TOF":                      "TOF", 
-        "Tomo":                     "Tomo", 
-        "Tomo Proj":                "TomoProj", 
-        "Tomo Scout":               "TomoScout", 
-        "Tomosynthesis":            "Tomosynthesis", 
-        "Transcranial":             "Transcranial", 
-        "Transmission":             "Transmission", 
-        "TTE":                      "TTE", 
-        "US Biopsy":                "USBiopsy", 
-        "Vascular":                 "Vascular", 
-        "Velocity":                 "Velocity", 
-        "Velocity Map":             "VelocityMap", 
-        "VMI":                      "VMI", 
-        "Volume":                   "Volume", 
+        "Endocavitary":             "Endocavitary",
+        "Endorectal":               "Endorectal",
+        "Endovaginal":              "Endovaginal",
+        "Energy Prop Wt":           "EnergyPropWt",
+        "Epicardial":               "Epicardial",
+        "Fetal Heart":              "FetalHeart",
+        "Filtered":                 "Filtered",
+        "Flow Encoded":             "FlowEncoded",
+        "Fluence":                  "Fluence",
+        "Fluid Attenuated":         "FluidAttenuated",
+        "Fluoroscopy":              "Fluoroscopy",
+        "FMRI":                     "FMRI",
+        "Gated":                    "Gated",
+        "Gated Tomo":               "GatedTomo",
+        "Generated 2D":             "Generated2D",
+        "Gynecology":               "Gynecology",
+        "High Energy":              "HighEnergy",
+        "Image Addition":           "ImageAddition",
+        "Intracardiac":             "Intracardiac",
+        "Intraoperative":           "Intraoperative",
+        "Intravascular":            "Intravascular",
+        "Label":                    "Label",
+        "Localizer":                "Localizer",
+        "Longitudinal":             "Longitudinal",
+        "Low Energy":               "LowEnergy",
+        "M Mode":                   "MMode",
+        "Masked":                   "Masked",
+        "Mat Fractional":           "MatFractional",
+        "Mat Modified":             "MatModified",
+        "Mat Removed":              "MatRemoved",
+        "Mat Specific":             "MatSpecific",
+        "Mat Value Based":          "MatValueBased",
+        "Max IP":                   "MaxIP",
+        "Maximum":                  "Maximum",
+        "Mean":                     "Mean",
+        "Median":                   "Median",
+        "Metabolite Map":           "MetaboliteMap",
+        "Min IP":                   "MinIP",
+        "Minimum":                  "Minimum",
+        "Mixed":                    "Mixed",
+        "Modulus Subtract":         "ModulusSubtract",
+        "Montage":                  "Montage",
+        "Motion":                   "Motion",
+        "MPR":                      "MPR",
+        "Multiecho":                "Multiecho",
+        "Multiplication":           "Multiplication",
+        "Musculoskeletal":          "Musculoskeletal",
+        "Neonatal Head":            "NeonatalHead",
+        "Non Parallel":             "NonParallel",
+        "None":                     "None",
+        "Obstetrical":              "Obstetrical",
+        "ONH":                      "ONH",
+        "Ophthalmic":               "Ophthalmic",
+        "Original":                 "Original",
+        "Other":                    "Other",
+        "Overview":                 "Overview",
+        "Parallel":                 "Parallel",
+        "Pediatric":                "Pediatric",
+        "Pelvic":                   "Pelvic",
+        "Perfusion":                "Perfusion",
+        "Phase Map":                "PhaseMap",
+        "Phase Subtract":           "PhaseSubtract",
+        "Portal":                   "Portal",
+        "Post Contrast":            "PostContrast",
+        "Postbiopsy":               "Postbiopsy",
+        "Postbiopsy Minus":         "PostbiopsyMinus",
+        "Postbiopsy Plus":          "PostbiopsyPlus",
+        "Postfire":                 "Postfire",
+        "Postfire Minus":           "PostfireMinus",
+        "Postfire Plus":            "PostfirePlus",
+        "Postmarker":               "Postmarker",
+        "Postmarker Minus":         "PostmarkerMinus",
+        "Postmarker Plus":          "PostmarkerPlus",
+        "Pre Contrast":             "PreContrast",
+        "Prefire":                  "Prefire",
+        "Prefire Minus":            "PrefireMinus",
+        "Prefire Plus":             "PrefirePlus",
+        "Primary":                  "Primary",
+        "Projection Image":         "ProjectionImage",
+        "Proton Density":           "ProtonDensity",
+        "PW Doppler":               "PWDoppler",
+        "Quantity":                 "Quantity",
+        "Radiograph":               "Radiograph",
+        "Realtime":                 "Realtime",
+        "Recon Gated Tomo":         "ReconGatedTomo",
+        "Recon Tomo":               "ReconTomo",
+        "Reference":                "Reference",
+        "Resampled":                "Resampled",
+        "Resp Gated":               "RespGated",
+        "Rest":                     "Rest",
+        "Retinal Thick":            "RetinalThick",
+        "Retroperitoneal":          "Retroperitoneal",
+        "Scrotal":                  "Scrotal",
+        "Secondary":                "Secondary",
+        "Simulator":                "Simulator",
+        "Single Plane":             "SinglePlane",
+        "Small Parts":              "SmallParts",
+        "Spatially-Related Frames": "SpatiallyRelatedFrames",
+        "Spectroscopy":             "Spectroscopy",
+        "Static":                   "Static",
+        "Std Deviation":            "StdDeviation",
+        "Stereo L":                 "StereoL",
+        "Stereo Minus":             "StereoMinus",
+        "Stereo Plus":              "StereoPlus",
+        "Stereo R":                 "StereoR",
+        "Stereo Scout":             "StereoScout",
+        "STIR":                     "STIR",
+        "Stress":                   "Stress",
+        "Subtraction":              "Subtraction",
+        "T1":                       "T1",
+        "T1 Map":                   "T1Map",
+        "T2":                       "T2",
+        "T2 Map":                   "T2Map",
+        "T2 Star":                  "T2Star",
+        "Tagging":                  "Tagging",
+        "TEE":                      "TEE",
+        "Temperature":              "Temperature",
+        "Thumbnail":                "Thumbnail",
+        "Thyroid":                  "Thyroid",
+        "Tissue Characterization":  "TissueCharacterization",
+        "TOF":                      "TOF",
+        "Tomo":                     "Tomo",
+        "Tomo Proj":                "TomoProj",
+        "Tomo Scout":               "TomoScout",
+        "Tomosynthesis":            "Tomosynthesis",
+        "Transcranial":             "Transcranial",
+        "Transmission":             "Transmission",
+        "TTE":                      "TTE",
+        "US Biopsy":                "USBiopsy",
+        "Vascular":                 "Vascular",
+        "Velocity":                 "Velocity",
+        "Velocity Map":             "VelocityMap",
+        "VMI":                      "VMI",
+        "Volume":                   "Volume",
         "Whole Body":               "WholeBody"
     }
 
@@ -904,8 +904,8 @@ class DataConverter:
 
     # The DICOM BodyPartExamined tag value uses DICOM defined terms which should be converted to SNOMED-CT codes for SPHN
 
-    # The newer DICOM tags: 
-    # - Anatomic Region Sequence (0008,2218) or 
+    # The newer DICOM tags:
+    # - Anatomic Region Sequence (0008,2218) or
     # - Primary Anatomic Structure Sequence (0008,2228)
     # already use the indicated SNOMED-CT codes, so this dictionary is only needed for the older BodyPartExamined tag (0018,0015)
     #
@@ -1615,18 +1615,18 @@ class DataConverter:
     # #######################################################################################
 
     # A dictionary mapping:
-    #   - DICOM Table CID 12 "Imaging Contrast Agent" codes and 
+    #   - DICOM Table CID 12 "Imaging Contrast Agent" codes and
     #   - DICOM Table CID 13. "Imaging Contrast Agent Ingredient" codes
     # to the corresponding SPHN contrast agent active ingredient SNOMED CT codes:
     # Key: Tuple with:
     #   - coding scheme designator (e.g.: "SCT")
-    #   - code value (e.g.: "90745007") 
+    #   - code value (e.g.: "90745007")
     #   - human-readable description (e.g.:"Bunamiodyl")
     # Value: Tuple with:
     #   - coding scheme designator (e.g.: "SNOMED")
-    #   - code value (e.g.: "90745007") 
+    #   - code value (e.g.: "90745007")
     #   - human-readable description (e.g.:"| Bunamiodyl (substance) |")
-    # Note(s): 
+    # Note(s):
     #   - The "coding scheme designator" in DICOM Table CID 12 has "SCT" for SNOMED CT codes.
     #   - DICOM prefers the use of SNOMED CT Product concepts when available, SPHN allows only SNOMED CT Substance concepts.
     #   - All values in this mapping should have a valid SNOMED CT code entry.
@@ -1686,7 +1686,7 @@ class DataConverter:
 
         # Active elements and groups (5)
         ### Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
-        ("SCT",    "44588005"): ("SNOMED",   "44588005", "| Iodine (substance) |"),                                                  # Iodine                               # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code   
+        ("SCT",    "44588005"): ("SNOMED",   "44588005", "| Iodine (substance) |"),                                                  # Iodine                               # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
         ("SCT",    "39290007"): ("SNOMED",   "39290007", "| Barium (substance) |"),                                                  # Barium                               # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
         ("SCT",   "768763008"): ("SNOMED",   "58281002", "| Gadolinium (substance) |"),                                              # Gadolinium                           # DICOM code is a product concept # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
         ("SCT",    "58281002"): ("SNOMED",   "58281002", "| Gadolinium (substance) |"),                                              # Gadolinium                           # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
@@ -1768,7 +1768,7 @@ class DataConverter:
     #   - the manufacturer (e.g.: "GE")
     #   - a list of active ingredient's name (e.g.: ["Metrizamide"])
     #   - a list of inactive ingredient's name (only populated in a few cases) (e.g.: ["Galactose"])
-    # Note: 
+    # Note:
     #   - All trade names should have a manufacturer and at least one active ingredient.
     #   - The active ingredient should be listed in:
     #      - contrast_agent_active_ingredient_name_2_snomed_code or
@@ -1890,21 +1890,21 @@ class DataConverter:
     # Key: Contrast agent trade name (e.g.: "Acetrizoate Sodium")
     # Value: Tuple with:
     #   - coding scheme designator (e.g.: "SNOMED")
-    #   - code value (e.g.: "32836007") 
+    #   - code value (e.g.: "32836007")
     #   - human-readable description (e.g.:"| Sodium acetrizoate (substance) |"))
-    # Note(s): 
+    # Note(s):
     #   - The active ingredients from the above contrast_agent_trade_name_2_manufacturer_and_ingredient_name mapping
-    #     should have a corresponding entry in this mapping. An exception is "Air" which is in the 
+    #     should have a corresponding entry in this mapping. An exception is "Air" which is in the
     #     contrast_agent_active_element_names_2_snomed_code mapping
-    #   - The active ingredients listed in DICOM Table CID 12 "Imaging Contrast Agent" 
-    #     should have a corresponding entry in this mapping. Exceptions are active elements which are covered in the 
+    #   - The active ingredients listed in DICOM Table CID 12 "Imaging Contrast Agent"
+    #     should have a corresponding entry in this mapping. Exceptions are active elements which are covered in the
     #     contrast_agent_active_element_names_2_snomed_code mapping.
     #   - The "coding scheme designator" in DICOM Table CID 12 has "SCT" for SNOMED CT codes.
     #   - All active ingredients should have a valid SNOMED CT code entry.
-    #   - See also: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_12.html    
+    #   - See also: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_12.html
     #   - See also: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_cid_13.html
     contrast_agent_active_ingredient_name_2_snomed_code: ClassVar[Mapping[str, tuple[str, str, str]]] = {
-        
+
         # CT/X-ray
         ## Iodine-based (29)
         "Acetrizoate Sodium":                     ("SNOMED",   "32836007", "| Sodium acetrizoate (substance) |"),
@@ -1964,14 +1964,14 @@ class DataConverter:
         "Ferumoxytol":                            ("SNOMED",  "442951001", "| Ferumoxytol (substance) |"),                          # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, not included in SPHN yet
         ## Manganese-based (1)
         "Mangafodipir Trisodium":                 ("SNOMED",  "410872002", "| Mangafodipir trisodium (substance) |"),
-        
+
         # Ultrasound
         ## Microbubble-based (3)
         "Perflutren":                             ("SNOMED",  "409292001", "| Perflutren (substance) |"),
         "Sulfur Hexafluoride Lipid Microspheres": ("SNOMED",  "724034007", "| Sulfur hexafluoride lipid microsphere (substance) |"),
         ### Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, not included in SPHN yet
         "Perflubutane":                           ("SNOMED",  "419765001", "| Perfluorobutane (substance) |"),                      # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, not included in SPHN yet
-        
+
         # Additional names from DICOM CID 12
         "Iodipamide":                             ("SNOMED",  "398939009", "| Iodipamide (substance) |"),
         "Iothalamate":                            ("SNOMED",  "395981002", "| Iothalamate (substance) |"),
@@ -2002,13 +2002,13 @@ class DataConverter:
     # Key: Contrast agent active element (group) name (e.g.: "Iodine")
     # Value: Tuple with:
     #   - coding scheme designator (e.g.: "SNOMED")
-    #   - code value (e.g.: "44588005") 
+    #   - code value (e.g.: "44588005")
     #   - human-readable description (e.g.:"| Iodine (substance) |"))
-    # Note(s): 
+    # Note(s):
     #   - The keys in this mapping should be title-cased versions of the active element names.
     #   - The active ingredients from the above contrast_agent_trade_name_2_manufacturer_and_ingredient_name mapping
     #     can have a corresponding entry in this mapping. For example "Air".
-    #   - The active elements listed in DICOM Table CID 12 "Imaging Contrast Agent" 
+    #   - The active elements listed in DICOM Table CID 12 "Imaging Contrast Agent"
     #     should have a corresponding entry in this mapping. For example "Air", "Water", "Oxygen".
     #   - The "coding scheme designator" in DICOM Table CID 12 has "SCT" for SNOMED CT codes.
     #   - All active ingredients should have a valid SNOMED CT code entry.
@@ -2032,7 +2032,7 @@ class DataConverter:
 
 
     # Dictionary mapping:
-    #   - contrast agent trade names, 
+    #   - contrast agent trade names,
     #   - active ingredient names,
     #   - active element (group) names,
     # to regex patterns
@@ -2043,11 +2043,11 @@ class DataConverter:
     #   - See also: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_cid_12.html
     #   - See also: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_cid_13.html
     contrast_agent_names_2_patterns: ClassVar[Mapping[str, str]] = {
-        
+
         # ##################################################
         # Trade Names
         # ##################################################
-    
+
         # CT/X-ray (62)
         ## Iodine-based (46)
         "Amipaque":                 r"\b(ami(?:paque|pak|paqe|paq))",
@@ -2064,7 +2064,7 @@ class DataConverter:
         "Gastrografin":             r"\b(gastrografin)",
         "Gastrovist":               r"\b(gastrovist)",
         "Hexabrix":                 r"\b(hexabrix)",
-        "Hypaque":                  r"\b(hy(?:paque|pak|paqe|paq))(?![a-z]*[-\s]?meglumine)",        
+        "Hypaque":                  r"\b(hy(?:paque|pak|paqe|paq))(?![a-z]*[-\s]?meglumine)",
         "Hypaque Meglumine":        r"\b(hy(?:paque|pak|paqe|paq)[-\s]?meglumine)",
         "Imagenil":                 r"\b(imagenil)",
         "Imagopaque":               r"\b(imago(?:paque|pak|paqe|paq))",
@@ -2074,7 +2074,7 @@ class DataConverter:
         "Isopaque":                 r"\b(iso(?:paque|pak|paqe|paq))",
         "Isovist":                  r"\b(isovist)",
         "Isovue":                   r"\b(isovue)",
-        "MD":                       r"\b(md)(?![-\s]?(?:gastroview))", # r"\b(md)(?=[-\s]?(?:50|60|76)r?\b)" 
+        "MD":                       r"\b(md)(?![-\s]?(?:gastroview))", # r"\b(md)(?=[-\s]?(?:50|60|76)r?\b)"
         "MD Gastroview":            r"\b((?:md[-\s]?)?gastroview)",
         "Niopam":                   r"\b(niopam)",
         "Omnipaque":                r"\b(omni(?:paque|pak|paqe|paq))",
@@ -2153,7 +2153,7 @@ class DataConverter:
         # ##################################################
         # Contrast Agent Active Ingredients
         # ##################################################
-        
+
         # CT/X-ray
         ## Iodine-based (29)
         "Acetrizoate Sodium":                     r"\b(acetrizoate[-\s]?sodium|sodium[-\s]?acetrizoate)\b",
@@ -2190,7 +2190,7 @@ class DataConverter:
         ## Oil-based (2)
         "Ethiodized Oil":                         r"\b(ethiodi[sz]ed[-\s]?oil|ethiodi[sz]ed[-\s]?poppyseed[-\s]?oil)\b",
         "Iophendylate":                           r"\b(iophendylate)\b",
-        
+
         # MRI (16)
         ## Gadolinium-based (12)
         "Gadobenic Acid":                         r"\b(?<!meglumine[-\s])(?<!meglumine)(gadobenic[-\s]?acid|gadobenate)\b(?![-\s]?(?:di)?meglumine)",
@@ -2213,7 +2213,7 @@ class DataConverter:
         "Ferumoxytol":                            r"\b(ferumoxytol)\b",                                                                 # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, not included in SPHN yet
         ## Manganese-based (1)
         "Mangafodipir Trisodium":                 r"\b(mangafodipir(?:[-\s]?trisodium)?)\b",
-        
+
         # Ultrasound (3)
         ## Microbubble-based (3)
         #### already included: "Air":             r"\b(air)\b",
@@ -2256,7 +2256,7 @@ class DataConverter:
         # ##################################################
         # Active element(s) or functional atom(groups)
         # ##################################################
-        
+
         ## Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
         "Iodine":                   r"\b(iodine|i)(?![.\s]?[vme]\b)(?=\b|\d)",                                              # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
         "Barium":                   r"\b(barium|ba)(?![-\s]?(?:sulfate|sulphate)|so4)(?=\b|\d|cl\d?\b)",                    # Not a subclass of SNOMED-CT 385420005 | Contrast media (substance) |, but included in SPHN Contrast Agent Active Ingredient code
@@ -2352,7 +2352,7 @@ class DataConverter:
         #("NCIt", "C38244"):    ("SNOMED", "",           ""),                                                       # "Intraepithelial route",      # There used to be a SNOMED RT code: G-D111, but it is not in SNOMED CT, concept: 89947002
         #("NCIt", "C38306"):    ("SNOMED", "",           ""),                                                       # "Transluminal route",         # There used to be a SNOMED RT code: G-D142, but it is not in SNOMED CT, concept: 9942002
         #("NCIt", "C38213"):    ("SNOMED", "",           ""),                                                       # "Extraluminal route",         # There used to be a SNOMED RT code: G-D146, but it is not in SNOMED CT, concept: 31638007
-        #("DCM", "127070"):     ("SNOMED", "",           ""),                                                       # "Retro-orbital route",        # A technique used to administer substances via the vascular sinus and plexus located directly 
+        #("DCM", "127070"):     ("SNOMED", "",           ""),                                                       # "Retro-orbital route",        # A technique used to administer substances via the vascular sinus and plexus located directly
                                                                                                                                                     # behind the eye in small research animals like mice and rats
         # Other routes by Edwin:
         #                       ("SNOMED", "372471009",  "| Intravesical route (qualifier value) |"),
@@ -2363,11 +2363,11 @@ class DataConverter:
     # Key: Administration route name
     # Value: Regex pattern to match the route in the DICOM string
     route_patterns: ClassVar[Mapping[str, re.Pattern]] = {
-        "Oral":             r"\b(oral|peroral|po|per\s*os)\b", 
-        "Intravenous":      r"\b(iv|intravenous|intra-venous|intra\s*venous)\b", 
-        "Intra-arterial":   r"\b(ia|intra-arterial|intraarterial|intra\s*arterial)\b", 
-        "Intrathecal":      r"\b(intrathecal|intraspinal)\b", 
-        "Intra-articular":  r"\b(intra-articular|intraarticular|intra\s*articular|intra-joint|intra\s*joint)\b", 
+        "Oral":             r"\b(oral|peroral|po|per\s*os)\b",
+        "Intravenous":      r"\b(iv|intravenous|intra-venous|intra\s*venous)\b",
+        "Intra-arterial":   r"\b(ia|intra-arterial|intraarterial|intra\s*arterial)\b",
+        "Intrathecal":      r"\b(intrathecal|intraspinal)\b",
+        "Intra-articular":  r"\b(intra-articular|intraarticular|intra\s*articular|intra-joint|intra\s*joint)\b",
         "Inhalation":       r"\b(inhalation|inhaled|endotracheal)\b",
         "Intravesical":     r"\b(intravesical|bladder)\b",
         "Intracavitary":    r"\b(intracavitary|intrauterine|fistula)\b",
@@ -2618,7 +2618,7 @@ class DataConverter:
         "PK11195 ^11^C":                            r"(?<![a-z0-9])((?:r[-\s]?)?pk[-\s]?11195|1\-\(2\-chlorophenyl\)\-n\-methyl\-n\-\(1\-methylpropyl\)\-3\-isoquinolinecarboxamide)(?![a-z0-9])",
         "Polatuzumab vedotin ^89^Zr":               r"(?<![a-z0-9])(polatuzumab(?:[-\s]?vedotin)?|rg[-\s]?7596|dcds[-\s]?4501a)(?![a-z0-9])",
         "PSMA-1007 F^18^":                          r"(?<![a-z0-9])(psma[-\s]?1007)(?![a-z0-9])",
-        "PSMA-11 Ga^68^":                           r"(?<![a-z0-9])(psma[-\s]?11|psma[-\s]?hbed[-\s]?cc|glu[-\s‑]?nh[-\s‑]?co[-\s‑]?nh[-\s‑]?lys\(ahx\)[-\s‑]?hbed[-\s‑]?cc|gozetotide|illuccix|locametz)(?![a-z0-9])",  # psma-hbed-cc, gozetotide, illuccix, locametz: additional
+        "PSMA-11 Ga^68^":                           r"(?<![a-z0-9])(psma[-\s]?11|psma[-\s]?hbed[-\s]?cc|glu[-\s\u2011]?nh[-\s\u2011]?co[-\s\u2011]?nh[-\s\u2011]?lys\(ahx\)[-\s\u2011]?hbed[-\s\u2011]?cc|gozetotide|illuccix|locametz)(?![a-z0-9])",  # psma-hbed-cc, gozetotide, illuccix, locametz: additional
         "PSMA-617 Ga^68^":                          rf"(?<![a-z0-9])({_rp_iso_Ga68}{_rp_sep}(?:ga[-\s]?)?psma[-\s]?617|(?:ga[-\s]?)?psma[-\s]?617{_rp_sep}{_rp_iso_Ga68})(?![a-z0-9])",
         "PTSM Cu^62^":                              r"(?<![a-z0-9])((?:cu[-\s]?)?ptsm)(?![a-z0-9])",
         "R1507 ^89^Zr":                             r"(?<![a-z0-9])(r[-\s]?1507)(?![a-z0-9])",

@@ -1,5 +1,5 @@
 """
-sphn_imaging_procedure.py: 
+sphn_imaging_procedure.py:
     Part of the example dicom2sphn package.
     It contains the SPHNImagingProcedure class, which represents the SPHN ImagingProcedure concept in the SPHN schema.
 """
@@ -29,7 +29,7 @@ from .sphn_subject_pseudo_identifier import SPHNSubjectPseudoIdentifier
 # The SPHN ImagingProcedure class representing the SPHN ImagingProcedure concept in the SPHN schema.
 #
 class SPHNImagingProcedure(SPHNConcept):
-    
+
     has_start_datetime: datetime|None=None                              # (0:1) xsd:dateTime
     has_end_datetime: datetime|None=None                                # (0:1) xsd:dateTime                # Not in DICOM
     has_description: str|None=None                                      # (0:1) xsd:string
@@ -41,7 +41,7 @@ class SPHNImagingProcedure(SPHNConcept):
     has_subject_administrative_sex: SPHNAdministrativeSex|None=None     # (0:1) SPHN AdministrativeSex
     has_subject_pregnancy_status_code: SPHNCode|None=None               # (0:1) SPHN Code or SPHN Terminology
     has_intent: SPHNIntent|None=None                                    # (0:1) SPHN Intent
-    
+
     has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)
     has_code_list: list[SPHNCode]                                       # (1:n) SPHN Code or SPHN Terminology (list)
     has_imaging_series_list: list[SPHNImagingSeries]|None=None          # (0:n) SPHN ImagingSeries (list)
@@ -60,7 +60,7 @@ class SPHNImagingProcedure(SPHNConcept):
     def validate_string_or_none(cls, value: str|None) -> str|None:
         if value is not None and not is_valid_string(value):
             raise ValueError(f"SPHN 'has_description' value '{value}' is not a valid string")
-        return value  
+        return value
 
     @field_validator('has_body_site_list', mode='after')
     @classmethod
@@ -91,7 +91,7 @@ class SPHNImagingProcedure(SPHNConcept):
                 raise TypeError("One or more items in 'has_imaging_series_list' are not SPHN ImagingSeries instances")
         return value
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -109,8 +109,8 @@ class SPHNImagingProcedure(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_start_datetime, 
-                    self.has_end_datetime, 
+                    self.has_start_datetime,
+                    self.has_end_datetime,
                     self.has_description,
                     self.has_subject_pseudo_identifier,
                     self.has_subject_age,
@@ -126,8 +126,8 @@ class SPHNImagingProcedure(SPHNConcept):
                     UnorderedList(self.has_code_list),
                     UnorderedList(self.has_source_system_list),
                 ) == (
-                    other.has_start_datetime, 
-                    other.has_end_datetime, 
+                    other.has_start_datetime,
+                    other.has_end_datetime,
                     other.has_description,
                     other.has_subject_pseudo_identifier,
                     other.has_subject_age,
@@ -152,7 +152,7 @@ class SPHNImagingProcedure(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_body_site(self, body_site: SPHNBodySite) -> None:
-        """ 
+        """
         Adds the body_site to the list
         """
         # Checks
@@ -169,7 +169,7 @@ class SPHNImagingProcedure(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_code(self, code: SPHNCode) -> None:
-        """ 
+        """
         Adds the code to the list
         """
         # Checks
@@ -183,7 +183,7 @@ class SPHNImagingProcedure(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_imaging_series(self, imaging_series: SPHNImagingSeries) -> None:
-        """ 
+        """
         Adds the imaging_series to the list
         """
         # Checks
@@ -199,7 +199,7 @@ class SPHNImagingProcedure(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -214,15 +214,15 @@ class SPHNImagingProcedure(SPHNConcept):
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -283,7 +283,7 @@ class SPHNImagingProcedure(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.ImagingProcedure.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

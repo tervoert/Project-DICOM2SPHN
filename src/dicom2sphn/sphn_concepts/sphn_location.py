@@ -1,5 +1,5 @@
 """
-sphn_location.py: 
+sphn_location.py:
     Part of the example dicom2sphn package.
     It contains the SPHNLocation class, which represents the SPHN Location concept in the SPHN schema.
 """
@@ -22,9 +22,9 @@ class SPHNLocation(SPHNConcept):
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
-   
 
-    @field_validator('has_exact', mode='after')  
+
+    @field_validator('has_exact', mode='after')
     @classmethod
     def validate_string_or_none(cls, value: str|None) -> str|None:
         if value is not None and not is_valid_string(value):
@@ -40,10 +40,10 @@ class SPHNLocation(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_type_code, 
+                    self.has_type_code,
                     self.has_exact
                 ) == (
-                    other.has_type_code, 
+                    other.has_type_code,
                     other.has_exact
                 )
 
@@ -56,13 +56,13 @@ class SPHNLocation(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

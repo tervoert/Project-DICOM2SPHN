@@ -193,7 +193,7 @@ def convert_code_sequence_item_to_body_position_code(
         indent: int=0
     ) -> CodeTuple|None:
     """
-    Returns the code for SPHN BodyPosition corresponding to the code in a DICOM PatientOrientationCodeSequence, 
+    Returns the code for SPHN BodyPosition corresponding to the code in a DICOM PatientOrientationCodeSequence,
     PatientOrientationModifierCodeSequence, PatientGantryRelationshipCodeSequence or PatientEquipmentRelationshipCodeSequence item.
     The code is mapped with the given mapping dictionary (e.g. DataConverter.dicom_patient_orientation_code_dict).
     Parameters:
@@ -298,7 +298,7 @@ def get_patient_position_from_dicom(dataset: Dataset, context: Context, indent: 
 
     # Tag:	                (0018,5100)
     # Type:	                Conditionally Required, Empty if Unknown (2C)
-    #                       Required for CT, MR, Enhanced CT, Enhanced MR, Enhanced Color MR and MR Spectroscopy 
+    #                       Required for CT, MR, Enhanced CT, Enhanced MR, Enhanced Color MR and MR Spectroscopy
     #                       when the PatientOrientationCodeSequence (0054,0410) is not present
     # Keyword:              PatientPosition
     # Value Multiplicity:   1
@@ -315,7 +315,7 @@ def get_patient_position_from_dicom(dataset: Dataset, context: Context, indent: 
     value = dataset.get("PatientPosition", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientPosition tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientPosition tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -361,7 +361,7 @@ def get_patient_orientation_code_sequence_from_dicom(dataset: Dataset, context: 
     value = dataset.get("PatientOrientationCodeSequence", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientOrientationCodeSequence tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientOrientationCodeSequence tag was not found")
         return None
 
     if not isinstance(value, Sequence):
@@ -405,7 +405,7 @@ def get_patient_orientation_modifier_code_sequence_from_dicom(dataset: Dataset, 
     value = dataset.get("PatientOrientationModifierCodeSequence", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientOrientationModifierCodeSequence tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientOrientationModifierCodeSequence tag was not found")
         return None
 
     if not isinstance(value, Sequence):
@@ -449,7 +449,7 @@ def get_patient_gantry_relationship_code_sequence_from_dicom(dataset: Dataset, c
     value = dataset.get("PatientGantryRelationshipCodeSequence", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientGantryRelationshipCodeSequence tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientGantryRelationshipCodeSequence tag was not found")
         return None
 
     if not isinstance(value, Sequence):

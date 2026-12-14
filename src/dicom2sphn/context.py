@@ -1,5 +1,5 @@
 """
-context.py: 
+context.py:
     Part of the example dicom2sphn package.
     It contains the Context class, which holds the application context and configuration.
 """
@@ -18,9 +18,9 @@ from .ucum_terminology import UCUMTerminology
 
 class Context(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
-    
+
     logger: LoggerProtocol = Field(..., description="Logger for the application")
-    
+
     sphn_schema: SPHNSchemaGraph | None = Field(None, description="SPHN RDF schema graph")
 
     snomed_ct: SNOMEDCTTerminology | None = Field(None, description="SNOMED CT terminology (concept hierarchy), None if not configured")

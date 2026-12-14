@@ -30,7 +30,7 @@ type Age = tuple[int, Code]  # (value, ucum_unit_code)
 
 #
 # Edwin 2026-08-09
-# 
+#
 def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> None:
     """
     Get the metadata related to SPHN ImagingFrame from the dataset
@@ -53,13 +53,13 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
     sphn_schema = data_store.sphn_schema
 
     # The SPHN Imaging Procedure, Subject Pseudo Identifier, and Source System must be available in the data store
-    assert isinstance(data_store.sphn_imaging_procedure, SPHNImagingProcedure)            
+    assert isinstance(data_store.sphn_imaging_procedure, SPHNImagingProcedure)
     assert isinstance(data_store.sphn_subject_pseudo_identifier, SPHNSubjectPseudoIdentifier)
     assert isinstance(data_store.sphn_source_system, SPHNSourceSystem)
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # StudyDate and StudyTime
     #
 
@@ -102,7 +102,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
             study_start_datetime_obj = combine_dicom_date_and_time(study_date, "", dicom_timezone, logger, indent=indent+2)
         else:
             logger.debug(" "*(indent+0) + "Could not combine StudyDate and StudyTime: Study Date not defined")
-        
+
         if study_start_datetime_obj is not None:
             # Set the study start datetime in the data store
             data_store.study_start_datetime = study_start_datetime_obj
@@ -126,12 +126,12 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # StudyDescription
     #
 
     if data_store.sphn_imaging_procedure.has_description is None:
-    
+
         study_description = get_study_description_from_dicom(dataset, context, indent=indent+2)
 
         if study_description is not None:
@@ -146,7 +146,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # Imaging Procedure Code list
     #
 
@@ -164,7 +164,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # PatientAge
     #
 
@@ -184,7 +184,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
                 and all(is_valid_string(item) for item in patient_age[1])
             assert isinstance(data_store.sphn_imaging_procedure.has_start_datetime, datetime)
 
-            sphn_code_age = SPHNCode( 
+            sphn_code_age = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_coding_system_and_version = patient_age[1][0],
                 has_identifier = patient_age[1][1],
@@ -215,12 +215,12 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # PatientSize
     #
 
     if data_store.sphn_imaging_procedure.has_subject_body_height is None:
-    
+
         patient_size = get_patient_size_from_dicom(dataset, context, indent=indent+2)
 
         if patient_size is not None:
@@ -232,7 +232,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
             # The DICOM unit for Patient Size is always "meter"
             size_ucum_unit =  ("UCUM", "m", "meter")
 
-            sphn_code_body_height = SPHNCode( 
+            sphn_code_body_height = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_coding_system_and_version = size_ucum_unit[0],
                 has_identifier = size_ucum_unit[1],
@@ -248,7 +248,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
                 has_unit = sphn_unit_body_height
                 )
 
-            sphn_code_data_determination = SPHNCode( 
+            sphn_code_data_determination = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_identifier = "87982008", # SNOMED 87982008 | Manual (qualifier value) |
                 has_coding_system_and_version = "SNOMED"
@@ -274,7 +274,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # PatientWeight
     #
 
@@ -289,9 +289,9 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
             assert isinstance(data_store.sphn_imaging_procedure.has_start_datetime, datetime)
 
             # The DICOM unit for Patient weight is "kilogram"
-            weight_ucum_unit = ("UCUM", "kg", "kilogram") 
+            weight_ucum_unit = ("UCUM", "kg", "kilogram")
 
-            sphn_code_body_weight = SPHNCode( 
+            sphn_code_body_weight = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_coding_system_and_version = weight_ucum_unit[0],
                 has_identifier = weight_ucum_unit[1],
@@ -307,7 +307,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
                 has_unit = sphn_unit_body_weight
                 )
 
-            sphn_code_data_determination = SPHNCode( 
+            sphn_code_data_determination = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_coding_system_and_version = "SNOMED",
                 has_identifier = "87982008" # SNOMED 87982008 | Manual (qualifier value) |
@@ -333,7 +333,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # PatientBodyMassIndex
     #
 
@@ -348,9 +348,9 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
             assert isinstance(data_store.sphn_imaging_procedure.has_start_datetime, datetime)
 
             # The DICOM unit for Patient Body Mass Index is "kg/m2"
-            bmi_ucum_unit = ("UCUM", "kgperm2", "kilogram per square meter") 
+            bmi_ucum_unit = ("UCUM", "kgperm2", "kilogram per square meter")
 
-            sphn_code_bmi = SPHNCode( 
+            sphn_code_bmi = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_coding_system_and_version = bmi_ucum_unit[0],
                 has_identifier = bmi_ucum_unit[1],
@@ -365,7 +365,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
                 has_value = bmi_value,
                 has_unit = sphn_unit_bmi
                 )
-            
+
             sphn_body_mass_index = SPHNBodyMassIndex(
                 sphn_schema = sphn_schema,
                 has_quantity = sphn_quantity_bmi,
@@ -384,12 +384,12 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
     # -------------------------------------------------------------------------------------------------------------
 
 
-    # 
+    #
     # PatientSex
-    # 
+    #
 
     if data_store.sphn_imaging_procedure.has_subject_administrative_sex is None:
-        
+
         result = get_patient_sex_from_dicom(dataset, context, indent=indent+2)
 
         if result is not None:
@@ -397,7 +397,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
             assert isinstance(data_store.sphn_imaging_procedure.has_start_datetime, datetime)
 
-            sphn_code_sex = SPHNCode( 
+            sphn_code_sex = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_identifier = result[1],
                 has_coding_system_and_version = result[0],
@@ -411,7 +411,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
                 has_source_system_list = [data_store.sphn_source_system],
                 has_record_datetime = data_store.sphn_imaging_procedure.has_start_datetime
                 )
-            
+
             data_store.sphn_imaging_procedure.has_subject_administrative_sex = sphn_administrative_sex
 
             logger.debug(" "*(indent+0) + f"Added SPHN ImagingProcedure has_subject_administrative_sex value: '({result[0]},{result[1]},{result[2]})'")
@@ -420,9 +420,9 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # PregnancyStatus
-    # 
+    #
 
     if data_store.sphn_imaging_procedure.has_subject_pregnancy_status_code is None:
 
@@ -431,7 +431,7 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
         if result is not None:
             # Set the ImagingProcedure property
 
-            sphn_code_pregnancy_status = SPHNCode( 
+            sphn_code_pregnancy_status = SPHNCode(
                 sphn_schema = sphn_schema,
                 has_identifier = result[1],
                 has_coding_system_and_version = result[0],
@@ -477,7 +477,7 @@ def get_study_date_from_dicom(dataset: Dataset, context: Context, indent: int=0)
     value = dataset.get("StudyDate", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM StudyDate tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM StudyDate tag was not found")
         return None
 
     # Convert value to str and trim whitespace
@@ -525,7 +525,7 @@ def get_study_time_from_dicom(dataset: Dataset, context: Context, indent: int=0)
     value = dataset.get("StudyTime", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM StudyTime tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM StudyTime tag was not found")
         return None
 
     # Convert value to str and trim whitespace
@@ -573,7 +573,7 @@ def get_study_description_from_dicom(dataset: Dataset, context: Context, indent:
     value = dataset.get("StudyDescription", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM StudyDescription tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM StudyDescription tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -607,7 +607,7 @@ def get_patient_age_from_dicom(dataset: Dataset, context: Context, indent: int=0
     # Value Multiplicity:   1
     # Value Representation: Age String (AS)
 
-    # Info on AS: 
+    # Info on AS:
     #   https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#table_6.2-1
 
     # Check
@@ -621,7 +621,7 @@ def get_patient_age_from_dicom(dataset: Dataset, context: Context, indent: int=0
     value = dataset.get("PatientAge", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientAge tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientAge tag was not found")
         return None
 
     # It should be a string
@@ -694,7 +694,7 @@ def get_patient_size_from_dicom(dataset: Dataset, context: Context, indent: int=
     value = dataset.get("PatientSize", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientSize tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientSize tag was not found")
         return None
 
     # Convert value to float
@@ -710,7 +710,7 @@ def get_patient_size_from_dicom(dataset: Dataset, context: Context, indent: int=
 
     if value_float > 3.00:
         logger.warning(" "*(indent+0) + f"DICOM PatientSize tag value: '{value_float}' is likely not a valid value")
-                    
+
     return value_float
 
 #
@@ -742,7 +742,7 @@ def get_patient_weight_from_dicom(dataset: Dataset, context: Context, indent: in
     value = dataset.get("PatientWeight", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientWeight tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientWeight tag was not found")
         return None
 
     # Convert value to float
@@ -758,7 +758,7 @@ def get_patient_weight_from_dicom(dataset: Dataset, context: Context, indent: in
 
     if value_float > 800.00:
         logger.debug(" "*(indent+0) + f"DICOM PatientWeight tag value: '{value_float}' is likely not a valid value")
-    
+
     return value_float
 
 #
@@ -790,7 +790,7 @@ def get_patient_body_mass_index_from_dicom(dataset: Dataset, context: Context, i
     value = dataset.get("PatientBodyMassIndex", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientBodyMassIndex tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientBodyMassIndex tag was not found")
         return None
 
     # Convert value to float
@@ -803,7 +803,7 @@ def get_patient_body_mass_index_from_dicom(dataset: Dataset, context: Context, i
     if value_float < 0.00:
         logger.warning(" "*(indent+0) + f"DICOM PatientBodyMassIndex tag value: '{value_float}' is not a valid value")
         return None
-            
+
     if value_float > 300.00:
         logger.debug(" "*(indent+0) + f"DICOM PatientBodyMassIndex tag value: '{value_float}' is likely not a valid value")
 
@@ -842,7 +842,7 @@ def get_patient_sex_from_dicom(dataset: Dataset, context: Context, indent: int=0
     value = dataset.get("PatientSex", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PatientSex tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PatientSex tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -853,7 +853,7 @@ def get_patient_sex_from_dicom(dataset: Dataset, context: Context, indent: int=0
     if not value_str:
         logger.debug(" "*(indent+0) + "DICOM PatientSex tag contains only whitespace")
         return None
-    
+
     # Convert to SNOMED CT code (using upper case key)
     result = DataConverter.dicom_patient_sex_code_dict.get(value_str.upper(), None)
 
@@ -898,7 +898,7 @@ def get_pregnancy_status_from_dicom(dataset: Dataset, context: Context, indent: 
     value = dataset.get("PregnancyStatus", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM PregnancyStatus tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM PregnancyStatus tag was not found")
         return None
 
     # Convert value to int

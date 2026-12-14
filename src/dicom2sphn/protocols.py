@@ -1,5 +1,5 @@
 """
-protocols.py: 
+protocols.py:
     Part of the example dicom2sphn package.
     It contains the protocols for the application.
 """

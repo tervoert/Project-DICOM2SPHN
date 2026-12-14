@@ -1,5 +1,5 @@
 """
-dicom_series_reader.py: 
+dicom_series_reader.py:
     Part of the example dicom2sphn package.
     It contains functions for reading DICOM Series metadata for the SPHN ImagingSeries concept.
 """
@@ -49,7 +49,7 @@ SERIES_WITH_BODY_POSITION = (
 
 #
 # Edwin 2026-08-09
-# 
+#
 def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: int=0) -> None:
     """
     Get the metadata related to SPHN ImagingSeries from the dataset
@@ -71,11 +71,11 @@ def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: i
     data_store = context.data_store
 
     # The SPHN ImagingSeries must be available in the data store
-    assert isinstance(data_store.sphn_imaging_series, SPHNImagingSeries)            
+    assert isinstance(data_store.sphn_imaging_series, SPHNImagingSeries)
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # SeriesDate and SeriesTime
     #
 
@@ -118,14 +118,14 @@ def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: i
             series_start_datetime_obj = combine_dicom_date_and_time(series_date, "", dicom_timezone, logger, indent=indent+2)
         else:
             logger.debug(" "*(indent+0) + "Could not combine SeriesDate and SeriesTime: Series Date not defined")
-        
+
         if series_start_datetime_obj is not None:
             # Set the series start datetime in the data store
             data_store.series_start_datetime = series_start_datetime_obj
             logger.debug(" "*(indent+0) + f"Combined Series Date and Time: '{series_start_datetime_obj!s}'")
 
             # Update the SPHN ImagingSeries start datetime
-            assert isinstance(data_store.sphn_imaging_series, SPHNImagingSeries)            
+            assert isinstance(data_store.sphn_imaging_series, SPHNImagingSeries)
             data_store.sphn_imaging_series.has_start_datetime = series_start_datetime_obj
             logger.debug(" "*(indent+0) + f"Updated SPHN ImagingSeries has_start_datetime: '{series_start_datetime_obj.isoformat(timespec='milliseconds')}'")
         else:
@@ -133,7 +133,7 @@ def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: i
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # SeriesDescription
     #
 
@@ -153,7 +153,7 @@ def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: i
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # ProtocolName
     #
 
@@ -231,7 +231,7 @@ def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: i
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # Modality
     #
 
@@ -239,7 +239,7 @@ def get_series_metadata_from_dicom(dataset: Dataset, context: Context, indent: i
 
     # -------------------------------------------------------------------------------------------------------------
 
-    # 
+    #
     # NumberOfFrames
     #
 
@@ -288,7 +288,7 @@ def get_series_date_from_dicom(dataset: Dataset, context: Context, indent: int=0
     value = dataset.get("SeriesDate", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SeriesDate tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM SeriesDate tag was not found")
         return None
 
     # Convert value to str and trim whitespace
@@ -334,7 +334,7 @@ def get_series_time_from_dicom(dataset: Dataset, context: Context, indent: int=0
     value = dataset.get("SeriesTime", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SeriesTime tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM SeriesTime tag was not found")
         return None
 
     # Convert value to str and trim whitespace
@@ -379,7 +379,7 @@ def get_series_description_from_dicom(dataset: Dataset, context: Context, indent
     value = dataset.get("SeriesDescription", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SeriesDescription tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM SeriesDescription tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -423,7 +423,7 @@ def get_protocol_name_from_dicom(dataset: Dataset, context: Context, indent: int
     value = dataset.get("ProtocolName", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM ProtocolName tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM ProtocolName tag was not found")
         return None
 
     assert isinstance(value, str)

@@ -1,5 +1,5 @@
 """
-sphn_body_position.py: 
+sphn_body_position.py:
     Part of the example dicom2sphn package.
     It contains the SPHNBodyPosition class, which represents the SPHN Body Position concept in the SPHN schema.
 """
@@ -35,7 +35,7 @@ class SPHNBodyPosition(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -53,18 +53,18 @@ class SPHNBodyPosition(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_start_datetime, 
-                    self.has_end_datetime, 
-                    self.has_code, 
-                    self.has_administrative_case, 
-                    self.has_subject_pseudo_identifier, 
+                    self.has_start_datetime,
+                    self.has_end_datetime,
+                    self.has_code,
+                    self.has_administrative_case,
+                    self.has_subject_pseudo_identifier,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_start_datetime, 
-                    other.has_end_datetime, 
-                    other.has_code, 
-                    other.has_administrative_case, 
-                    other.has_subject_pseudo_identifier, 
+                    other.has_start_datetime,
+                    other.has_end_datetime,
+                    other.has_code,
+                    other.has_administrative_case,
+                    other.has_subject_pseudo_identifier,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -76,7 +76,7 @@ class SPHNBodyPosition(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -91,15 +91,15 @@ class SPHNBodyPosition(SPHNConcept):
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -130,7 +130,7 @@ class SPHNBodyPosition(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.BodyPosition.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

@@ -1,6 +1,6 @@
 """
-sphn_concept.py: 
-    Part of the example dicom2sphn package. 
+sphn_concept.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNConcept Abstract Class, which represents the top level concept in the SPHN schema.
 """
 
@@ -16,7 +16,7 @@ from ..sphn_schema_graph import SPHNSchemaGraph
 #
 class SPHNConcept(ABC, BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, validate_assignment=True)
-   
+
     sphn_schema: SPHNSchemaGraph
     id: str
 
@@ -28,7 +28,7 @@ class SPHNConcept(ABC, BaseModel):
     def __eq__(self, other):
         pass
 
-    # 
+    #
     # A quick comparison based on the id for sorting purposes.
     #
     def __lt__(self, other):
@@ -94,4 +94,3 @@ class UnorderedList:
 
     def __repr__(self):
         return f"UnorderedList({self.items!r})"
-    

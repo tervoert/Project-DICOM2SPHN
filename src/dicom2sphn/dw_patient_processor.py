@@ -16,7 +16,7 @@ from .tools import is_valid_string
 class DWPatientProcessor:
 
     def __init__(self):
-        """ 
+        """
         Initializes the instance
         """
 
@@ -26,7 +26,7 @@ class DWPatientProcessor:
 
     def process(self, patient_id: str, context: Context, indent: int=0) -> None:
         """
-        Processes the Patient level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using 
+        Processes the Patient level data by traversing the DICOM Patient - Study - Series - Instance hierarchical tree using
         the DICOMweb API and collecting the metadata related to the SPHN ImagingProcedure and its related SPHN concepts.
         """
 
@@ -49,7 +49,7 @@ class DWPatientProcessor:
         # -------------------------------------------------------------------------------------------------------------
         # Start collecting metadata
         # -------------------------------------------------------------------------------------------------------------
-        
+
 
         # -------------------------------------------------------------------------------------------------------------
         # Done  collecting metadata
@@ -65,16 +65,16 @@ class DWPatientProcessor:
         start_time_t99 = time.perf_counter()
 
         # Run Query
-        # The study_search_response_json is the DICOMweb API "Study Resource Search Response Payload" 
+        # The study_search_response_json is the DICOMweb API "Study Resource Search Response Payload"
         #  - For more info see: https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
         # The parameters "offset" and "limit" seems to be not implemented, hence get_remaining is set to False
         study_search_response_json = dw_client.search_for_studies(
-            search_filters={'PatientID': data_store.patient_id}, 
+            search_filters={'PatientID': data_store.patient_id},
             get_remaining=False
-        ) 
+        )
 
         stop_time_t99 = time.perf_counter()
-        logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for DICOM Studies" + 
+        logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for DICOM Studies" +
                     f" with DICOM PatientID: '{data_store.patient_id}'" +
                     f" in '{stop_time_t99 - start_time_t99:.6f}' seconds" +
                     f" ({timedelta(seconds=(stop_time_t99 - start_time_t99))!s})"
@@ -97,7 +97,7 @@ class DWPatientProcessor:
 
         for current_study_number, study_search_response_item_json in enumerate(study_search_response_json, start=1):
 
-            logger.info(" "*(indent+2) + f"Start processing DICOM Study number: '{current_study_number}'" + 
+            logger.info(" "*(indent+2) + f"Start processing DICOM Study number: '{current_study_number}'" +
                         f" of '{number_of_studies_in_current_patient_dataset}'" +
                         f" for patient with PatientID: '{data_store.patient_id}'"
             )
@@ -130,18 +130,18 @@ class DWPatientProcessor:
                 assert isinstance(data_store.sphn_imaging_procedure_list, list)
 
                 # Add if not similar to a previous SPHN ImagingProcedure in the list (to avoid duplicates)
-                if context.add_only_unique_sphn_imaging_procedures == False \
+                if not context.add_only_unique_sphn_imaging_procedures \
                     or data_store.sphn_imaging_procedure not in data_store.sphn_imaging_procedure_list:
                     data_store.sphn_imaging_procedure_list.append(data_store.sphn_imaging_procedure)
                     logger.debug(" "*(indent+2) + "Added the SPHN ImagingProcedure to the list in the data_store")
                 else:
-                    logger.debug(" "*(indent+2) + "SPHN ImagingProcedure not added to the list" + 
+                    logger.debug(" "*(indent+2) + "SPHN ImagingProcedure not added to the list" +
                                 " in the data_store as a similar SPHN ImagingProcedure already existed." +
                                 f" in study number : '{data_store.current_study_number}'" +
                                 f" for patient with PatientID: '{data_store.patient_id}'"
                     )
             else:
-                logger.debug(" "*(indent+2) + "SPHN ImagingProcedure not added to the list" + 
+                logger.debug(" "*(indent+2) + "SPHN ImagingProcedure not added to the list" +
                             " in the data_store as it was not created." +
                             f" in study number : '{data_store.current_study_number}'" +
                             f" for patient with PatientID: '{data_store.patient_id}'"
@@ -154,7 +154,7 @@ class DWPatientProcessor:
 
             # Set timing
             stop_time_t2 = time.perf_counter()
-            logger.info(" "*(indent+2) + f"Done  processing DICOM Study number: '{current_study_number}'" + 
+            logger.info(" "*(indent+2) + f"Done  processing DICOM Study number: '{current_study_number}'" +
                         f" of '{number_of_studies_in_current_patient_dataset}'" +
                         f" for patient with PatientID: '{data_store.patient_id}'" +
                         f" in '{stop_time_t2 - start_time_t2:.2f}' seconds" +
@@ -204,7 +204,7 @@ class DWPatientProcessor:
         logger.debug(" "*(indent+0) + f"Total number of SPHN ImagingSeries stored so far: {n_series}")
         logger.debug(" "*(indent+0) + f"Total number of SPHN ImagingFrames stored so far: {n_frames}")
         logger.debug("")
-        
+
     # -----------------------------------------------------------------------------------------------------------------
     # Private functions
     # -----------------------------------------------------------------------------------------------------------------

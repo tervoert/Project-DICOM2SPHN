@@ -1,6 +1,6 @@
 """
-sphn_admission.py: 
-    Part of the example dicom2sphn package. 
+sphn_admission.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNAdmission class, which represents the SPHN Admission concept in the SPHN schema.
 """
 from datetime import datetime
@@ -17,7 +17,7 @@ from .sphn_location import SPHNLocation
 # The SPHN Admission class representing the SPHN Admission concept in the SPHN schema.
 #
 class SPHNAdmission(SPHNConcept):
-    
+
     has_datetime: datetime                        # (1:1) xsd:dateTime
     has_origin_location: SPHNLocation|None=None    # (0:1) SPHN Location
 
@@ -33,10 +33,10 @@ class SPHNAdmission(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_datetime, 
+                    self.has_datetime,
                     self.has_origin_location
                 ) == (
-                    other.has_datetime, 
+                    other.has_datetime,
                     other.has_origin_location
                 )
 
@@ -49,13 +49,13 @@ class SPHNAdmission(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

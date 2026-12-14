@@ -1,5 +1,5 @@
 """
-dicom_imaging_device_reader.py: 
+dicom_imaging_device_reader.py:
     Part of the example dicom2sphn package.
     It contains functions for reading DICOM Equipment metadata for the SPHn ImagingDevice entity.
 """
@@ -34,27 +34,27 @@ def get_imaging_device_metadata_from_dicom(dataset: Dataset, context: Context, i
     logger = context.logger
     data_store = context.data_store
 
-    # 
+    #
     # Manufacturer
     #
 
     if data_store.manufacturer_name is None:
 
-        manufacturer_name = get_manufacturer_from_dicom(dataset, context, indent=indent) 
-        
+        manufacturer_name = get_manufacturer_from_dicom(dataset, context, indent=indent)
+
         if manufacturer_name is not None:
             data_store.manufacturer_name = manufacturer_name
             logger.debug(" "*(indent+0) + f"Manufacturer name: '{manufacturer_name}'")
         else:
             logger.debug(" "*(indent+0) + "Manufacturer name not defined")
 
-    # 
+    #
     # ManufacturerModelName
     #
 
     if data_store.manufacturer_model_name is None:
 
-        manufacturer_model_name = get_manufacturer_model_name_from_dicom(dataset, context, indent=indent) 
+        manufacturer_model_name = get_manufacturer_model_name_from_dicom(dataset, context, indent=indent)
 
         if manufacturer_model_name is not None:
             data_store.manufacturer_model_name = manufacturer_model_name
@@ -62,13 +62,13 @@ def get_imaging_device_metadata_from_dicom(dataset: Dataset, context: Context, i
         else:
             logger.debug(" "*(indent+0) + "ManufacturerModelName not defined")
 
-    # 
+    #
     # DeviceSerialNumber
     #
 
     if data_store.device_serial_number is None:
 
-        device_serial_number = get_device_serial_number_from_dicom(dataset, context, indent=indent) 
+        device_serial_number = get_device_serial_number_from_dicom(dataset, context, indent=indent)
 
         if device_serial_number is not None:
             data_store.device_serial_number = device_serial_number
@@ -76,13 +76,13 @@ def get_imaging_device_metadata_from_dicom(dataset: Dataset, context: Context, i
         else:
             logger.debug(" "*(indent+0) + "DeviceSerialNumber not defined")
 
-    # 
+    #
     # SoftwareVersions
     #
 
     if data_store.software_list is None:
 
-        software_versions_list = get_software_versions_from_dicom(dataset, context, indent=indent) 
+        software_versions_list = get_software_versions_from_dicom(dataset, context, indent=indent)
 
         if software_versions_list is not None:
 
@@ -154,7 +154,7 @@ def get_manufacturer_from_dicom(dataset: Dataset, context: Context, indent: int=
     value = dataset.get("Manufacturer", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM Manufacturer tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM Manufacturer tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -167,7 +167,7 @@ def get_manufacturer_from_dicom(dataset: Dataset, context: Context, indent: int=
         return None
 
     assert is_valid_string(value_str)
-    
+
     return value_str
 
 
@@ -199,7 +199,7 @@ def get_manufacturer_model_name_from_dicom(dataset: Dataset, context: Context, i
     value = dataset.get("ManufacturerModelName", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM ManufacturerModelName tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM ManufacturerModelName tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -246,7 +246,7 @@ def get_device_serial_number_from_dicom(dataset: Dataset, context: Context, inde
     value = dataset.get("DeviceSerialNumber", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM DeviceSerialNumber tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM DeviceSerialNumber tag was not found")
         return None
 
     assert isinstance(value, str)
@@ -257,7 +257,7 @@ def get_device_serial_number_from_dicom(dataset: Dataset, context: Context, inde
     if not value_str:
         logger.debug(" "*(indent+0) + "DICOM DeviceSerialNumber tag contains only whitespace")
         return None
-    
+
     assert is_valid_string(value_str)
 
     return value_str
@@ -294,7 +294,7 @@ def get_software_versions_from_dicom(dataset: Dataset, context: Context, indent:
     value = dataset.get("SoftwareVersions", None)
 
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM SoftwareVersions tag was not found")  
+        logger.debug(" "*(indent+0) + "DICOM SoftwareVersions tag was not found")
         return None
 
     # It could be a multi-valued tag
@@ -306,7 +306,7 @@ def get_software_versions_from_dicom(dataset: Dataset, context: Context, indent:
             if not isinstance(value_item, str):
                 logger.warning(" "*(indent+0) + "DICOM SoftwareVersions tag value-item has an unknown format")
                 continue
-                
+
             # Remove whitespace
             value_item_str = value_item.strip()
 

@@ -1,6 +1,6 @@
 """
-sphn_anatomical_projection.py: 
-    Part of the example dicom2sphn package. 
+sphn_anatomical_projection.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNAnatomicalProjection class, which represents the SPHN Anatomical Projection concept in the SPHN schema.
 """
 
@@ -24,7 +24,7 @@ class SPHNAnatomicalProjection(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_modifier_code_list', mode='after')  
+    @field_validator('has_modifier_code_list', mode='after')
     @classmethod
     def validate_modifier_code_list(cls, value: list[SPHNCode]|None) -> list[SPHNCode]|None:
         if value is not None:
@@ -43,10 +43,10 @@ class SPHNAnatomicalProjection(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_code, 
+                    self.has_code,
                     UnorderedList(self.has_modifier_code_list)
                 ) == (
-                    other.has_code, 
+                    other.has_code,
                     UnorderedList(other.has_modifier_code_list)
                 )
 
@@ -58,7 +58,7 @@ class SPHNAnatomicalProjection(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_modifier_sphn_code(self, code: SPHNCode) -> None:
-        """ 
+        """
         Adds the sphn:Code to the list
         """
         # Checks
@@ -75,13 +75,13 @@ class SPHNAnatomicalProjection(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

@@ -1,6 +1,6 @@
 """
-sphn_administrative_case.py: 
-    Part of the example dicom2sphn package. 
+sphn_administrative_case.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNAdministrativeCase class, which represents the SPHN Administrative Case concept in the SPHN schema.
 """
 
@@ -32,7 +32,7 @@ class SPHNAdministrativeCase(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -42,7 +42,7 @@ class SPHNAdministrativeCase(SPHNConcept):
         return value
 
 
-    @field_validator('has_identifier', mode='after')  
+    @field_validator('has_identifier', mode='after')
     @classmethod
     def validate_identifier(cls, value: str, info: ValidationInfo) -> str:
         if value is not None and not is_valid_string(value):
@@ -58,18 +58,18 @@ class SPHNAdministrativeCase(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_identifier, 
-                    self.has_admission, 
-                    self.has_subject_pseudo_identifier, 
-                    self.has_discharge, 
-                    self.has_care_handling, 
+                    self.has_identifier,
+                    self.has_admission,
+                    self.has_subject_pseudo_identifier,
+                    self.has_discharge,
+                    self.has_care_handling,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_identifier, 
-                    other.has_admission, 
-                    other.has_subject_pseudo_identifier, 
-                    other.has_discharge, 
-                    other.has_care_handling, 
+                    other.has_identifier,
+                    other.has_admission,
+                    other.has_subject_pseudo_identifier,
+                    other.has_discharge,
+                    other.has_care_handling,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -81,7 +81,7 @@ class SPHNAdministrativeCase(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -95,15 +95,15 @@ class SPHNAdministrativeCase(SPHNConcept):
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -134,7 +134,7 @@ class SPHNAdministrativeCase(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.AdministrativeCase.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

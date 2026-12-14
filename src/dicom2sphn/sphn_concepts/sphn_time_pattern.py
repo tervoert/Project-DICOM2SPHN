@@ -1,6 +1,6 @@
 """
-sphn_time_pattern.py: 
-    Part of the example dicom2sphn package. 
+sphn_time_pattern.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNTimePattern class, which represents the SPHN Time Pattern concept in the SPHN schema.
 """
 
@@ -36,14 +36,14 @@ class SPHNTimePattern(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_offset, 
-                    self.has_frequency, 
-                    self.has_type_code, 
+                    self.has_offset,
+                    self.has_frequency,
+                    self.has_type_code,
                     self.has_time_of_day_code
                 ) == (
-                    other.has_offset, 
-                    other.has_frequency, 
-                    other.has_type_code, 
+                    other.has_offset,
+                    other.has_frequency,
+                    other.has_type_code,
                     other.has_time_of_day_code
                 )
 
@@ -56,12 +56,12 @@ class SPHNTimePattern(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output (for the special concepts)
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {

@@ -66,3 +66,31 @@ Issues = "https://github.com/tervoert/Project-DICOM2SPHN/issues"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py314"
+extend-exclude = [".conda", "output", "logs"]
+
+[tool.ruff.lint]
+select = [
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings (e.g. trailing whitespace)
+  "F",    # Pyflakes (e.g. unused imports and variables)
+  "I",    # isort (import order)
+  "B",    # flake8-bugbear (likely bugs)
+  "UP",   # pyupgrade (newer Python syntax)
+  "ISC",  # implicit string concatenation
+  "RUF",  # Ruff-specific rules (e.g. ambiguous Unicode characters)
+  "SIM",  # flake8-simplify
+  "C4",   # flake8-comprehensions
+  "PIE",  # flake8-pie
+]
+ignore = [
+  "E501",  # Line too long: the code tables in data_converter.py are long on purpose
+  "E221",  # Multiple spaces before operator: aligned columns (preview rule)
+  "E241",  # Multiple spaces after comma: aligned columns (preview rule)
+  "E266",  # Too many leading "#" for a block comment: "###" section headers (preview rule)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dicom2sphn"]

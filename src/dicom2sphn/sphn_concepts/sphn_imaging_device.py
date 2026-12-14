@@ -1,5 +1,5 @@
 """
-sphn_imaging_device.py: 
+sphn_imaging_device.py:
     Part of the example dicom2sphn package.
     It contains the SPHNImagingDevice class, which represents the SPHN ImagingDevice concept in the SPHN schema.
 """
@@ -58,18 +58,18 @@ class SPHNImagingDevice(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_type_code, 
-                    self.has_product_code, 
-                    self.has_manufacturer_name, 
-                    self.has_model_name, 
-                    self.has_serial_number, 
+                    self.has_type_code,
+                    self.has_product_code,
+                    self.has_manufacturer_name,
+                    self.has_model_name,
+                    self.has_serial_number,
                     UnorderedList(self.has_software_list)
                 ) == (
-                    other.has_type_code, 
-                    other.has_product_code, 
-                    other.has_manufacturer_name, 
-                    other.has_model_name, 
-                    other.has_serial_number, 
+                    other.has_type_code,
+                    other.has_product_code,
+                    other.has_manufacturer_name,
+                    other.has_model_name,
+                    other.has_serial_number,
                     UnorderedList(other.has_software_list)
                 )
 
@@ -81,7 +81,7 @@ class SPHNImagingDevice(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_software(self, software: SPHNSoftware) -> None:
-        """ 
+        """
         Adds the sphn:Software to the list
         """
         # Checks
@@ -99,13 +99,13 @@ class SPHNImagingDevice(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

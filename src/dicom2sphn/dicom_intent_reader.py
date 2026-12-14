@@ -197,7 +197,7 @@ def select_intent_code(intent_candidate_list: list[IntentCandidate], context: Co
         combined_rank = min(best_rank[code_value] for code_value in code_values
                             if is_intent_descendant_of(code_value, DIAGNOSTIC_INTENT_CODE, context)
                             or is_intent_descendant_of(code_value, THERAPEUTIC_INTENT_CODE, context))
-        code_values = [COMBINED_DIAGNOSTIC_AND_THERAPEUTIC_INTENT_CODE] + code_values
+        code_values = [COMBINED_DIAGNOSTIC_AND_THERAPEUTIC_INTENT_CODE, *code_values]
         best_rank[COMBINED_DIAGNOSTIC_AND_THERAPEUTIC_INTENT_CODE] = combined_rank
         code_dict[COMBINED_DIAGNOSTIC_AND_THERAPEUTIC_INTENT_CODE] = get_intent_code_tuple(COMBINED_DIAGNOSTIC_AND_THERAPEUTIC_INTENT_CODE, context)
         logger.debug(" "*(indent+0) + f"Diagnostic and therapeutic intents found: {code_values[1:]}, using the combined intent")

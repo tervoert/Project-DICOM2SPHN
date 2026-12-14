@@ -1,5 +1,5 @@
 """
-sphn_schema_graph.py: 
+sphn_schema_graph.py:
     Part of the example dicom2sphn package.
     It contains the SPHNSchemaGraph class, which represents the SPHN rdf schema graph and provides methods to interact with it.
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 from rdflib import Graph, Namespace, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, NamespaceManager
 
-from .tools import is_clean_string, is_valid_string, make_clean
+from .tools import is_clean_string
 
 # Other Namespaces
 SPHN     = Namespace("https://biomedit.ch/rdf/sphn-schema/sphn#")
@@ -28,14 +28,14 @@ SNOMED   = Namespace("http://snomed.info/id/")
 # The SPHN Schema Graph class representing the SPHN RDF schema graph and providing methods to interact with it.
 #
 class SPHNSchemaGraph:
-    
+
     _file_path: Path
     _graph: Graph
     _version_iri: URIRef
     _allowed_terminology_codes_cache: dict[tuple[URIRef, URIRef], frozenset[tuple[str, str]]]
 
     def __init__(self, sphn_rdf_schema_file_path: Path):
-        """ 
+        """
         Initializes the instance
         """
         # Checks
@@ -50,17 +50,17 @@ class SPHNSchemaGraph:
             raise ValueError(f"SPHN RDF schema graph is empty after reading the file '{sphn_rdf_schema_file_path}'. Please check the file path and content.")
 
         # Save the graph and file path
-        self._graph = graph 
+        self._graph = graph
         self._allowed_terminology_codes_cache = {}
         self._file_path = sphn_rdf_schema_file_path
 
         # Query for version
         version_iri = self.query_for_version()
 
-        if version_iri is None: 
+        if version_iri is None:
             raise ValueError(f"SPHN RDF Schema version could not be found in the file '{sphn_rdf_schema_file_path}'. Please check the file path and content.")
 
-        if not isinstance(version_iri, URIRef): 
+        if not isinstance(version_iri, URIRef):
             raise TypeError("SPHN RDF Schema version has an invalid type.")
 
         # Save the version IRI
@@ -75,7 +75,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-07-06
     #
     def namespace_manager(self) -> NamespaceManager|None:
-        """ 
+        """
         Gives the NamespaceManager
         """
         return self._graph.namespace_manager if self._graph is not None else None
@@ -84,10 +84,10 @@ class SPHNSchemaGraph:
     # Edwin 2026-07-06
     #
     def get_version(self) -> URIRef:
-        """ 
+        """
         Returns the SPHN schema version as a URIRef
         """
-        
+
         return self._version_iri
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -98,7 +98,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-07-09
     #
     def is_sphn_data_provider_category_value_set_member(self, category: str) -> bool:
-        """ 
+        """
         Checks if category is a valid sphn:DataProvider_category value set member
         """
         # Checks
@@ -108,14 +108,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+category)
         pred_01 = RDF.type
         obj_01 = SPHN.DataProvider_category
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_source_system_purpose_value_set_member(self, purpose: str) -> bool:
-        """ 
+        """
         Checks if purpose is a valid sphn:SourceSystem_purpose value set member
         """
         # Checks
@@ -125,14 +125,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+purpose)
         pred_01 = RDF.type
         obj_01 = SPHN.SourceSystem_purpose
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_source_system_category_value_set_member(self, category: str) -> bool:
-        """ 
+        """
         Checks if category is a valid sphn:SourceSystem_category value set member
         """
         # Checks
@@ -142,14 +142,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+category)
         pred_01 = RDF.type
         obj_01 = SPHN.SourceSystem_category
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_comparator_value_set_member(self, comparator: str) -> bool:
-        """ 
+        """
         Checks if comparator is a valid sphn:Comparator value set member
         """
         # Checks
@@ -159,14 +159,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+comparator)
         pred_01 = RDF.type
         obj_01 = SPHN.Comparator
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_hash_algorithm_value_set_member(self, algorithm: str) -> bool:
-        """ 
+        """
         Checks if algorithm is a valid sphn:Hash_algorithm value set member
         """
         # Checks
@@ -176,14 +176,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+algorithm)
         pred_01 = RDF.type
         obj_01 = SPHN.Hash_algorithm
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_data_compression_algorithm_type_value_set_member(self, type: str) -> bool:
-        """ 
+        """
         Checks if type is a valid sphn:DataCompressionAlgorithm_type value set member
         """
         # Checks
@@ -193,14 +193,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+type)
         pred_01 = RDF.type
         obj_01 = SPHN.DataCompressionAlgorithm_type
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_data_compression_algorithm_method_value_set_member(self, method: str) -> bool:
-        """ 
+        """
         Checks if method is a valid sphn:DataCompressionAlgorithm_method value set member
         """
         # Checks
@@ -210,15 +210,15 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+method)
         pred_01 = RDF.type
         obj_01 = SPHN.DataCompressionAlgorithm_method
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
-            
+
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_data_file_encoding_value_set_member(self, encoding: str) -> bool:
-        """ 
+        """
         Checks if encoding is a valid sphn:DataFile_encoding value set member
         """
         # Checks
@@ -228,15 +228,15 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+encoding)
         pred_01 = RDF.type
         obj_01 = SPHN.DataFile_encoding
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
-            
+
 
     #
     # Edwin 2026-07-09
     #
     def is_sphn_imaging_frame_content_qualification_value_set_member(self, content_qualification: str) -> bool:
-        """ 
+        """
         Checks if content_qualification is a valid sphn:ImagingFrame_contentQualification value set member
         """
         # Checks
@@ -246,14 +246,14 @@ class SPHNSchemaGraph:
         subj_01 = URIRef(SPHN_IND+content_qualification)
         pred_01 = RDF.type
         obj_01 = SPHN.ImagingFrame_contentQualification
-        
+
         return bool((subj_01, pred_01, obj_01) in self._graph)
-        
+
     #
     # Edwin 2026-07-09
     #
     def is_sphn_imaging_frame_type_value_set_member(self, image_type: str) -> bool:
-        """ 
+        """
         Checks if image_type is a valid sphn:ImagingFrame_type value set member
         """
         # Checks
@@ -271,7 +271,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-08-13
     #
     def is_sphn_synchronization_method_value_set_member(self, method: str) -> bool:
-        """ 
+        """
         Checks if method is a valid sphn:Synchronization_method value set member
         """
         # Checks
@@ -288,7 +288,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-08-13
     #
     def is_sphn_synchronization_signal_source_value_set_member(self, signal_source: str) -> bool:
-        """ 
+        """
         Checks if signal_source is a valid sphn:Synchronization_signalSource value set member
         """
         # Checks
@@ -306,7 +306,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-08-13
     #
     def is_sphn_cardiac_synchronization_method_value_set_member(self, method: str) -> bool:
-        """ 
+        """
         Checks if method is a valid sphn:CardiacSynchronization_method value set member
         """
         # Checks
@@ -323,7 +323,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-08-13
     #
     def is_sphn_cardiac_synchronization_signal_source_value_set_member(self, signal_source: str) -> bool:
-        """ 
+        """
         Checks if signal_source is a valid sphn:CardiacSynchronization_signalSource value set member
         """
         # Checks
@@ -340,7 +340,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-08-13
     #
     def is_sphn_respiratory_synchronization_method_value_set_member(self, method: str) -> bool:
-        """ 
+        """
         Checks if method is a valid sphn:RespiratorySynchronization_method value set member
         """
         # Checks
@@ -357,7 +357,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-08-13
     #
     def is_sphn_respiratory_synchronization_signal_source_value_set_member(self, signal_source: str) -> bool:
-        """ 
+        """
         Checks if signal_source is a valid sphn:RespiratorySynchronization_signalSource value set member
         """
         # Checks
@@ -438,7 +438,7 @@ class SPHNSchemaGraph:
     # Edwin 2026-07-07
     #
     def query_for_version(self) -> URIRef|None:
-        """ 
+        """
         Returns the SPHN schema version as a URIRef
         """
 
@@ -447,17 +447,17 @@ class SPHNSchemaGraph:
         #   with 'default=None' returning None in case no match was found
         # Note: the 'subject' uses '.../sphn' without a '#' at the end, because the 'versionIRI' is a property of the 'sphn' ontology itself, not of the 'sphn#' namespace
         version = self._graph.value(
-            subject=URIRef("https://biomedit.ch/rdf/sphn-schema/sphn"), 
+            subject=URIRef("https://biomedit.ch/rdf/sphn-schema/sphn"),
             predicate=OWL.versionIRI,
             object=None,
             default=None,
             any=False)
-    
+
         # The returned value can be Node or None. The Node should be of type URIRef.
         assert version is None or isinstance(version, URIRef)
 
         return version
-    
+
         # Alternative:
 
         ## Namespaces (prefix's) should already be in the ontology graph

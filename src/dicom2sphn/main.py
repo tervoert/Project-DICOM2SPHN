@@ -1,5 +1,5 @@
 """
-main.py: 
+main.py:
     Part of the example dicom2sphn package.
     It contains the main application logic.
 """
@@ -38,7 +38,7 @@ def main(patient_id: str, output_file_path_specification: str, config_file: str)
     """
 
     # -----------------------------------------------------------------------------------------------------------------
-    # Initializing 
+    # Initializing
     # -----------------------------------------------------------------------------------------------------------------
 
     start_time_t1 = time.perf_counter()
@@ -86,7 +86,7 @@ def main(patient_id: str, output_file_path_specification: str, config_file: str)
     # Using the imported DICOM configuration settings to create the allowed SOP Class UIDs dictionary
     # Creating a DataStore with the SPHN concepts and the allowed SOP Class UIDs dictionary and add it to the context
     # Using the imported DICOMweb API user settings to create a DICOMwebClient and add it to the context
-    
+
     logger.info(" "*(indent+2) + "Importing configuration settings.")
 
     try:
@@ -121,7 +121,7 @@ def main(patient_id: str, output_file_path_specification: str, config_file: str)
         timeout=context.dicomweb_api_user.timeout_seconds
     )
     context.dw_client = dw_client
-    
+
     logger.info(" "*(indent+2) + "Succesfully created the DICOMweb API client.")
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -134,8 +134,8 @@ def main(patient_id: str, output_file_path_specification: str, config_file: str)
     dw_patient_processor.process(patient_id, context,indent=indent+4)
     stop_time_t2 = time.perf_counter()
     logger.info(" "*(indent+2) + "Successfully processed patient data from DICOMweb" +
-                f" in '{stop_time_t2 - start_time_t2:.2f}' seconds" + 
-                f" ({timedelta(seconds=(stop_time_t2 - start_time_t2))!s})") 
+                f" in '{stop_time_t2 - start_time_t2:.2f}' seconds" +
+                f" ({timedelta(seconds=(stop_time_t2 - start_time_t2))!s})")
     logger.info("")
 
     exit_code = 0
@@ -282,7 +282,7 @@ def create_logger() -> LoggerProtocol:
     # Check if the VALID_SOP_CLASS_UIDs are valid UIDs and correspond to Storage Service Class UIDs
     if not all([sop_class.uid_to_service_class(uid) == StorageServiceClass for uid in VALID_SOP_CLASS_UIDs]):
         logger.error(" "*(indent+1) + "One or more of the specified VALID_SOP_CLASS_UIDs are not valid Storage Service Class UIDs.")
-        return 
+        return
 
     logger.info(" "*(indent+0) + "Done checking input parameters, reading configuration, and importing environment variables...")
     logger.info(" "*(indent+0) + "Start processing DICOM file(s)...")
@@ -294,8 +294,8 @@ def create_logger() -> LoggerProtocol:
     logger.info(" "*(indent+1) + f"Found '{len(dicom_files)}' valid DICOM file(s) of which '{num_of_dicom_files}' have valid DICOM SOP Class UID.")
 
     logger.info(" "*(indent+1) + f"Writing header to output file '{output_file}'...")
-    
-    first_line = f"DICOM, Dataset folder: {input_folder}" + "\t" + "".join([f"\tFilename:{Path(dataset.filename).name}" for dataset in dicom_headers]) + "\n"    
+
+    first_line = f"DICOM, Dataset folder: {input_folder}" + "\t" + "".join([f"\tFilename:{Path(dataset.filename).name}" for dataset in dicom_headers]) + "\n"
     second_line = "Attribute Tag\tAttribute Name" + "\tAttribute Value"*num_of_dicom_files + "\n"
     with open(output_file,"w", encoding="utf-8") as f:
         f.write(first_line)
@@ -334,7 +334,7 @@ def process_dicom_tags(datasets: list[Dataset|None], output_file: Path, logger: 
 
     logger.debug(" "*(indent+0) + f"Found '{len(dicom_tags)}' unique DICOM tag(s).")
 
-    for tag in dicom_tags: 
+    for tag in dicom_tags:
         out_string = f"{tag}\t" + ">"*level + f"{pydicom.datadict.keyword_for_tag(tag)}"
 
         logger.debug(" "*(indent+1) + f"Current tag: '{tag}' - '{pydicom.datadict.keyword_for_tag(tag)}'")
@@ -345,7 +345,7 @@ def process_dicom_tags(datasets: list[Dataset|None], output_file: Path, logger: 
                 data_element = ds[tag]
                 if data_element.VR == "SQ":
                     sequence_found = True
-                    logger.debug(" "*(indent+2) + f"Found the Sequence tag in Dataset: '{i}'.")                    
+                    logger.debug(" "*(indent+2) + f"Found the Sequence tag in Dataset: '{i}'.")
                     break
                 else:
                     out_string += f"\t {ds[tag].value}"

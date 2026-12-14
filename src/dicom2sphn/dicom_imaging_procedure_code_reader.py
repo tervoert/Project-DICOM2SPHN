@@ -369,9 +369,9 @@ def get_modality_based_imaging_procedure_codes_from_dicomweb_response(dataset: D
         - indent: The indentation level for logging (default is 0)
 
     Note 1: DICOM codes not having a corresponding Imaging Procedure SNOMED-CT code will be skipped.
-    Note 2: The DICOM ModalitiesInStudy tag is part of the DICOMweb API "Study Resource Search 
+    Note 2: The DICOM ModalitiesInStudy tag is part of the DICOMweb API "Study Resource Search
             Response Payload". It's type is '[R]equired'
-            For more info see: 
+            For more info see:
             https://dicom.nema.org/medical/dicom/current/output/html/part18.html#table_10.6.3-3
     """
 
@@ -391,7 +391,7 @@ def get_modality_based_imaging_procedure_codes_from_dicomweb_response(dataset: D
     imaging_procedure_code_list = []
 
     if "ModalitiesInStudy" not in dataset:
-        logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag was not found")  
+        logger.warning(" "*(indent+0) + "DICOM ModalitiesInStudy tag was not found")
         return None
 
     # Get the DataElement
@@ -399,10 +399,10 @@ def get_modality_based_imaging_procedure_codes_from_dicomweb_response(dataset: D
 
     # Get the value
     value = data_element.value
-    
+
     # Get the Value Multiplicity
     value_multiplicity = data_element.VM
-    
+
     # Check if it is empty
     if value_multiplicity == 0 or value is None:
         logger.debug(" "*(indent+0) + "DICOM ModalitiesInStudy tag value was not provided")

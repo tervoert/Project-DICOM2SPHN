@@ -1,5 +1,5 @@
 """
-sphn_imaging_metric.py: 
+sphn_imaging_metric.py:
     Part of the example dicom2sphn package.
     It contains the SPHNImagingMetric class, which represents the SPHN ImagingMetric concept in the SPHN schema.
 """
@@ -32,7 +32,7 @@ class SPHNImagingMetric(SPHNConcept):
     def validate_string_or_none(cls, value: str|None, info: ValidationInfo) -> str|None:
         if value is not None and not is_valid_string(value):
             raise ValueError(f"SPHN 'has_description' string value '{value}' is not a valid string")
-        return value  
+        return value
 
     # -----------------------------------------------------------------------------------------------------------------
 
@@ -43,12 +43,12 @@ class SPHNImagingMetric(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_type_code, 
-                    self.has_unit, 
+                    self.has_type_code,
+                    self.has_unit,
                     self.has_description
                 ) == (
-                    other.has_type_code, 
-                    other.has_unit, 
+                    other.has_type_code,
+                    other.has_unit,
                     other.has_description
                 )
 
@@ -61,13 +61,13 @@ class SPHNImagingMetric(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

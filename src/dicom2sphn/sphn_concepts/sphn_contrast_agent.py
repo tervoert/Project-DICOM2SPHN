@@ -1,6 +1,6 @@
 """
 sphn_contrast_agent.py:
-    Part of the example dicom2sphn package. 
+    Part of the example dicom2sphn package.
     It contains the SPHNContrastAgent class, which represents the SPHN Contrast Agent concept in the SPHN schema.
 """
 
@@ -24,14 +24,14 @@ class SPHNContrastAgent(SPHNDrug):
 
     has_article: SPHNDrugArticle|None=None                                          # (0:1) SPHN Drug Article
     has_quantity: SPHNQuantity|None=None                                            # (0:1) SPHN Quantity
-    has_active_ingredient_list: list[SPHNContrastAgentActiveIngredient]|None=None   # (0:n) SPHN Contrast Agent Active Ingredient    
+    has_active_ingredient_list: list[SPHNContrastAgentActiveIngredient]|None=None   # (0:n) SPHN Contrast Agent Active Ingredient
     has_inactive_ingredient_list: list[SPHNSubstance]|None=None                     # (0:n) SPHN Substance (list)
     has_source_system_list: list[SPHNSourceSystem]                                  # (1:n) SPHN SourceSystem (list)
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
-    @field_validator('has_inactive_ingredient_list', mode='after')  
+    @field_validator('has_inactive_ingredient_list', mode='after')
     @classmethod
     def validate_inactive_ingredient_list(cls, value: list[SPHNSubstance]|None=None) -> list[SPHNSubstance]|None:
         if value is not None:
@@ -41,7 +41,7 @@ class SPHNContrastAgent(SPHNDrug):
                 raise TypeError("One or more items in the 'has_inactive_ingredient_list' are not SPHN Substance instances.")
         return value
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -59,14 +59,14 @@ class SPHNContrastAgent(SPHNDrug):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_quantity, 
-                    self.has_article, 
-                    UnorderedList(self.has_active_ingredient_list),                    
+                    self.has_quantity,
+                    self.has_article,
+                    UnorderedList(self.has_active_ingredient_list),
                     UnorderedList(self.has_inactive_ingredient_list),
                     UnorderedList(self.has_source_system_list),
                 ) == (
-                    other.has_quantity, 
-                    other.has_article, 
+                    other.has_quantity,
+                    other.has_article,
                     UnorderedList(other.has_active_ingredient_list),
                     UnorderedList(other.has_inactive_ingredient_list),
                     UnorderedList(other.has_source_system_list)
@@ -80,7 +80,7 @@ class SPHNContrastAgent(SPHNDrug):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -94,7 +94,7 @@ class SPHNContrastAgent(SPHNDrug):
     # Edwin 2026-10-21
     #
     def add_sphn_contrast_agent_active_ingredient(self, active_ingredient: SPHNContrastAgentActiveIngredient) -> None:
-        """ 
+        """
         Adds the active_ingredient to the list
         """
         # Checks
@@ -112,12 +112,12 @@ class SPHNContrastAgent(SPHNDrug):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
@@ -130,7 +130,7 @@ class SPHNContrastAgent(SPHNDrug):
         # ToDo: Edwin: for old SPHN version
         if self.has_active_ingredient_list is not None and len(self.has_active_ingredient_list) > 0:
             json_dict_content_inline[f"{SPHN.hasActiveIngredient.n3(self.sphn_schema.namespace_manager())}"] = self.has_active_ingredient_list[0].get_json_dict(content, self.id)
-        
+
         # ToDo: Edwin: for new SPHN version
         #if self.has_active_ingredient_list is not None and len(self.has_active_ingredient_list)>0:
         #    json_dict_content_inline[f"{SPHN.hasActiveIngredient.n3(self.sphn_schema.namespace_manager())}"] = [active_ingredient.get_json_dict(content, self.id) for active_ingredient in self.has_active_ingredient_list]

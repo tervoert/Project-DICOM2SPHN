@@ -1,5 +1,5 @@
 """
-sphn_positron_emission_tomography_imaging_frame.py: 
+sphn_positron_emission_tomography_imaging_frame.py:
     Part of the example dicom2sphn package.
     It contains the SPHNPositronEmissionTomographyImagingFrame class, which represents the SPHN Positron Emission Tomography Imaging Frame concept in the SPHN schema.
 """
@@ -72,7 +72,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                 raise TypeError("One or more items in SPHN 'has_synchronization' list are not SPHN Synchronization instances")
         return value
 
-    @field_validator('has_body_site_list', mode='after')  
+    @field_validator('has_body_site_list', mode='after')
     @classmethod
     def validate_body_site_list(cls, value: list[SPHNBodySite]|None, info: ValidationInfo) -> list[SPHNBodySite]|None:
         if value is not None:
@@ -82,7 +82,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                 raise TypeError("One or more items in SPHN 'has_body_site' list are not SPHN BodySite instances")
         return value
 
-    @field_validator('has_algorithm_list', mode='after')  
+    @field_validator('has_algorithm_list', mode='after')
     @classmethod
     def validate_algorithm_list(cls, value: list[SPHNDataCompressionAlgorithm]|None, info: ValidationInfo) -> list[SPHNDataCompressionAlgorithm]|None:
         if value is not None:
@@ -126,7 +126,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                     self.has_content_qualification,
                     self.has_image_dimensions,
                     self.has_imaging_metric,
-                    self.has_anatomical_projection,                    
+                    self.has_anatomical_projection,
                     self.has_radiopharmaceutical_administration_event,
                     UnorderedList(self.has_synchronization_list),
                     self.has_subject_physiologic_state,
@@ -158,7 +158,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     # Edwin 2026-08-05
     # (Not used)
     def add_image_type(self, image_type: str) -> None:
-        """ 
+        """
         Adds the type to the list
         """
         # Checks
@@ -176,7 +176,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_body_site(self, body_site: SPHNBodySite) -> None:
-        """ 
+        """
         Adds the body_site to the list
         """
         # Checks
@@ -193,7 +193,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_data_compression_algorithm(self, data_compression_algorithm: SPHNDataCompressionAlgorithm) -> None:
-        """ 
+        """
         Adds the data_compression_algorithm to the list
         """
         # Checks
@@ -211,13 +211,13 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

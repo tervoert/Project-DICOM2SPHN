@@ -1,5 +1,5 @@
 """
-sphn_imaging_frame.py: 
+sphn_imaging_frame.py:
     Part of the example dicom2sphn package.
     It contains the SPHNImagingFrame class, which represents the SPHN ImagingFrame concept in the SPHN schema.
 """
@@ -51,7 +51,7 @@ class SPHNImagingFrame(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_body_site_list', mode='after')  
+    @field_validator('has_body_site_list', mode='after')
     @classmethod
     def validate_body_site_list(cls, value: list[SPHNBodySite]|None, info: ValidationInfo) -> list[SPHNBodySite]|None:
         if value is not None:
@@ -61,7 +61,7 @@ class SPHNImagingFrame(SPHNConcept):
                 raise TypeError("One or more items in SPHN 'has_body_site_list' are not SPHNBodySite instances")
         return value
 
-    @field_validator('has_algorithm_list', mode='after')  
+    @field_validator('has_algorithm_list', mode='after')
     @classmethod
     def validate_algorithm_list(cls, value: list[SPHNDataCompressionAlgorithm]|None, info: ValidationInfo) -> list[SPHNDataCompressionAlgorithm]|None:
         if value is not None:
@@ -126,7 +126,7 @@ class SPHNImagingFrame(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_image_type(self, image_type: str) -> None:
-        """ 
+        """
         Adds the type to the list
         """
         # Checks
@@ -144,7 +144,7 @@ class SPHNImagingFrame(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_body_site(self, body_site: SPHNBodySite) -> None:
-        """ 
+        """
         Adds the body_site to the list
         """
         # Checks
@@ -161,7 +161,7 @@ class SPHNImagingFrame(SPHNConcept):
     # Edwin 2026-08-05
     # (Not used)
     def add_sphn_data_compression_algorithm(self, data_compression_algorithm: SPHNDataCompressionAlgorithm) -> None:
-        """ 
+        """
         Adds the data_compression_algorithm to the list
         """
         # Checks
@@ -179,13 +179,13 @@ class SPHNImagingFrame(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

@@ -1,6 +1,6 @@
 """
-sphn_body_mass_index.py: 
-    Part of the example dicom2sphn package. 
+sphn_body_mass_index.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNBodyMassIndex class, which represents the SPHN Body Mass Index concept in the SPHN schema.
 """
 from datetime import datetime
@@ -31,7 +31,7 @@ class SPHNBodyMassIndex(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -49,16 +49,16 @@ class SPHNBodyMassIndex(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_determination_datetime, 
-                    self.has_quantity, 
-                    self.has_subject_pseudo_identifier, 
-                    self.has_administrative_case, 
+                    self.has_determination_datetime,
+                    self.has_quantity,
+                    self.has_subject_pseudo_identifier,
+                    self.has_administrative_case,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_determination_datetime, 
-                    other.has_quantity, 
-                    other.has_subject_pseudo_identifier, 
-                    other.has_administrative_case, 
+                    other.has_determination_datetime,
+                    other.has_quantity,
+                    other.has_subject_pseudo_identifier,
+                    other.has_administrative_case,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -70,7 +70,7 @@ class SPHNBodyMassIndex(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -78,21 +78,21 @@ class SPHNBodyMassIndex(SPHNConcept):
 
         if source_system not in self.has_source_system_list:
             self.has_source_system_list.append(source_system)
-    
+
     #
     # Edwin 2026-08-05
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Part 1: Create the JSON description of the reference to the instance
-        
+
         json_dict_ref = {
             "id": f"{self.id}"
         }
@@ -120,7 +120,7 @@ class SPHNBodyMassIndex(SPHNConcept):
 
         # subject = <prefix:classname>
         subject = f"{SPHN.BodyMassIndex.n3(self.sphn_schema.namespace_manager())}"
-        
+
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:
             # 'Subject'-list does exist in the JSON 'content'

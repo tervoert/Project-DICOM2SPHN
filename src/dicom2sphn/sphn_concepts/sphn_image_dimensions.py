@@ -1,6 +1,6 @@
 """
-sphn_image_dimensions.py: 
-    Part of the example dicom2sphn package. 
+sphn_image_dimensions.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNImageDimensions class, which represents the SPHN Image Dimensions concept in the SPHN schema.
 """
 from pydantic import Field
@@ -23,7 +23,7 @@ class SPHNImageDimensions(SPHNConcept):
     has_slice_spacing: SPHNQuantity|None=None               # (0:1) SPHN Quantity
     has_slice_thickness: SPHNQuantity|None=None             # (0:1) SPHN Quantity
     has_pixel_dimensions: SPHNPixelDimensions|None=None     # (0:1) SPHN PixelDimensions
-        
+
     # Not part of the SPHN schema
     has_number_of_samples_per_pixel: SPHNQuantity|None=None # (0:1) SPHN Quantity
 
@@ -39,18 +39,18 @@ class SPHNImageDimensions(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_number_of_rows, 
-                    self.has_number_of_columns, 
-                    self.has_number_of_slices, 
-                    self.has_slice_spacing, 
-                    self.has_slice_thickness, 
+                    self.has_number_of_rows,
+                    self.has_number_of_columns,
+                    self.has_number_of_slices,
+                    self.has_slice_spacing,
+                    self.has_slice_thickness,
                     self.has_pixel_dimensions
                 ) == (
-                    other.has_number_of_rows, 
-                    other.has_number_of_columns, 
-                    other.has_number_of_slices, 
-                    other.has_slice_spacing, 
-                    other.has_slice_thickness, 
+                    other.has_number_of_rows,
+                    other.has_number_of_columns,
+                    other.has_number_of_slices,
+                    other.has_slice_spacing,
+                    other.has_slice_thickness,
                     other.has_pixel_dimensions
                 )
 
@@ -63,13 +63,13 @@ class SPHNImageDimensions(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"

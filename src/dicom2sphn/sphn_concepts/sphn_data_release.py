@@ -1,6 +1,6 @@
 """
-sphn_data_release.py: 
-    Part of the example dicom2sphn package. 
+sphn_data_release.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNDataRelease class, which represents the SPHN DataRelease concept in the SPHN schema.
 """
 from datetime import datetime
@@ -35,12 +35,12 @@ class SPHNDataRelease(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_data_provider, 
-                    self.conforms_to, 
+                    self.has_data_provider,
+                    self.conforms_to,
                     self.has_extraction_datetime
                 ) == (
-                    other.has_data_provider, 
-                    other.conforms_to, 
+                    other.has_data_provider,
+                    other.conforms_to,
                     other.has_extraction_datetime
                 )
 
@@ -50,11 +50,11 @@ class SPHNDataRelease(SPHNConcept):
 
     # Example SPHN DataRelease:
 
-    # "sphn:DataRelease": { 
-    #     "id": "1666216800", 
-    #     "sphn:hasExtractionDateTime": "2022-10-20T12:00:00.000" 
+    # "sphn:DataRelease": {
+    #     "id": "1666216800",
+    #     "sphn:hasExtractionDateTime": "2022-10-20T12:00:00.000"
     # }
-    
+
     # ToDo: Edwin 2026-08-05
     #     Note: "conforms to" is ignored?
 
@@ -65,12 +65,12 @@ class SPHNDataRelease(SPHNConcept):
     # - No content and no source_concept_id are provided
     #
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
 
         json_dict = {
             "id": f"{self.id}"

@@ -1,5 +1,5 @@
 """
-tools.py: 
+tools.py:
     Part of the example dicom2sphn package.
     It contains utility functions for the application.
 """
@@ -54,7 +54,7 @@ def make_clean(input: str) -> str:
     # Checks
     assert is_valid_string(input)
 
-    # Remove all characters except A-Z, a-z, 0-9        
+    # Remove all characters except A-Z, a-z, 0-9
     output = re.sub(r"[^A-Za-z0-9]", "", input, flags=re.UNICODE)
 
     return output
@@ -95,11 +95,11 @@ def combine_dicom_date_and_time(dicom_date: str, dicom_time: str, tz: tzinfo, lo
         - dicom_date is the date string obtained from a DICOM SOP Instance,
         - dicom_time is the time string obtained from a DICOM SOP Instance.
     Note: DICOM date (DA) format or YYYY[MM[DD]], or old format: YYYY[.MM[.DD]]
-          - The string may be padded with trailing spaces. 
+          - The string may be padded with trailing spaces.
           - One or more components MM or DD may be unspecified as long as every component to the right is also unspecified
           - Any timezone information in the DICOM date string will be ignored.
           DICOM time (TM) format or [HH[MM[SS[.frac]]]] or in the old format: [HH[:MM[:SS[.frac]]]]
-          - The string may be padded with trailing spaces. 
+          - The string may be padded with trailing spaces.
           - The frac may be up to 6 positions (FFFFFF)
           - One or more components HH, MM, SS, or frac may be unspecified as long as every component to the right is also unspecified
           - Any timezone information in the DICOM time string will be ignored.
@@ -291,13 +291,13 @@ def complete_dicom_datetime(dicom_datetime: str, tz: tzinfo, logger: logging.Log
 
     # Remove whitespace
     dt_str = dicom_datetime.strip()
-    
+
     # YYYYMMDDHHMMSS.FFFFFF&ZZXX => pure datetime: YYYYMMDDHHMMSS, milliseconds: .FFFFFF, timezone: &ZZXX, &=-/+
 
     # Separate the timezone information if present (+HHMM or -HHMM)
     tz_match = re.search(r'([+-]\d{4})$', dt_str)
     tz_suffix = tz_match.group(1) if tz_match else ""
-    
+
     # Get the pure datetime string without the timezone and without any milliseconds (.FFFFFF)
     pure_dt = dt_str[:-5] if tz_match else dt_str
     if '.' in pure_dt:
@@ -308,7 +308,7 @@ def complete_dicom_datetime(dicom_datetime: str, tz: tzinfo, logger: logging.Log
 
     # The standards per position (total length must be 14 characters for YYYYMMDDHHMMSS)
     # Position 4-5: month ('01'), Position 6-7: day ('01'), the rest is hours/minutes/seconds ('00')
-    
+
     # Determine how many components we already have
     length = len(pure_dt)
 
@@ -333,9 +333,9 @@ def complete_dicom_datetime(dicom_datetime: str, tz: tzinfo, logger: logging.Log
     else:
         logger.debug(" "*(indent+0) + f"DICOM datetime string has unexpected length for YYYY[MM[DD[HH[MM[SS]]]]] part: '{pure_dt}'.")
         return None
-        
+
     # Concatenate the pure datetime, any milliseconds, and the timezone back together
-    total_dt = f"{pure_dt}{ms_suffix}{tz_suffix}" 
+    total_dt = f"{pure_dt}{ms_suffix}{tz_suffix}"
 
     # Try to parse the complete datetime string
     try:

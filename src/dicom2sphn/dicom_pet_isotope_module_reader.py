@@ -612,7 +612,7 @@ def process_coded_item(dataset: Dataset, mapping: dict[tuple[str, str], CodeTupl
     logger.debug(" "*(indent+0) + f"DICOM {sequence_name} item has coding scheme designator '{coding_scheme_designator}' and code value '{code_value}' with description '{code_descr}'")
 
     # Map the DICOM code to the SPHN compatible code (older DICOM data may use the retired designator "SNM3" instead of "SRT")
-    result = mapping.get((get_lookup_coding_scheme_designator(coding_scheme_designator), code_value), None)
+    result = mapping.get((get_lookup_coding_scheme_designator(coding_scheme_designator), code_value))
 
     if result is None:
         logger.debug(" "*(indent+0) + f"DICOM {sequence_name} item code '{(coding_scheme_designator, code_value, code_descr)}' could not be mapped to a known code")

@@ -473,9 +473,9 @@ def get_body_part_examined_from_dicom(dataset: Dataset, context: Context, indent
 
     value = dataset.get("BodyPartExamined", None)
     if value is None:
-        logger.debug(" "*(indent+0) + "DICOM BodyPartExamined tag was not found or empty")  
+        logger.debug(" "*(indent+0) + "DICOM BodyPartExamined tag was not found or empty")
         return None
-    
+
     # It should be a string
     if not isinstance(value, str):
         logger.warning(" "*(indent+0) + "DICOM BodyPartExamined tag has an unknown format")

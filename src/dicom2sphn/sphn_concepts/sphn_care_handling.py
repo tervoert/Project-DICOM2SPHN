@@ -1,6 +1,6 @@
 """
-sphn_care_handling.py: 
-    Part of the example dicom2sphn package. 
+sphn_care_handling.py:
+    Part of the example dicom2sphn package.
     It contains the SPHNCareHandling class, which represents the SPHN Care Handling concept in the SPHN schema.
 """
 
@@ -25,7 +25,7 @@ class SPHNCareHandling(SPHNConcept):
     id: str = Field(default_factory=lambda: generate_id())
 
 
-    @field_validator('has_source_system_list', mode='after')  
+    @field_validator('has_source_system_list', mode='after')
     @classmethod
     def validate_source_system_list(cls, value: list[SPHNSourceSystem]) -> list[SPHNSourceSystem]:
         if len(value) == 0:
@@ -43,10 +43,10 @@ class SPHNCareHandling(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_type_code, 
+                    self.has_type_code,
                     UnorderedList(self.has_source_system_list)
                 ) == (
-                    other.has_type_code, 
+                    other.has_type_code,
                     UnorderedList(other.has_source_system_list)
                 )
 
@@ -58,7 +58,7 @@ class SPHNCareHandling(SPHNConcept):
     # Edwin 2026-08-05
     #
     def add_sphn_source_system(self, source_system: SPHNSourceSystem) -> None:
-        """ 
+        """
         Adds the source_system to the list
         """
         # Checks
@@ -72,13 +72,13 @@ class SPHNCareHandling(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         assert self.is_complete()
 
         # Inline, not a core concept, no reference to separate content description

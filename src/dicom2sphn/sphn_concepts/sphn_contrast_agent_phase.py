@@ -1,5 +1,5 @@
 """
-sphn_contrast_agent_phase.py: 
+sphn_contrast_agent_phase.py:
     Part of the example dicom2sphn package.
     It contains the SPHNContrastAgentPhase class, which represents the SPHN Contrast Agent Phase concept in the SPHN schema.
 """
@@ -34,10 +34,10 @@ class SPHNContrastAgentPhase(SPHNConcept):
         if not isinstance(other, type(self)):
             return NotImplemented
         return (
-                    self.has_timing_code, 
+                    self.has_timing_code,
                     self.has_localization
                 ) == (
-                    other.has_timing_code, 
+                    other.has_timing_code,
                     other.has_localization
                 )
 
@@ -50,13 +50,13 @@ class SPHNContrastAgentPhase(SPHNConcept):
     #
     # This is a Normal Concept
     def get_json_dict(self, content: dict|None=None, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
-        """ 
+        """
         Gets the dict for json output
         """
         # Checks
         assert content is None or isinstance(content, dict)
-        assert source_concept_id is None or is_valid_string(source_concept_id)        
-        
+        assert source_concept_id is None or is_valid_string(source_concept_id)
+
         # Inline, not a core concept, no reference to separate content description
         json_dict_content_inline = {
             "id": f"{self.id}"
