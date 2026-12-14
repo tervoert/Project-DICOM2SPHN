@@ -304,6 +304,23 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
     context.add_only_unique_sphn_imaging_procedures = result_1_bool
     context.add_only_unique_sphn_imaging_series = result_2_bool
     context.add_only_unique_sphn_imaging_frames = result_3_bool
+
+    # Optional: guess the contrast agent phase from the Series Description when DICOM has no phase (default: false)
+    result_4 = data_processing_settings.get("guess_contrast_agent_phase_from_series_description", False)
+    result_4_bool = result_4 if isinstance(result_4, bool) else None
+    result_4_bool = bool_map.get(result_4.strip().lower(), None) if isinstance(result_4, str) else result_4_bool
+    if result_4_bool is None:
+        raise ImportConfigSettingsError(f"The setting 'guess_contrast_agent_phase_from_series_description' must be a boolean or string ('True'/'False'), got: '{result_4}'.")
+    context.guess_contrast_agent_phase_from_series_description = result_4_bool
+
+    # Optional: guess the cardiac and respiratory synchronization from the text of the Series Description (0008,103E),
+    # or else the Protocol Name (0018,1030) (default: false)
+    result_5 = data_processing_settings.get("guess_synchronization_from_text", False)
+    result_5_bool = result_5 if isinstance(result_5, bool) else None
+    result_5_bool = bool_map.get(result_5.strip().lower(), None) if isinstance(result_5, str) else result_5_bool
+    if result_5_bool is None:
+        raise ImportConfigSettingsError(f"The setting 'guess_synchronization_from_text' must be a boolean or string ('True'/'False'), got: '{result_5}'.")
+    context.guess_synchronization_from_text = result_5_bool
     
     context.logger.info(" "*(indent+0) + "Successfully processed the data processing settings.")
 

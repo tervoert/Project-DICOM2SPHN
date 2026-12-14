@@ -99,8 +99,8 @@ class DWFrameProcessor:
             logger.debug(" "*(indent+4) + "Creating an SPHN CT-ImagingFrame")
             sphn_imaging_frame = SPHNComputedTomographyImagingFrame(
                 sphn_schema = data_store.sphn_schema,
-                has_start_datetime = None,
-                has_end_datetime = None,
+                has_start_datetime = data_store.frame_start_datetime,
+                has_end_datetime = data_store.frame_end_datetime,
                 has_type_list = data_store.sphn_imagingframe_type_valueset_member_list,
                 has_image_dimensions = data_store.sphn_image_dimensions,
                 has_body_site_list = data_store.sphn_body_site_list_frame,
@@ -110,7 +110,9 @@ class DWFrameProcessor:
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
-                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None
+                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None,
+                has_contrast_agent_phase = data_store.sphn_contrast_agent_phase,
+                has_synchronization_list = data_store.sphn_synchronization_list
             )
         elif sop_class_uid in [
             pydicom.uid.MRImageStorage,
@@ -122,8 +124,8 @@ class DWFrameProcessor:
             logger.debug(" "*(indent+4) + "Creating an SPHN MR-ImagingFrame")
             sphn_imaging_frame = SPHNMagneticResonanceImagingFrame(
                 sphn_schema = data_store.sphn_schema,
-                has_start_datetime = None,
-                has_end_datetime = None,
+                has_start_datetime = data_store.frame_start_datetime,
+                has_end_datetime = data_store.frame_end_datetime,
                 has_type_list = data_store.sphn_imagingframe_type_valueset_member_list,
                 has_image_dimensions = data_store.sphn_image_dimensions,
                 has_body_site_list = data_store.sphn_body_site_list_frame,
@@ -133,7 +135,9 @@ class DWFrameProcessor:
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
-                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None
+                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None,
+                has_contrast_agent_phase = data_store.sphn_contrast_agent_phase,
+                has_synchronization_list = data_store.sphn_synchronization_list
             )
         elif sop_class_uid in [
             pydicom.uid.PositronEmissionTomographyImageStorage,
@@ -144,8 +148,8 @@ class DWFrameProcessor:
             logger.debug(" "*(indent+4) + "Creating an SPHN PET-ImagingFrame")
             sphn_imaging_frame = SPHNPositronEmissionTomographyImagingFrame(
                 sphn_schema = data_store.sphn_schema,
-                has_start_datetime = None,
-                has_end_datetime = None,
+                has_start_datetime = data_store.frame_start_datetime,
+                has_end_datetime = data_store.frame_end_datetime,
                 has_type_list = data_store.sphn_imagingframe_type_valueset_member_list,
                 has_image_dimensions = data_store.sphn_image_dimensions,
                 has_body_site_list = data_store.sphn_body_site_list_frame,
@@ -157,7 +161,8 @@ class DWFrameProcessor:
                     if data_store.sphn_radiopharmaceutical_administration_event_list is not None \
                         and len(data_store.sphn_radiopharmaceutical_administration_event_list) > 0 else None,
                 has_subject_physiologic_state = data_store.sphn_subject_physiologic_state,
-                has_cardiac_procedural_state_code = data_store.sphn_cardiac_procedural_state_code
+                has_cardiac_procedural_state_code = data_store.sphn_cardiac_procedural_state_code,
+                has_synchronization_list = data_store.sphn_synchronization_list
             )
         elif sop_class_uid in [
             pydicom.uid.ComputedRadiographyImageStorage,
@@ -181,8 +186,8 @@ class DWFrameProcessor:
             logger.debug(" "*(indent+4) + "Creating an SPHN XRay-ImagingFrame")
             sphn_imaging_frame = SPHNXRayImagingFrame(
                 sphn_schema = data_store.sphn_schema,
-                has_start_datetime = None,
-                has_end_datetime = None,
+                has_start_datetime = data_store.frame_start_datetime,
+                has_end_datetime = data_store.frame_end_datetime,
                 has_type_list = data_store.sphn_imagingframe_type_valueset_member_list,
                 has_image_dimensions = data_store.sphn_image_dimensions,
                 has_body_site_list = data_store.sphn_body_site_list_frame,
@@ -192,15 +197,17 @@ class DWFrameProcessor:
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
                     if data_store.sphn_contrast_agent_administration_event_list is not None \
-                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None
+                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None,
+                has_contrast_agent_phase = data_store.sphn_contrast_agent_phase,
+                has_synchronization_list = data_store.sphn_synchronization_list
             )
         else:
             # Create a general SPHN ImagingFrame
             logger.debug(" "*(indent+4) + "Creating a general SPHN ImagingFrame")
             sphn_imaging_frame = SPHNImagingFrame(
                 sphn_schema = data_store.sphn_schema,
-                has_start_datetime = None,
-                has_end_datetime = None,
+                has_start_datetime = data_store.frame_start_datetime,
+                has_end_datetime = data_store.frame_end_datetime,
                 has_type_list = data_store.sphn_imagingframe_type_valueset_member_list,
                 has_image_dimensions = data_store.sphn_image_dimensions,
                 has_body_site_list = data_store.sphn_body_site_list_frame,

@@ -257,4 +257,4 @@ Only the hierarchy and the labels are needed, so the SNOMED CT release is read i
 ## Not implemented
 
 * **Laterality from the code itself.** Some SNOMED CT codes include the side (e.g. *Structure of left breast*). The laterality is then not added as an SPHN Laterality, only when DICOM gives it separately.
-* **The contrast agent localization** (*has localization* of the SPHN ContrastAgentPhase) is not filled from these attributes.
+* **The contrast agent localization** (*has localization* of the SPHN ContrastAgentPhase) is not filled from these attributes, but from the DICOM Contrast/Bolus Agent Phase (see [Contrast-Agent-Phase.md](Contrast-Agent-Phase.md)); it is not added to the body sites of the SPHN ImagingProcedure.

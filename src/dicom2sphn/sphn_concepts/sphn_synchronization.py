@@ -49,7 +49,8 @@ class SPHNSynchronization(SPHNConcept):
     # Edwin 2026-10-19
     #
     def __eq__(self, other):
-        if not isinstance(other, type(self)):
+        # The same class only: a Cardiac- and a RespiratorySynchronization with the same values are not equal
+        if not isinstance(other, SPHNSynchronization) or type(other) is not type(self):
             return NotImplemented
         return (
                     self.has_method, 

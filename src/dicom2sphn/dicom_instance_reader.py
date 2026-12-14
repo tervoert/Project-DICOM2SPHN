@@ -40,8 +40,10 @@ from .dicom_imaging_metric_reader import (
     get_pet_imaging_metric_from_dicom,
     get_rescale_type_from_dicom,
 )
+from .dicom_frame_datetime_reader import get_acquisition_duration_from_dicom
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
 from .dicom_physiologic_state_reader import get_physiological_state_from_dicom
+from .dicom_synchronization_reader import create_sphn_synchronization_list_from_dicom
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_data_compression_algorithm import SPHNDataCompressionAlgorithm
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
@@ -195,6 +197,14 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
         else:
             logger.debug(" "*(indent+0) + "Could not combine AcquisitionDate and AcquisitionTime")
 
+    #
+    # AcquisitionDuration (used for the end datetime of the SPHN ImagingFrame, only when not adding only unique frames)
+    #
+
+    if not context.add_only_unique_sphn_imaging_frames:
+        data_store.instance_level_acquisition_duration = get_acquisition_duration_from_dicom(dataset, context, indent=indent+2)
+        logger.debug(" "*(indent+0) + f"Instance level AcquisitionDuration: '{data_store.instance_level_acquisition_duration}' s")
+
     # -------------------------------------------------------------------------------------------------------------
 
     #
@@ -264,6 +274,15 @@ def get_instance_metadata_from_dicom(dataset: Dataset, context: Context, indent:
 
     if data_store.instance_level_physiological_state is not None:
         logger.debug(" "*(indent+0) + f"Instance level Patient Physiological State: '{data_store.instance_level_physiological_state}'")
+
+    #
+    # Cardiac and respiratory synchronization (the same for all frames of the instance)
+    #
+
+    data_store.sphn_synchronization_list = create_sphn_synchronization_list_from_dicom(dataset, context, indent=indent+2)
+
+    if data_store.sphn_synchronization_list is not None:
+        logger.debug(" "*(indent+0) + f"{len(data_store.sphn_synchronization_list)} SPHN Synchronization(s) added to the data_store")
 
     # -------------------------------------------------------------------------------------------------------------
 

@@ -97,7 +97,7 @@ The main sections are:
 | `[SPHN.source_system]` | Name, purpose and category of the source system (e.g. the PACS) |
 | `[dicomweb_api_user]` | DICOMweb base URL, username, password and request timeout |
 | `[dicom_options]` | Allowed SOP classes (by default all image SOP classes, see [Supported DICOM SOP Classes](docs/Supported_DICOM_SOP_Classes.md)), local timezone, and fallback dates and times for studies and contrast administrations |
-| `[data_processing]` | Store only unique imaging procedures, series and/or frames |
+| `[data_processing]` | Store only unique imaging procedures, series and/or frames (the frame start and end datetimes are only added when frames are not de-duplicated, see [Frame-DateTime.md](docs/Frame-DateTime.md)); optionally guess the contrast agent phase (see [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md)) and the cardiac and respiratory synchronization (see [Synchronization.md](docs/Synchronization.md)) from the Series Description |
 
 > **Note:** `config.toml` contains credentials. Do not commit it to version control.
 
@@ -226,6 +226,10 @@ Project-DICOM2SPHN/
 │   ├── Intent.md                     Derivation of the SPHN Intent of the ImagingProcedure
 │   ├── Imaging-Procedure-Code.md     Derivation of the codes of the SPHN ImagingProcedure
 │   ├── Physiologic-State.md          Extraction of the physiologic and cardiac procedural state of PET frames
+│   ├── Software-Version.md           Splitting the DICOM Software Versions into SPHN Software name and version
+│   ├── Frame-DateTime.md             Start and end datetime of the SPHN ImagingFrame
+│   ├── Contrast-Agent-Phase.md       Contrast agent phase (timing and localization) of CT, MR and X-ray frames
+│   ├── Synchronization.md            Cardiac and respiratory synchronization of CT, MR, PET and X-ray frames
 │   ├── Anatomical-Projection.md      Derivation of the SPHN AnatomicalProjection
 │   ├── Image-and-Frame-Type.md       Conversion of the DICOM Image and Frame Type
 │   ├── Imaging-Metric.md             Derivation of the SPHN ImagingMetric
@@ -241,8 +245,8 @@ Project-DICOM2SPHN/
     ├── import_config_settings.py     Reads and checks the configuration
     ├── dw_*_processor.py             DICOMweb processing per level (patient, study, series, instance, frame)
     ├── dicom_*_reader.py             Readers per level (series, instance, frame) and per topic (body position, body site,
-    │                                 anatomical projection, image and frame type, imaging metric, intent, imaging procedure code, physiologic state,
-    │                                 contrast/bolus, PET isotope, device, ...)
+    │                                 anatomical projection, image and frame type, imaging metric, intent, imaging procedure code, physiologic state, frame datetime, contrast agent phase, synchronization,
+    │                                 contrast/bolus, PET isotope, device, software version, ...)
     ├── value_selection.py            Selects a frame value: PerFrame, else Shared, else instance level
     ├── data_converter.py             DICOM-to-SPHN code mappings (SNOMED CT, UCUM, DCM)
     ├── data_store.py                 Collects the SPHN concepts and writes the JSON
@@ -263,6 +267,10 @@ Project-DICOM2SPHN/
 - [BodySite.md](docs/BodySite.md): how the SPHN BodySite, with its laterality, is derived per frame from the DICOM Anatomic Region Sequence, Primary Anatomic Structure Sequence, Body Part Examined and (Image, Frame) Laterality, including enhanced multi-frame instances, and linked to the SPHN ImagingProcedure.
 - [Imaging-Procedure-Code.md](docs/Imaging-Procedure-Code.md): how the codes of the SPHN ImagingProcedure are derived from the DICOM Procedure Code Sequence, Requested Procedure Code Sequence, Performed and Scheduled Protocol Code Sequences and the ModalitiesInStudy, keeping the most specific SNOMED CT imaging procedure codes.
 - [Physiologic-State.md](docs/Physiologic-State.md): how the subject physiologic state (resting, cardiac stress) and the cardiac procedural state code (reinjection, redistribution) of the SPHN PET ImagingFrame are extracted from the DICOM Patient Physiological State Sequence in the PerFrame and Shared functional groups.
+- [Synchronization.md](docs/Synchronization.md): how the SPHN CardiacSynchronization and RespiratorySynchronization (method and signal source) of the SPHN CT, MR, PET and X-ray ImagingFrame are derived from the DICOM Cardiac and Respiratory Synchronization modules, or the Scan Options and Trigger Source or Type of legacy images, with an optional guess from the Series Description or Protocol Name (`guess_synchronization_from_text`).
+- [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md): how the SPHN ContrastAgentPhase (timing code and localization) of the SPHN CT, MR and X-ray ImagingFrame is derived from the DICOM Contrast/Bolus Agent Phase in the PerFrame and Shared Contrast/Bolus Usage Sequence, mapped to the SNOMED CT codes allowed by SPHN, with an optional guess from the Series Description for legacy images (`guess_contrast_agent_phase_from_series_description`).
+- [Frame-DateTime.md](docs/Frame-DateTime.md): how the start and end datetime of the SPHN ImagingFrame are derived from the DICOM Frame Acquisition DateTime and Duration (PerFrame and Shared Frame Content Sequence) or the Acquisition DateTime, Date, Time and Duration; only added when `add_only_unique_sphn_imaging_frames` is false.
+- [Software-Version.md](docs/Software-Version.md): how the DICOM Software Versions of the SPHN ImagingDevice are split into the name and version of the SPHN Software with a lookup table of known vendor patterns (Siemens syngo, GE MR releases, GE CT build names, `<name>:<version>`, ...); other values are used as both name and version.
 - [Intent.md](docs/Intent.md): how the SPHN Intent of the SPHN ImagingProcedure is derived from the DICOM Reason For Performed Procedure Code Sequence, the Reason for the Requested Procedure (code and free text) and the procedure descriptions, with keywords and diagnostic questions mapped to SNOMED CT intent codes.
 - [Anatomical-Projection.md](docs/Anatomical-Projection.md): how the SPHN AnatomicalProjection of every frame is derived from DICOM (View Code Sequence, View Position, C-arm positioner angles, column angulation, Image Orientation (Patient) and Patient Orientation), including enhanced multi-frame instances.
 - [Image-and-Frame-Type.md](docs/Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.

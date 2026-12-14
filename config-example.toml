@@ -148,6 +148,21 @@ fallback_contrast_agent_time = "12:00:00"   # "HH:MM:SS"
 # a patient undergoes can then no longer be deduced by counting the stored SPHN Imaging objects.
 #
 # Set to true to add only unique SPHN Imaging Procedure, Series, and Frame objects.
+# The start and end datetime of the SPHN Imaging Frames are only added when add_only_unique_sphn_imaging_frames is
+# false, as they would make almost every frame unique (see docs/Frame-DateTime.md).
 add_only_unique_sphn_imaging_procedures = false
 add_only_unique_sphn_imaging_series = false
 add_only_unique_sphn_imaging_frames = true
+
+# The SPHN ContrastAgentPhase of CT, MR and X-ray frames is read from the DICOM Contrast/Bolus Agent Phase (0018,9344)
+# of enhanced multi-frame images. Set to true to guess it from the Series Description (e.g. 'ARTERIAL PHASE', 'PRE',
+# 'C+', 'P.Venous', 'DELAYED') when DICOM has no phase, as for legacy images (see docs/Contrast-Agent-Phase.md).
+guess_contrast_agent_phase_from_series_description = true
+
+# The SPHN CardiacSynchronization and RespiratorySynchronization of CT, MR, PET and X-ray frames are read from the DICOM
+# Cardiac Synchronization Technique (0018,9037), Cardiac Signal Source (0018,9085), Respiratory Motion Compensation
+# Technique (0018,9170), Respiratory Signal Source (0018,9171), Scan Options (0018,0022) and Trigger Source or Type
+# (0018,1061). Set to true to guess them, when DICOM has none (as for most legacy images), from the text of the
+# Series Description (0008,103E), or else the Protocol Name (0018,1030), e.g. 'BH', 'breath hold', 'NAV', 'resp trig',
+# 'ECG gated', 'BestDiast' (see docs/Synchronization.md).
+guess_synchronization_from_text = true

@@ -41,3 +41,6 @@ class Context(BaseModel):
     add_only_unique_sphn_imaging_series: bool = False
     add_only_unique_sphn_imaging_frames: bool = True
 
+    guess_contrast_agent_phase_from_series_description: bool = False   # See docs/Contrast-Agent-Phase.md
+    guess_synchronization_from_text: bool = False                      # Series Description (0008,103E), Protocol Name (0018,1030); see docs/Synchronization.md
+

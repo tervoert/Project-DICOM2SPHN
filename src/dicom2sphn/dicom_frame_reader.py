@@ -18,6 +18,16 @@ from .dicom_anatomical_projection_reader import (
     get_positioner_angles_from_dicom,
     get_positioner_position_dataset_from_functional_group_item,
 )
+from .dicom_contrast_agent_phase_reader import (
+    create_sphn_contrast_agent_phase_for_frame,
+    get_contrast_agent_phase_from_dicom,
+    update_study_contrast_agent_given,
+)
+from .dicom_frame_datetime_reader import (
+    create_frame_start_and_end_datetime,
+    get_frame_acquisition_datetime_and_duration_from_dicom,
+    get_frame_content_dataset_from_functional_group_item,
+)
 from .dicom_body_site_reader import (
     create_sphn_body_site_list_for_frame,
     get_frame_anatomy_dataset_from_functional_group_item,
@@ -46,7 +56,7 @@ from .sphn_concepts.sphn_image_dimensions import SPHNImageDimensions
 from .sphn_concepts.sphn_imaging_metric import SPHNImagingMetric
 from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
 from .sphn_concepts.sphn_unit import SPHNUnit
-from .tools import is_valid_string
+from .tools import get_dicom_timezone, is_valid_string
 from .value_selection import select_first_available_value
 
 type CodeTuple = tuple[str, str, str]  # (coding scheme designator, code value, description) as used in the DataConverter dictionaries
@@ -104,21 +114,12 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
     # -------------------------------------------------------------------------------------------------------------
 
     # 
-    # FrameAcquisitionDateTime
+    # FrameAcquisitionDateTime and FrameAcquisitionDuration: read below in the Shared and PerFrame functional groups,
+    # only when not adding only unique frames (the datetimes make almost every frame unique)
     #
 
-    # ToDo by Edwin:
-
-    # frame_acquisition_datetime_str = self.get_frame_acquisition_datetime_from_dicom_instance(file_dataset, indent=indent)
-
-    # if frame_acquisition_datetime_str is not None:
-    #     # Log
-    #     logger.debug(" "*(indent+0) + f"FrameAcquisitionDateTime: '{frame_acquisition_datetime_str}'")
-    #     logger.debug("")
-    # else:
-    #     # Log
-    #     logger.debug(" "*(indent+0) + f"FrameAcquisitionDateTime not defined")
-    #     logger.debug("")
+    read_frame_datetimes = not context.add_only_unique_sphn_imaging_frames
+    dicom_timezone = get_dicom_timezone(dataset, context.local_timezone, logger, indent=indent+2) if read_frame_datetimes else None
 
     # -------------------------------------------------------------------------------------------------------------
 
@@ -240,6 +241,19 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
             data_store.shared_frame_physiological_state = get_physiological_state_from_dicom(
                 shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
 
+            # Contrast/Bolus Usage functional group: ContrastBolusAgentPhase
+            data_store.shared_frame_contrast_agent_phase = get_contrast_agent_phase_from_dicom(
+                shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
+
+            # Frame Content functional group: FrameAcquisitionDateTime and FrameAcquisitionDuration
+            if read_frame_datetimes:
+                frame_content_dataset = get_frame_content_dataset_from_functional_group_item(
+                    shared_functional_groups_sequence_dataset, "SharedFunctionalGroupsSequence", context, indent=indent+2)
+
+                if frame_content_dataset is not None:
+                    data_store.shared_frame_acquisition_datetime_duration = get_frame_acquisition_datetime_and_duration_from_dicom(
+                        frame_content_dataset, "Shared frame", dicom_timezone, context, indent=indent+2)
+
             # X-Ray Positioner Macro in the Shared functional groups: the positioner did not move during the acquisition
             if data_store.instance_level_positioner_angles_applicable or data_store.instance_level_column_angulation_applicable:
 
@@ -315,6 +329,19 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
         # Patient Physiological State functional group
         data_store.perframe_frame_physiological_state = get_physiological_state_from_dicom(
             per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
+
+        # Contrast/Bolus Usage functional group: ContrastBolusAgentPhase
+        data_store.perframe_frame_contrast_agent_phase = get_contrast_agent_phase_from_dicom(
+            per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
+
+        # Frame Content functional group: FrameAcquisitionDateTime and FrameAcquisitionDuration
+        if read_frame_datetimes:
+            frame_content_dataset = get_frame_content_dataset_from_functional_group_item(
+                per_frame_functional_groups_sequence_dataset, "PerFrameFunctionalGroupsSequence", context, indent=indent+2)
+
+            if frame_content_dataset is not None:
+                data_store.perframe_frame_acquisition_datetime_duration = get_frame_acquisition_datetime_and_duration_from_dicom(
+                    frame_content_dataset, "PerFrame", dicom_timezone, context, indent=indent+2)
 
         # X-Ray Positioner Macro in the PerFrame functional groups: the positioner moved during the acquisition (DYNAMIC)
         if data_store.instance_level_positioner_angles_applicable or data_store.instance_level_column_angulation_applicable:
@@ -399,6 +426,29 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
 
     if data_store.sphn_subject_physiologic_state is not None or data_store.sphn_cardiac_procedural_state_code is not None:
         logger.debug(" "*(indent+0) + "SPHN PhysiologicState or cardiac procedural state code added to the data_store")
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # SPHN ContrastAgentPhase (created for every frame, used by the SPHN CT, MR and X-ray ImagingFrame)
+    #
+
+    data_store.sphn_contrast_agent_phase = create_sphn_contrast_agent_phase_for_frame(context, indent=indent+2)
+
+    if data_store.sphn_contrast_agent_phase is not None:
+        logger.debug(" "*(indent+0) + "SPHN ContrastAgentPhase added to the data_store")
+
+    # Remember whether a contrast agent was given in the study (if not, the phases are removed after the last series)
+    update_study_contrast_agent_given(context, indent=indent+2)
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # Frame start and end datetime (created for every frame, only when not adding only unique frames)
+    #
+
+    data_store.frame_start_datetime, data_store.frame_end_datetime = \
+        create_frame_start_and_end_datetime(frame_number, context, indent=indent+2)
 
 
 # -----------------------------------------------------------------------------------------------------------------

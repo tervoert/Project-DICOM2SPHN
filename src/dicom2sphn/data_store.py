@@ -19,6 +19,7 @@ from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_contrast_agent_administration_event import (
     SPHNContrastAgentAdministrationEvent,
 )
+from .sphn_concepts.sphn_contrast_agent_phase import SPHNContrastAgentPhase
 from .sphn_concepts.sphn_data_compression_algorithm import SPHNDataCompressionAlgorithm
 from .sphn_concepts.sphn_data_provider import SPHNDataProvider
 from .sphn_concepts.sphn_data_release import SPHNDataRelease
@@ -36,6 +37,7 @@ from .sphn_concepts.sphn_radiopharmaceutical_administration_event import (
 from .sphn_concepts.sphn_software import SPHNSoftware
 from .sphn_concepts.sphn_source_system import SPHNSourceSystem
 from .sphn_concepts.sphn_subject_pseudo_identifier import SPHNSubjectPseudoIdentifier
+from .sphn_concepts.sphn_synchronization import SPHNSynchronization
 from .sphn_schema_graph import SPHNSchemaGraph
 from .tools import generate_id, is_valid_string
 
@@ -280,8 +282,25 @@ class DataStore:
     sphn_cardiac_procedural_state_code: SPHNCode|None=None                          # The SPHN cardiac procedural state code of the current frame (reset per frame)
     # Patient physiological state values: ("physiologic state" or "cardiac procedural state", SPHN code)
     instance_level_physiological_state: tuple|None=None         # PatientPhysiologicalStateSequence (0018,9771) at the instance level (not standard)
+
+    # Synchronization (CT, MR, PET and X-ray imaging frame): created once per instance, see dicom_synchronization_reader.py and docs/Synchronization.md
+    sphn_synchronization_list: list[SPHNSynchronization]|None=None  # The SPHN Cardiac- and RespiratorySynchronization of the current instance (reset per instance)
     shared_frame_physiological_state: tuple|None=None           # Shared PatientPhysiologicalStateSequence (0018,9771): read once per instance
     perframe_frame_physiological_state: tuple|None=None         # PerFrame PatientPhysiologicalStateSequence (0018,9771): read for every frame
+
+    # Contrast agent phase (CT, MR and X-ray imaging frame): created for every frame, see dicom_contrast_agent_phase_reader.py and docs/Contrast-Agent-Phase.md
+    study_contrast_agent_given: bool=False                          # A contrast agent was given in the study (reset per study): else the phases are removed
+    sphn_contrast_agent_phase: SPHNContrastAgentPhase|None=None     # The SPHN ContrastAgentPhase of the current frame (reset per frame)
+    shared_frame_contrast_agent_phase: tuple|None=None              # Shared ContrastBolusUsageSequence (0018,9341): (timing, localization), read once per instance
+    perframe_frame_contrast_agent_phase: tuple|None=None            # PerFrame ContrastBolusUsageSequence (0018,9341): (timing, localization), read for every frame
+
+    # Frame start and end datetime: created for every frame from the values below, see dicom_frame_datetime_reader.py and docs/Frame-DateTime.md
+    # (only read when add_only_unique_sphn_imaging_frames is false)
+    frame_start_datetime: datetime|None=None                    # The start datetime of the current frame (reset per frame)
+    frame_end_datetime: datetime|None=None                      # The end datetime of the current frame (reset per frame)
+    instance_level_acquisition_duration: float|None=None        # AcquisitionDuration (0018,9073) in seconds: read once per instance
+    shared_frame_acquisition_datetime_duration: tuple|None=None     # Shared FrameContentSequence (0020,9111): (datetime, duration in s), read once per instance
+    perframe_frame_acquisition_datetime_duration: tuple|None=None   # PerFrame FrameContentSequence (0020,9111): (datetime, duration in s), read for every frame
 
     image_types_sphn_valueset_members_list: list[str]|None=None
     shared_frame_types_sphn_valuesset_members_list: list[str]|None=None
@@ -487,6 +506,7 @@ class DataStore:
         self.intent_candidate_list = None
         self.intent_checked_text_list = None
         self.imaging_procedure_code_candidate_list = None
+        self.study_contrast_agent_given = False
         self.sphn_imaging_series_list = []
 
         self.number_of_dicom_series_processed = 0
@@ -605,7 +625,11 @@ class DataStore:
         self.instance_level_rescale_type = None
         self.shared_frame_rescale_type = None
         self.instance_level_physiological_state = None
+        self.sphn_synchronization_list = None
         self.shared_frame_physiological_state = None
+        self.instance_level_acquisition_duration = None
+        self.shared_frame_acquisition_datetime_duration = None
+        self.shared_frame_contrast_agent_phase = None
 
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Frame level - SPHNImagingFrame
@@ -641,6 +665,11 @@ class DataStore:
         self.sphn_subject_physiologic_state = None
         self.sphn_cardiac_procedural_state_code = None
         self.perframe_frame_physiological_state = None
+        self.frame_start_datetime = None
+        self.frame_end_datetime = None
+        self.perframe_frame_acquisition_datetime_duration = None
+        self.sphn_contrast_agent_phase = None
+        self.perframe_frame_contrast_agent_phase = None
 
         self.perframe_frame_types_sphn_valuesset_members_list = None
         self.perframe_frame_type_found = False

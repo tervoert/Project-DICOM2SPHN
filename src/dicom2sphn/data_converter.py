@@ -1408,6 +1408,110 @@ class DataConverter:
 
 
     #
+    # Contrast Agent Phase (CT, MR and X-ray imaging frame)
+    #
+
+    # The SPHN codes of the SPHN ContrastAgentPhase properties (no subclasses allowed):
+    #   - sphn:hasTimingCode: SNOMED CT 255235001, 255566006, 88694003, 229027002, 409051000 or 788800008
+    #   - sphn:hasLocalization > sphn:BodySite > sphn:hasCode: SNOMED CT 51114001, 20982000, 29092000 or 32764006
+    contrast_agent_phase_timing_pre_dose_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "255235001", "| Pre-dose (qualifier value) |")
+    contrast_agent_phase_timing_post_dose_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "255566006", "| Post-dose (qualifier value) |")
+    contrast_agent_phase_timing_immediate_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "88694003", "| Immediate (qualifier value) |")
+    contrast_agent_phase_timing_dynamic_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "229027002", "| Dynamic (qualifier value) |")
+    contrast_agent_phase_timing_stabilized_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "409051000", "| Stabilized (qualifier value) |")
+    contrast_agent_phase_timing_delayed_onset_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "788800008", "| Delayed onset (qualifier value) |")
+    contrast_agent_phase_localization_arterial_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "51114001", "| Arterial structure (body structure) |")
+    contrast_agent_phase_localization_capillary_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "20982000", "| Structure of capillary blood vessel (body structure) |")
+    contrast_agent_phase_localization_venous_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "29092000", "| Venous structure (body structure) |")
+    contrast_agent_phase_localization_portal_venous_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "32764006", "| Portal vein structure (body structure) |")
+
+    # A dictionary mapping the Defined Terms of the DICOM Contrast/Bolus Usage Sequence (0018,9341) >
+    # Contrast/Bolus Agent Phase (0018,9344) to the SPHN ContrastAgentPhase property and code:
+    #   - "timing": sphn:hasTimingCode
+    #   - "localization": sphn:hasLocalization (an SPHN BodySite with the code)
+    # See docs/Contrast-Agent-Phase.md
+    dicom_contrast_agent_phase_dict: ClassVar[ReadOnly[dict[str, tuple[str, tuple[str, str, str]]]]] = {
+        "PRE_CONTRAST":     ("timing", contrast_agent_phase_timing_pre_dose_code),                  # before the contrast administration
+        "POST_CONTRAST":    ("timing", contrast_agent_phase_timing_post_dose_code),                 # "long" after the contrast administration
+        "IMMEDIATE":        ("timing", contrast_agent_phase_timing_immediate_code),                 # right after the contrast administration
+        "DYNAMIC":          ("timing", contrast_agent_phase_timing_dynamic_code),                   # during a dynamic scan, varying contrast levels
+        "STEADY_STATE":     ("timing", contrast_agent_phase_timing_stabilized_code),                # the contrast levels reached a steady state
+        "DELAYED":          ("timing", contrast_agent_phase_timing_delayed_onset_code),             # washout phase
+        "ARTERIAL":         ("localization", contrast_agent_phase_localization_arterial_code),      # contrast arrived in the arteries
+        "CAPILLARY":        ("localization", contrast_agent_phase_localization_capillary_code),     # contrast arrived in the capillaries
+        "VENOUS":           ("localization", contrast_agent_phase_localization_venous_code),        # contrast arrived in the veins
+        "PORTAL_VENOUS":    ("localization", contrast_agent_phase_localization_portal_venous_code), # contrast arrived in the portal vein
+    }
+
+
+    #
+    # Synchronization (CT, MR, PET and X-ray imaging frame), see docs/Synchronization.md
+    #
+
+    # DICOM Cardiac Synchronization Technique (0018,9037) -> sphn:CardiacSynchronization_method member (NONE: no cardiac synchronization)
+    dicom_cardiac_synchronization_technique_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+        "REALTIME":         "Realtime",         # total time for the acquisition is shorter than the cardiac cycle, no gating
+        "PROSPECTIVE":      "Prospective",      # gating window, data accepted during the acquisition
+        "RETROSPECTIVE":    "Retrospective",    # gating window, data accepted after the acquisition
+        "PACED":            "Paced",            # constant RR interval (e.g. pacemaker), no thresholding
+    }
+
+    # DICOM Cardiac Signal Source (0018,9085) -> sphn:CardiacSynchronization_signalSource member
+    dicom_cardiac_signal_source_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+        "ECG":  "Electrocardiogram",
+        "VCG":  "Vectorcardiogram",
+        "PP":   "PeripheralPulse",
+        "MR":   "MagneticResonance",            # M-mode or cardiac navigator
+    }
+
+    # DICOM Respiratory Motion Compensation Technique (0018,9170) -> sphn:RespiratorySynchronization_method member (NONE: no respiratory synchronization)
+    dicom_respiratory_synchronization_technique_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+        "BREATH_HOLD":      "BreathHold",
+        "REALTIME":         "Realtime",         # image acquisition shorter than the respiratory cycle
+        "GATING":           "Gating",           # prospective gating
+        "TRACKING":         "Tracking",         # prospective through-plane or in-plane motion tracking
+        "PHASE_ORDERING":   "PhaseOrdering",    # prospective phase ordering
+        "PHASE_RESCANNING": "PhaseRescanning",  # prospective techniques, e.g. real-time averaging, diminishing variance, motion adaptive gating
+        "RETROSPECTIVE":    "Retrospective",    # retrospective gating
+        "CORRECTION":       "Correction",       # retrospective image correction
+    }
+
+    # DICOM Respiratory Signal Source (0018,9171) -> sphn:RespiratorySynchronization_signalSource member (NONE: no signal source)
+    dicom_respiratory_signal_source_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+        "BELT":         "Belt",                     # devices that detect or track the expansion of the chest
+        "NASAL_PROBE":  "NasalProbe",
+        "CO2_SENSOR":   "CarbonDioxideSensor",
+        "NAVIGATOR":    "Navigator",                # MR navigator and organ edge detection
+        "MR_PHASE":     "MagneticResonancePhase",   # phase (of the center k-space line)
+        "ECG":          "Electrocardiogram",        # baseline demodulation of the ECG
+    }
+
+    # Vendor-specific Cardiac / Respiratory Signal Source values that are known, but have no SPHN value set member:
+    # no signal source, without a warning
+    #   RESP_MONITOR: Canon CT respiratory monitoring (the device is not given)
+    dicom_signal_source_without_member_set: ClassVar[ReadOnly[frozenset[str]]] = frozenset({
+        "RESP_MONITOR",
+    })
+
+    # DICOM Scan Options (0018,0022) of (legacy) MR and CT images -> (kind, signal source member or None)
+    #   CG: cardiac gating, PPG: peripheral pulse gating, RG: respiratory gating (MR Defined Terms)
+    #   RTR_GEMS: respiratory triggering (GE vendor-specific value, found in the test data)
+    dicom_scan_options_synchronization_dict: ClassVar[ReadOnly[dict[str, tuple[str, str|None]]]] = {
+        "CG":   ("cardiac", None),
+        "PPG":  ("cardiac", "PeripheralPulse"),
+        "RG":   ("respiratory", None),
+        "RTR_GEMS": ("respiratory", None),
+    }
+
+    # DICOM Trigger Source or Type (0018,1061) of (legacy) PET images (PET Multi-gated Acquisition module)
+    #   -> sphn:CardiacSynchronization_signalSource member
+    dicom_trigger_source_or_type_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+        "EKG":  "Electrocardiogram",
+        "ECG":  "Electrocardiogram",
+    }
+
+
+    #
     # Physical Quantities / Imaging Metric
     #
 

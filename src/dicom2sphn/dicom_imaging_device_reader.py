@@ -7,6 +7,7 @@ import pydicom
 from pydicom import Dataset
 
 from .context import Context
+from .dicom_software_version_reader import convert_software_versions_to_name_version_list
 from .sphn_concepts.sphn_software import SPHNSoftware
 from .tools import is_valid_string
 
@@ -83,16 +84,19 @@ def get_imaging_device_metadata_from_dicom(dataset: Dataset, context: Context, i
 
         if software_versions_list is not None:
 
+            # Split the values into names and versions with the lookup table of known patterns
+            # (a value that matches no pattern is used as both name and version). See docs/Software-Version.md.
+            name_version_list = convert_software_versions_to_name_version_list(
+                software_versions_list, data_store.manufacturer_name, context, indent=indent)
+
             counter=0
-            for software_version in software_versions_list:
-                
-                # ToDo: Edwin - 2026-07-24
-                #   - Try to split name and version
+            for name_version in name_version_list:
 
                 sphn_software = SPHNSoftware(
                     sphn_schema=data_store.sphn_schema,
-                    has_name=software_version,
-                    has_version=software_version
+                    has_name=name_version.name,
+                    has_version=name_version.version,
+                    has_description=name_version.description
                 )
 
                 # Add the SPHN Software to the data_store if it is not already in the list

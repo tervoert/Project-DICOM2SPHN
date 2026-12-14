@@ -46,7 +46,7 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
 
     has_contrast_agent_administration_event: SPHNContrastAgentAdministrationEvent|None=None  # (0:1) SPHN ContrastAgentAdministrationEvent
     has_contrast_agent_phase: SPHNContrastAgentPhase|None=None                               # (0:1) SPHN ContrastAgentPhase
-    has_synchronization: SPHNSynchronization|None=None                                       # (0:1) SPHN Synchronisation
+    has_synchronization_list: list[SPHNSynchronization]|None=None                                       # (0:n) SPHN Synchronization (list): Cardiac- and/or RespiratorySynchronization
 
     # Additional Properties
     # image_position = None
@@ -59,6 +59,16 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
+
+    @field_validator('has_synchronization_list', mode='after')
+    @classmethod
+    def validate_synchronization_list(cls, value: list[SPHNSynchronization]|None, info: ValidationInfo) -> list[SPHNSynchronization]|None:
+        if value is not None:
+            if len(value) == 0:
+                raise ValueError("SPHN 'has_synchronization' list must be a non-empty list or None")
+            if not all(isinstance(item, SPHNSynchronization) for item in value):
+                raise TypeError("One or more items in SPHN 'has_synchronization' list are not SPHN Synchronization instances")
+        return value
 
     @field_validator('has_body_site_list', mode='after')  
     @classmethod
@@ -117,7 +127,7 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
                     self.has_anatomical_projection,
                     self.has_contrast_agent_administration_event,
                     self.has_contrast_agent_phase,
-                    self.has_synchronization,
+                    UnorderedList(self.has_synchronization_list),
                     UnorderedList(self.has_body_site_list),
                     UnorderedList(self.has_algorithm_list),
                     UnorderedList(self.has_type_list)
@@ -130,7 +140,7 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
                     other.has_anatomical_projection,
                     other.has_contrast_agent_administration_event,
                     other.has_contrast_agent_phase,
-                    other.has_synchronization,
+                    UnorderedList(other.has_synchronization_list),
                     UnorderedList(other.has_body_site_list),
                     UnorderedList(other.has_algorithm_list),
                     UnorderedList(other.has_type_list)
@@ -244,8 +254,8 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
         if self.has_start_datetime is not None:
             json_dict_content_inline[f"{SPHN.hasStartDateTime.n3(self.sphn_schema.namespace_manager())}"] = self.has_start_datetime.isoformat(timespec='milliseconds')
 
-        if self.has_synchronization is not None:  # Added
-            json_dict_content_inline[f"{SPHN.hasSynchronization.n3(self.sphn_schema.namespace_manager())}"] = self.has_synchronization.get_json_dict(content, self.id, write_target_concept=True)
+        if self.has_synchronization_list is not None and len(self.has_synchronization_list)>0:  # Added
+            json_dict_content_inline[f"{SPHN.hasSynchronization.n3(self.sphn_schema.namespace_manager())}"] = [synchronization.get_json_dict(content, self.id, write_target_concept=True) for synchronization in self.has_synchronization_list]
 
         if self.has_type_list is not None and len(self.has_type_list)>0:
             json_dict_content_inline[f"{SPHN.hasType.n3(self.sphn_schema.namespace_manager())}"] = [{"iri": SPHN_IND + image_type} for image_type in self.has_type_list]

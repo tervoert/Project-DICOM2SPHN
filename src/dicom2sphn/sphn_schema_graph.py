@@ -272,7 +272,7 @@ class SPHNSchemaGraph:
     #
     def is_sphn_synchronization_method_value_set_member(self, method: str) -> bool:
         """ 
-        Checks if method is a valid sphn:Synchronisation_method value set member
+        Checks if method is a valid sphn:Synchronization_method value set member
         """
         # Checks
         assert is_clean_string(method)
@@ -280,7 +280,7 @@ class SPHNSchemaGraph:
         # Create the triple
         subj_01 = URIRef(SPHN_IND+method)
         pred_01 = RDF.type
-        obj_01 = SPHN.Synchronisation_method
+        obj_01 = SPHN.Synchronization_method
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
@@ -289,7 +289,7 @@ class SPHNSchemaGraph:
     #
     def is_sphn_synchronization_signal_source_value_set_member(self, signal_source: str) -> bool:
         """ 
-        Checks if signal_source is a valid sphn:Synchronisation_signalSource value set member
+        Checks if signal_source is a valid sphn:Synchronization_signalSource value set member
         """
         # Checks
         assert is_clean_string(signal_source)
@@ -297,7 +297,7 @@ class SPHNSchemaGraph:
         # Create the triple
         subj_01 = URIRef(SPHN_IND+signal_source)
         pred_01 = RDF.type
-        obj_01 = SPHN.Synchronisation_signalSource
+        obj_01 = SPHN.Synchronization_signalSource
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
@@ -307,7 +307,7 @@ class SPHNSchemaGraph:
     #
     def is_sphn_cardiac_synchronization_method_value_set_member(self, method: str) -> bool:
         """ 
-        Checks if method is a valid sphn:CardiacSynchronisation_method value set member
+        Checks if method is a valid sphn:CardiacSynchronization_method value set member
         """
         # Checks
         assert is_clean_string(method)
@@ -315,7 +315,7 @@ class SPHNSchemaGraph:
         # Create the triple
         subj_01 = URIRef(SPHN_IND+method)
         pred_01 = RDF.type
-        obj_01 = SPHN.CardiacSynchronisation_method
+        obj_01 = SPHN.CardiacSynchronization_method
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
@@ -324,7 +324,7 @@ class SPHNSchemaGraph:
     #
     def is_sphn_cardiac_synchronization_signal_source_value_set_member(self, signal_source: str) -> bool:
         """ 
-        Checks if signal_source is a valid sphn:CardiacSynchronisation_signalSource value set member
+        Checks if signal_source is a valid sphn:CardiacSynchronization_signalSource value set member
         """
         # Checks
         assert is_clean_string(signal_source)
@@ -332,7 +332,7 @@ class SPHNSchemaGraph:
         # Create the triple
         subj_01 = URIRef(SPHN_IND+signal_source)
         pred_01 = RDF.type
-        obj_01 = SPHN.CardiacSynchronisation_signalSource
+        obj_01 = SPHN.CardiacSynchronization_signalSource
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
@@ -341,7 +341,7 @@ class SPHNSchemaGraph:
     #
     def is_sphn_respiratory_synchronization_method_value_set_member(self, method: str) -> bool:
         """ 
-        Checks if method is a valid sphn:RespiratorySynchronisation_method value set member
+        Checks if method is a valid sphn:RespiratorySynchronization_method value set member
         """
         # Checks
         assert is_clean_string(method)
@@ -349,7 +349,7 @@ class SPHNSchemaGraph:
         # Create the triple
         subj_01 = URIRef(SPHN_IND+method)
         pred_01 = RDF.type
-        obj_01 = SPHN.RespiratorySynchronisation_method
+        obj_01 = SPHN.RespiratorySynchronization_method
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
@@ -358,7 +358,7 @@ class SPHNSchemaGraph:
     #
     def is_sphn_respiratory_synchronization_signal_source_value_set_member(self, signal_source: str) -> bool:
         """ 
-        Checks if signal_source is a valid sphn:RespiratorySynchronisation_signalSource value set member
+        Checks if signal_source is a valid sphn:RespiratorySynchronization_signalSource value set member
         """
         # Checks
         assert is_clean_string(signal_source)
@@ -366,7 +366,7 @@ class SPHNSchemaGraph:
         # Create the triple
         subj_01 = URIRef(SPHN_IND+signal_source)
         pred_01 = RDF.type
-        obj_01 = SPHN.RespiratorySynchronisation_signalSource
+        obj_01 = SPHN.RespiratorySynchronization_signalSource
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 

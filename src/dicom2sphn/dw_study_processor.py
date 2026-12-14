@@ -15,6 +15,7 @@ from .dicom_imaging_procedure_code_reader import (
     get_modality_based_imaging_procedure_codes_from_dicomweb_response,
     update_sphn_imaging_procedure_code_list,
 )
+from .dicom_contrast_agent_phase_reader import remove_sphn_contrast_agent_phases_if_no_contrast_agent_given
 from .dicom_intent_reader import create_sphn_intent_for_procedure
 from .dw_series_processor import DWSeriesProcessor
 from .sphn_concepts.sphn_code import SPHNCode
@@ -341,6 +342,9 @@ class DWStudyProcessor:
 
         # Set the final SPHN ImagingProcedure codes, from the DICOM codes of all instances of the study and the modalities
         update_sphn_imaging_procedure_code_list(context, indent=indent+2)
+
+        # No contrast agent given in the study: remove the SPHN ContrastAgentPhase of all frames (see docs/Contrast-Agent-Phase.md)
+        remove_sphn_contrast_agent_phases_if_no_contrast_agent_given(context, indent=indent+2)
 
         # Add the SPHN ImagingSeries list to the SPHN ImagingProcedure
         # if data_store.sphn_imaging_procedure is not None:

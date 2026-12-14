@@ -29,8 +29,8 @@ from .sphn_imaging_metric import SPHNImagingMetric
 #
 class SPHNImagingFrame(SPHNConcept):
 
-    has_start_datetime: datetime|None=None                             # (0:1) xsd:dateTime                # Not implemented 
-    has_end_datetime: datetime|None=None                               # (0:1) xsd:dateTime                # Not in DICOM
+    has_start_datetime: datetime|None=None                             # (0:1) xsd:dateTime                # Only when add_only_unique_sphn_imaging_frames is false
+    has_end_datetime: datetime|None=None                               # (0:1) xsd:dateTime                # Start + acquisition duration, only when add_only_unique_sphn_imaging_frames is false
     has_image_dimensions: SPHNImageDimensions|None=None                 # (0:1) SPHN ImageDimensions
     has_content_qualification: str|None=None                            # (0:1) SPHN ImagingFrame_contentQualification ValueSet member
     has_imaging_metric: SPHNImagingMetric|None=None                     # (0:1) SPHN ImagingMetric

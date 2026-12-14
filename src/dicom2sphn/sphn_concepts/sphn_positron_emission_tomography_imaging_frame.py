@@ -48,7 +48,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     has_radiopharmaceutical_administration_event: SPHNRadiopharmaceuticalAdministrationEvent|None=None  # (0:1) SPHN RadiopharmaceuticalAdministrationEvent
     has_subject_physiologic_state: SPHNPhysiologicState|None=None                                       # (0:1) SPHN PhysiologicState
     has_cardiac_procedural_state_code: SPHNCode|None=None                                               # (0:1) SPHN Code
-    has_synchronization: SPHNSynchronization|None=None                                                  # (0:1) SPHN Synchronisation
+    has_synchronization_list: list[SPHNSynchronization]|None=None                                                  # (0:n) SPHN Synchronization (list): Cardiac- and/or RespiratorySynchronization
 
     # Additional Properties
     # image_position = None
@@ -61,6 +61,16 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
+
+    @field_validator('has_synchronization_list', mode='after')
+    @classmethod
+    def validate_synchronization_list(cls, value: list[SPHNSynchronization]|None, info: ValidationInfo) -> list[SPHNSynchronization]|None:
+        if value is not None:
+            if len(value) == 0:
+                raise ValueError("SPHN 'has_synchronization' list must be a non-empty list or None")
+            if not all(isinstance(item, SPHNSynchronization) for item in value):
+                raise TypeError("One or more items in SPHN 'has_synchronization' list are not SPHN Synchronization instances")
+        return value
 
     @field_validator('has_body_site_list', mode='after')  
     @classmethod
@@ -118,7 +128,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                     self.has_imaging_metric,
                     self.has_anatomical_projection,                    
                     self.has_radiopharmaceutical_administration_event,
-                    self.has_synchronization,
+                    UnorderedList(self.has_synchronization_list),
                     self.has_subject_physiologic_state,
                     self.has_cardiac_procedural_state_code,
                     UnorderedList(self.has_type_list),
@@ -132,7 +142,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                     other.has_imaging_metric,
                     other.has_anatomical_projection,
                     other.has_radiopharmaceutical_administration_event,
-                    other.has_synchronization,
+                    UnorderedList(other.has_synchronization_list),
                     other.has_subject_physiologic_state,
                     other.has_cardiac_procedural_state_code,
                     UnorderedList(other.has_type_list),
@@ -251,8 +261,8 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
         if self.has_subject_physiologic_state is not None:  # Added
             json_dict_content_inline[f"{SPHN.hasSubjectPhysiologicState.n3(self.sphn_schema.namespace_manager())}"] = self.has_subject_physiologic_state.get_json_dict(content, self.id)
 
-        if self.has_synchronization is not None:  # Added
-            json_dict_content_inline[f"{SPHN.hasSynchronization.n3(self.sphn_schema.namespace_manager())}"] = self.has_synchronization.get_json_dict(content, self.id, write_target_concept=True)
+        if self.has_synchronization_list is not None and len(self.has_synchronization_list)>0:  # Added
+            json_dict_content_inline[f"{SPHN.hasSynchronization.n3(self.sphn_schema.namespace_manager())}"] = [synchronization.get_json_dict(content, self.id, write_target_concept=True) for synchronization in self.has_synchronization_list]
 
         if self.has_type_list is not None and len(self.has_type_list)>0:
             json_dict_content_inline[f"{SPHN.hasType.n3(self.sphn_schema.namespace_manager())}"] = [{"iri": SPHN_IND + image_type} for image_type in self.has_type_list]
