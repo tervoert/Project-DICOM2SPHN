@@ -9,10 +9,10 @@ from pydantic import Field, field_validator
 from ..sphn_schema_graph import SPHN, SPHNSchemaGraph
 from ..tools import generate_id, is_valid_string
 from .sphn_code import SPHNCode
+from .sphn_concept import UnorderedList
 from .sphn_quantity import SPHNQuantity
 from .sphn_source_system import SPHNSourceSystem
 from .sphn_substance import SPHNSubstance
-from .sphn_concept import UnorderedList
 
 
 #

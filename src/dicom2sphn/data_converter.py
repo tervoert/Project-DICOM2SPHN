@@ -5,8 +5,8 @@ data_converter.py:
 """
 
 import re
-from collections.abc import Mapping
-from typing import ClassVar, ReadOnly
+from collections.abc import Mapping, Sequence
+from typing import ClassVar
 
 
 #
@@ -89,7 +89,7 @@ class DataConverter:
     # Value: a tuple containing:
     #        - a tuple with the DICOM DCM code and a human-readable description (tuple elements can be empty)
     #        - a tuple with the SNOMED-CT coding scheme designator, code value, and human-readable description for SPHN Procedure (the tuple can be empty)
-    dicom_modality_code_dict: ClassVar[ReadOnly[dict[str, tuple[tuple[str, str], tuple[str, str, str]]]]] = {
+    dicom_modality_code_dict: ClassVar[Mapping[str, tuple[tuple[str, str], tuple[str, str, str]]]] = {
         ### Acquisition modalities
         "AR":           (("DCM", "AR",         "| Autorefraction |"),                                  ("", "", "")),
         "BDUS":         (("DCM", "BDUS",       "| Ultrasound Bone Densitometry |"),                    ("SNOMED", "16310003",  "| Ultrasonography (procedure) |")),
@@ -181,7 +181,7 @@ class DataConverter:
     #
 
     # A dictionary mapping a DICOM LossyImageCompression tag value to a boolean
-    dicom_lossy_image_compression_code_dict: ClassVar[ReadOnly[dict[str, bool]]] = {
+    dicom_lossy_image_compression_code_dict: ClassVar[Mapping[str, bool]] = {
         "00":  False,
         "01":  True
     }
@@ -192,7 +192,7 @@ class DataConverter:
     # - SPHN DataCompressionAlgorithm_method ValueSet member (e.g. "ISO109181")
     # - SPHN DataCompressionAlgorithm_type ValueSet member (e.g. "LossyCompression")
     # - a description of the compression method (e.g. "JPEG Lossy Compression")
-    dicom_data_compression_method_dict: ClassVar[ReadOnly[dict[str, tuple[str,str,str]]]] = {
+    dicom_data_compression_method_dict: ClassVar[Mapping[str, tuple[str,str,str]]] = {
         "ISO_10918_1":  ("ISO109181",  "LossyCompression", "JPEG Lossy Compression"),
         "ISO_14495_1":  ("ISO144951",  "LossyCompression", "JPEG-LS Near-lossless Compression"),
         "ISO_15444_1":  ("ISO154441",  "LossyCompression", "JPEG 2000 Irreversible Compression"),
@@ -210,7 +210,7 @@ class DataConverter:
     # A dictionary mapping a DICOM PatientSex tag value to a corresponding SNOMED-CT code for SPHN
     # Key: DICOM PatientSex tag value
     # Value: a tuple containing the SNOMED-CT coding scheme designator, code value, and human-readable description
-    dicom_patient_sex_code_dict: ClassVar[ReadOnly[dict[str, tuple[str,str,str]]]] = {
+    dicom_patient_sex_code_dict: ClassVar[Mapping[str, tuple[str,str,str]]] = {
         "F":    ("SNOMED", "248152002",         "| Female (finding) |"),            # Female
         "M":    ("SNOMED", "248153007",         "| Male (finding) |"),              # Male
         "O":    ("SNOMED", "32570681000036106", "| Indeterminate sex (finding) |")  # Other 
@@ -223,7 +223,7 @@ class DataConverter:
     # A dictionary mapping a DICOM PregnancyStatus tag value to a corresponding SNOMED-CT code for SPHN
     # Key: DICOM PregnancyStatus tag value
     # Value: a tuple containing the SNOMED-CT coding scheme designator, code value, and human-readable description
-    dicom_pregnancy_status_code_dict: ClassVar[ReadOnly[dict[int, tuple[str,str,str]]]] = {
+    dicom_pregnancy_status_code_dict: ClassVar[Mapping[int, tuple[str,str,str]]] = {
         1:  ("SNOMED", "60001007", "| Not pregnant (finding) |"),   # Not Pregnant
       # 2:  "",                                                     # Possibly Pregnant     # No SPHN use
         3:  ("SNOMED", "77386006", "| Pregnancy (finding) |"),      # Definitely Pregnant
@@ -270,7 +270,7 @@ class DataConverter:
     # Value: a tuple containing two code tuples (coding scheme designator, code value, and human-readable description):
     #        - the code for the patient-equipment relationship (e.g. Headfirst position)
     #        - the code for the body position (e.g. Supine body position)
-    dicom_patient_position_code_dict: ClassVar[ReadOnly[dict[str, tuple[tuple[str,str,str], tuple[str,str,str]]]]] = {
+    dicom_patient_position_code_dict: ClassVar[Mapping[str, tuple[tuple[str,str,str], tuple[str,str,str]]]] = {
         "HFP":  (_patient_position_head_first,      _patient_position_prone),              # Head First-Prone
         "HFS":  (_patient_position_head_first,      _patient_position_supine),             # Head First-Supine
         "HFDR": (_patient_position_head_first,      _patient_position_decubitus_right),    # Head First-Decubitus Right
@@ -324,7 +324,7 @@ class DataConverter:
     #       SNOMED-CT 260450008 | Lordotic projection (qualifier value) | is a qualifier value and not a body position finding
     # Note: CID 19 "erect" (NCIt C86043) is not converted: erect is ambiguous, as it could mean standing or sitting:
     #       SNOMED-CT 10904000 | Orthostatic body position (finding) | or SNOMED-CT 33586001 | Sitting position (finding) |
-    dicom_patient_orientation_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+    dicom_patient_orientation_code_dict: ClassVar[Mapping[tuple[str, str], tuple[str, str, str]]] = {
         # CID 19 Patient Orientation
         ("SCT", "102538003"):   ("SNOMED", "102538003", "| Recumbent body position (finding) |"),        # DICOM: "recumbent"
         ("SRT", "F-10450"):     ("SNOMED", "102538003", "| Recumbent body position (finding) |"),        # DICOM: "recumbent"
@@ -386,7 +386,7 @@ class DataConverter:
     # Note: All SNOMED-CT codes are descendants of 9851009 | Body position finding (finding) |,
     #       the DICOM DCM codes are the four allowed DCM codes for SPHN BodyPosition
     # Note: The retired codes G-5190 (headfirst) and G-5191 (feet-first) of older DICOM versions are not converted (they are not SNOMED codes)
-    dicom_patient_gantry_relationship_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+    dicom_patient_gantry_relationship_code_dict: ClassVar[Mapping[tuple[str, str], tuple[str, str, str]]] = {
         ("SCT", "399366008"):   ("SNOMED", "399366008", "| Oblique body position (finding) |"),          # DICOM: "oblique"
         ("SRT", "R-10516"):     ("SNOMED", "399366008", "| Oblique body position (finding) |"),          # DICOM: "oblique"
         ("SCT", "102540008"):   _patient_position_head_first,                                            # DICOM: "headfirst"
@@ -433,7 +433,7 @@ class DataConverter:
     #       - CID 4010 SCT 119376003 "tissue specimen" (G-8300) and CID 4014 SCT 127457009 "tissue specimen from breast" (G-8310)
     #       - CID 26 SCT 49370004 "Lateral" (G-A104): a lateral direction qualifier value, not a descendant of 260419006 | Projection |
     # Note: The retired SNOMED-RT codes of older DICOM versions without a SNOMED-CT code (e.g. G-5200 Antero-posterior) are not converted
-    dicom_view_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+    dicom_view_code_dict: ClassVar[Mapping[tuple[str, str], tuple[str, str, str]]] = {
         # CID 26
         ("SCT", "81654009"):      ("SNOMED", "81654009", "| Coronal |"),                                # DICOM: "Coronal"
         ("SRT", "G-A138"):        ("SNOMED", "81654009", "| Coronal |"),                                # DICOM: "Coronal"
@@ -580,7 +580,7 @@ class DataConverter:
     #       286866000 | Mouth closed (finding) |, 3583002 | Caudal (qualifier value) |, 66787007 | Cephalic (qualifier value) |, DCM 111069 | Crosstable |
     # Note: The legacy SNOMED-RT ids R-102C9 and R-102CA of CID 4015 "Rolled Superior" and "Rolled Inferior" are not converted:
     #       DICOM states they were used for other concepts in prior versions
-    dicom_view_modifier_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+    dicom_view_modifier_code_dict: ClassVar[Mapping[tuple[str, str], tuple[str, str, str]]] = {
         # CID 23
         ("SCT", "66787007"):      ("SNOMED", "66787007", "| Cephalic |"),                               # DICOM: "Cephalic"
         ("SRT", "G-A107"):        ("SNOMED", "66787007", "| Cephalic |"),                               # DICOM: "Cephalic"
@@ -635,7 +635,7 @@ class DataConverter:
     # Key: DICOM ViewPosition defined term (upper case)
     # Value: Tuple of coding scheme designator, code value, and description
     # Note: The codes are consistent with DICOM CID 4010 DX View; RLD and LLD are descendants of 32185000 | Lateral decubitus position (finding) |
-    dicom_view_position_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+    dicom_view_position_dict: ClassVar[Mapping[str, tuple[str, str, str]]] = {
         "AP":   ("SNOMED", "399348003", "| Antero-posterior projection (qualifier value) |"),     # DICOM: Anterior/Posterior
         "PA":   ("SNOMED", "272479007", "| Posteroanterior projection (qualifier value) |"),      # DICOM: Posterior/Anterior
         "LL":   ("SNOMED", "399173006", "| Left lateral projection (qualifier value) |"),         # DICOM: Left Lateral
@@ -647,45 +647,45 @@ class DataConverter:
     }
 
     # The SNOMED-CT codes for the imaging planes derived from the DICOM ImageOrientationPatient (0020,0037)
-    imaging_plane_axial_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "24422004", "| Axial (qualifier value) |")
-    imaging_plane_coronal_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "81654009", "| Coronal (qualifier value) |")
-    imaging_plane_sagittal_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "30730003", "| Sagittal (qualifier value) |")
+    imaging_plane_axial_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "24422004", "| Axial (qualifier value) |")
+    imaging_plane_coronal_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "81654009", "| Coronal (qualifier value) |")
+    imaging_plane_sagittal_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "30730003", "| Sagittal (qualifier value) |")
     # Used when the image plane is too oblique to be assigned to one of the above primary imaging planes
     # Note: DICOM CID 4010 DX View "oblique" (the same code and description as in dicom_view_code_dict)
-    imaging_plane_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "399182000", "| oblique |")
+    imaging_plane_oblique_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "399182000", "| oblique |")
 
     # The SNOMED-CT codes for the projection axis derived from the DICOM PatientOrientation (0020,0020)
     # Note: The Patient Orientation only gives the projection axis (the normal of the image plane), not the direction of the X-ray beam:
     #       e.g. an AP and a PA chest radiograph are both displayed as 'L\F', so only the side-neutral codes are used
     # Note: The same codes and descriptions as in dicom_view_code_dict (DICOM CID 4010 DX View)
-    patient_orientation_frontal_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399033003")]   # Anterior-Posterior axis
-    patient_orientation_lateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399067008")]   # Left-Right axis
-    patient_orientation_axial_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399061009")]     # Head-Foot axis
-    patient_orientation_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399182000")]   # Oblique
+    patient_orientation_frontal_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399033003")]   # Anterior-Posterior axis
+    patient_orientation_lateral_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399067008")]   # Left-Right axis
+    patient_orientation_axial_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399061009")]     # Head-Foot axis
+    patient_orientation_oblique_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399182000")]   # Oblique
 
     # The SNOMED-CT codes for the projections derived from the DICOM PositionerPrimaryAngle (0018,1510) of a C-arm (XA, RF, DX with Positioner Type CARM)
     # Note: The angle is the position of the image intensifier (detector) with respect to the patient (DICOM PS3.3 C.8.7.5.1.2):
     #       0 degrees: perpendicular to the patient's chest (the patient faces the detector: the X-ray beam is postero-anterior),
     #       +90 degrees: the patient's left hand side (LAO), -90 degrees: the patient's right hand side (RAO)
     # Note: The same codes and descriptions as in dicom_view_code_dict (DICOM CID 4010 DX View)
-    positioner_postero_anterior_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "272479007")]          # 0 degrees
-    positioner_left_anterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399135007")]     # 0 to +90 degrees
-    positioner_left_lateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399173006")]              # +90 degrees
-    positioner_left_posterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399006002")]    # +90 to +180 degrees
-    positioner_antero_posterior_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399348003")]          # 180 degrees
-    positioner_right_anterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399356000")]    # 0 to -90 degrees
-    positioner_right_lateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399198007")]             # -90 degrees
-    positioner_right_posterior_oblique_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_code_dict[("SCT", "399038007")]   # -90 to -180 degrees
+    positioner_postero_anterior_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "272479007")]          # 0 degrees
+    positioner_left_anterior_oblique_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399135007")]     # 0 to +90 degrees
+    positioner_left_lateral_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399173006")]              # +90 degrees
+    positioner_left_posterior_oblique_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399006002")]    # +90 to +180 degrees
+    positioner_antero_posterior_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399348003")]          # 180 degrees
+    positioner_right_anterior_oblique_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399356000")]    # 0 to -90 degrees
+    positioner_right_lateral_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399198007")]             # -90 degrees
+    positioner_right_posterior_oblique_code: ClassVar[tuple[str, str, str]] = dicom_view_code_dict[("SCT", "399038007")]   # -90 to -180 degrees
 
     # The SNOMED-CT modifier codes derived from the DICOM PositionerSecondaryAngle (0018,1511) of a C-arm
     # Note: +90 degrees corresponds to the cranial direction (DICOM PS3.3 C.8.7.5.1.2)
     # Note: The same codes and descriptions as in dicom_view_modifier_code_dict (DICOM CID 23 Cranio-Caudad Angulation)
-    positioner_cranial_modifier_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_modifier_code_dict[("SCT", "66787007")]  # Cephalic
-    positioner_caudal_modifier_code: ClassVar[ReadOnly[tuple[str, str, str]]] = dicom_view_modifier_code_dict[("SCT", "3583002")]    # Caudal
+    positioner_cranial_modifier_code: ClassVar[tuple[str, str, str]] = dicom_view_modifier_code_dict[("SCT", "66787007")]  # Cephalic
+    positioner_caudal_modifier_code: ClassVar[tuple[str, str, str]] = dicom_view_modifier_code_dict[("SCT", "3583002")]    # Caudal
 
     # The cranial and caudal view modifier codes (DICOM CID 23 and CID 4011):
     # used to avoid adding a second cranial or caudal modifier derived from the Column Angulation
-    cranio_caudal_modifier_codes: ClassVar[ReadOnly[tuple[tuple[str, str, str], ...]]] = (
+    cranio_caudal_modifier_codes: ClassVar[tuple[tuple[str, str, str], ...]] = (
         dicom_view_modifier_code_dict[("SCT", "66787007")],      # CID 23 Cephalic
         dicom_view_modifier_code_dict[("SCT", "3583002")],       # CID 23 Caudal
         dicom_view_modifier_code_dict[("SCT", "399196006")],     # CID 4011 cephalad
@@ -699,7 +699,7 @@ class DataConverter:
     # A dictionary mapping a DICOM ContentQualification tag value to a corresponding SPHN ImagingSeries_contentQualification ValueSet member
     # Key: DICOM ContentQualification tag value
     # Value: corresponding SPHN ImagingSeries_contentQualification ValueSet member
-    dicom_content_qualification_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_content_qualification_dict: ClassVar[Mapping[str, str]] = {
         "Product":      "Product",
         "Research":     "Research",
         "Service":      "Service"
@@ -707,7 +707,7 @@ class DataConverter:
 
     # Using lower case keys
     dicom_content_qualification_dict_lower_case_key: \
-        ClassVar[ReadOnly[dict[str, str]]] = \
+        ClassVar[Mapping[str, str]] = \
             {k.lower(): v for k, v in dicom_content_qualification_dict.items()}
 
     # 
@@ -717,7 +717,7 @@ class DataConverter:
     # A dictionary mapping DICOM ImageType and FrameType tag item values to corresponding SPHN ImagingFrame_type ValueSet members
     # Key: DICOM ImageType or FrameType tag item value (e.g. "2D Imaging")
     # Value: corresponding SPHN ImagingFrame_type ValueSet member (e.g. "2DImaging")
-    dicom_image_and_frame_type_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_image_and_frame_type_dict: ClassVar[Mapping[str, str]] = {
         "2D Imaging":               "2DImaging",
         "3D Rendering":             "3DRendering",
         "Abdominal":                "Abdominal",
@@ -894,7 +894,7 @@ class DataConverter:
     # Using normalized keys (lower case, without spaces, underscores and hyphens, see normalize_dicom_term()):
     # DICOM writes multi-word terms with underscores (e.g. "MAX_IP", "CARDIAC_GATED"), the keys above use spaces and hyphens
     dicom_image_and_frame_type_dict_normalized_key: \
-        ClassVar[ReadOnly[dict[str, str]]] = \
+        ClassVar[Mapping[str, str]] = \
             {normalize_dicom_term(k): v for k, v in dicom_image_and_frame_type_dict.items()}
 
 
@@ -915,7 +915,7 @@ class DataConverter:
     # Value: corresponding SNOMED-CT code (e.g. "818981001")
     # Note: The indicated SNOMED-CT human-readable descriptions are from DICOM and may not be the same as the official SNOMED-CT descriptions
     # Link:https://dicom.nema.org/medical/dicom/current/output/chtml/part16/chapter_L.html
-    dicom_body_part_examined_terms_dict: ClassVar[ReadOnly[dict[str, tuple[str,str,str]]]] = {
+    dicom_body_part_examined_terms_dict: ClassVar[Mapping[str, tuple[str,str,str]]] = {
         "ABDOMEN":          ("SNOMED", "818981001",  "| Abdomen |"),
         "ABDOMENPELVIS":    ("SNOMED", "818982008",  "| Abdomen and Pelvis |"),
         "ABDOMINALAORTA":   ("SNOMED", "7832008",    "| Abdominal aorta |"),
@@ -1317,7 +1317,7 @@ class DataConverter:
     # the DICOM defined terms are written as one word (e.g. "ABDOMENPELVIS"), but BodyPartExamined values may contain
     # spaces or underscores (e.g. "ABDOMEN PELVIS", "CHEST_ABDOMEN"), or hyphens in non-conforming data (e.g. "C-SPINE")
     dicom_body_part_examined_terms_dict_normalized_key: \
-        ClassVar[ReadOnly[dict[str, tuple[str,str,str]]]] = \
+        ClassVar[Mapping[str, tuple[str,str,str]]] = \
             {normalize_dicom_term(k): v for k, v in dicom_body_part_examined_terms_dict.items()}
 
     # The DICOM BodyPartExamined terms that give no SPHN BodySite: their DICOM codes are not body structures
@@ -1326,7 +1326,7 @@ class DataConverter:
     # - GESTSAC:       300571009 | Finding of gestational sac (finding) |
     # - PHANTOM:       706342009 | Phantom (physical object) |
     # Using normalized keys (see normalize_dicom_term())
-    dicom_body_part_examined_terms_without_body_site_normalized_key: ClassVar[ReadOnly[frozenset[str]]] = \
+    dicom_body_part_examined_terms_without_body_site_normalized_key: ClassVar[frozenset[str]] = \
         frozenset(normalize_dicom_term(term) for term in ("AMNIOTICFLUID", "GESTSAC", "PHANTOM"))
 
     #
@@ -1339,22 +1339,22 @@ class DataConverter:
     # Value: SNOMED CT identifier
     # Note: From the official DICOM SNOMED-RT to SNOMED CT mapping included in pydicom (DICOM PS3.16, about 8000 codes);
     #       pydicom.sr._snomed_dict is a private pydicom module, so an empty mapping is used if it is not available
-    snomed_rt_to_snomed_ct_dict: ClassVar[ReadOnly[Mapping[str, str]]] = _get_pydicom_snomed_rt_to_snomed_ct_mapping()
+    snomed_rt_to_snomed_ct_dict: ClassVar[Mapping[str, str]] = _get_pydicom_snomed_rt_to_snomed_ct_mapping()
 
     #
     # Laterality (SPHN Laterality)
     #
 
     # The SPHN Laterality codes (the SPHN schema allows only these four SNOMED CT codes)
-    laterality_left_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "7771000", "| Left (qualifier value) |")
-    laterality_right_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "24028007", "| Right (qualifier value) |")
-    laterality_right_and_left_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "51440002", "| Right and left (qualifier value) |")
-    laterality_unilateral_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "66459002", "| Unilateral (qualifier value) |")
+    laterality_left_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "7771000", "| Left (qualifier value) |")
+    laterality_right_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "24028007", "| Right (qualifier value) |")
+    laterality_right_and_left_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "51440002", "| Right and left (qualifier value) |")
+    laterality_unilateral_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "66459002", "| Unilateral (qualifier value) |")
 
     # A dictionary mapping the DICOM Laterality (0020,0060), Image Laterality (0020,0062) and Frame Laterality (0020,9072) values
     # to SPHN Laterality codes
     # Note: "U" (unpaired: the body part has no laterality) is not mapped: the SPHN BodySite then has no laterality
-    dicom_laterality_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+    dicom_laterality_dict: ClassVar[Mapping[str, tuple[str, str, str]]] = {
         "L": laterality_left_code,                      # Left
         "R": laterality_right_code,                     # Right
         "B": laterality_right_and_left_code,            # Both left and right
@@ -1364,7 +1364,7 @@ class DataConverter:
     # and the Primary Anatomic Structure Modifier Sequence (0008,2230) to SPHN Laterality codes
     # Key: Tuple of DICOM coding scheme designator and code value, including the legacy SNOMED-RT codes
     # Note: Other modifiers (e.g. "Upper", "Medial") are not a laterality and are not used
-    dicom_laterality_modifier_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+    dicom_laterality_modifier_code_dict: ClassVar[Mapping[tuple[str, str], tuple[str, str, str]]] = {
         ("SCT", "7771000"):     laterality_left_code,
         ("SRT", "G-A101"):      laterality_left_code,
         ("SCT", "24028007"):    laterality_right_code,
@@ -1383,11 +1383,11 @@ class DataConverter:
     # The SPHN codes of the SPHN PositronEmissionTomographyImagingFrame properties (no subclasses allowed):
     #   - sphn:hasSubjectPhysiologicState > sphn:PhysiologicState > sphn:hasCode: SNOMED CT 128975004 or 432655005
     #   - sphn:hasCardiacProceduralStateCode: DCM 109092, 109093 or 109094
-    physiologic_state_resting_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "128975004", "| Resting state (finding) |")
-    physiologic_state_cardiac_stress_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "432655005", "| Cardiac stress state (finding) |")
-    cardiac_procedural_state_reinjection_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("DCM", "109092", "| Reinjection State |")
-    cardiac_procedural_state_redistribution_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("DCM", "109093", "| Redistribution State |")
-    cardiac_procedural_state_delayed_redistribution_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("DCM", "109094", "| Delayed Redistribution State |")
+    physiologic_state_resting_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "128975004", "| Resting state (finding) |")
+    physiologic_state_cardiac_stress_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "432655005", "| Cardiac stress state (finding) |")
+    cardiac_procedural_state_reinjection_code: ClassVar[tuple[str, str, str]] = ("DCM", "109092", "| Reinjection State |")
+    cardiac_procedural_state_redistribution_code: ClassVar[tuple[str, str, str]] = ("DCM", "109093", "| Redistribution State |")
+    cardiac_procedural_state_delayed_redistribution_code: ClassVar[tuple[str, str, str]] = ("DCM", "109094", "| Delayed Redistribution State |")
 
     # A dictionary mapping the codes of the DICOM Patient Physiological State Sequence (0018,9771) >
     # Patient Physiological State Code Sequence (0018,9772) to the SPHN property and code:
@@ -1396,7 +1396,7 @@ class DataConverter:
     # Key: Tuple of DICOM coding scheme designator and code value: DICOM CID 3101 Cardiac Procedural State Value, and the
     #      codes of the older DICOM CID 3102 Rest/Stress State (SNOMED-RT F-01604 Resting State, DCM 109091 Cardiac Stress State)
     # Note: Other codes (CID 3101 is extensible) are not used: SPHN allows no other codes for the physiologic state
-    dicom_physiological_state_code_dict: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, tuple[str, str, str]]]]] = {
+    dicom_physiological_state_code_dict: ClassVar[Mapping[tuple[str, str], tuple[str, tuple[str, str, str]]]] = {
         ("SCT", "128975004"):   ("physiologic state", physiologic_state_resting_code),                          # Resting State
         ("SRT", "F-01604"):     ("physiologic state", physiologic_state_resting_code),                          # Resting State (CID 3102, older editions)
         ("SCT", "432655005"):   ("physiologic state", physiologic_state_cardiac_stress_code),                   # Cardiac Stress State
@@ -1414,23 +1414,23 @@ class DataConverter:
     # The SPHN codes of the SPHN ContrastAgentPhase properties (no subclasses allowed):
     #   - sphn:hasTimingCode: SNOMED CT 255235001, 255566006, 88694003, 229027002, 409051000 or 788800008
     #   - sphn:hasLocalization > sphn:BodySite > sphn:hasCode: SNOMED CT 51114001, 20982000, 29092000 or 32764006
-    contrast_agent_phase_timing_pre_dose_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "255235001", "| Pre-dose (qualifier value) |")
-    contrast_agent_phase_timing_post_dose_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "255566006", "| Post-dose (qualifier value) |")
-    contrast_agent_phase_timing_immediate_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "88694003", "| Immediate (qualifier value) |")
-    contrast_agent_phase_timing_dynamic_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "229027002", "| Dynamic (qualifier value) |")
-    contrast_agent_phase_timing_stabilized_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "409051000", "| Stabilized (qualifier value) |")
-    contrast_agent_phase_timing_delayed_onset_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "788800008", "| Delayed onset (qualifier value) |")
-    contrast_agent_phase_localization_arterial_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "51114001", "| Arterial structure (body structure) |")
-    contrast_agent_phase_localization_capillary_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "20982000", "| Structure of capillary blood vessel (body structure) |")
-    contrast_agent_phase_localization_venous_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "29092000", "| Venous structure (body structure) |")
-    contrast_agent_phase_localization_portal_venous_code: ClassVar[ReadOnly[tuple[str, str, str]]] = ("SNOMED", "32764006", "| Portal vein structure (body structure) |")
+    contrast_agent_phase_timing_pre_dose_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "255235001", "| Pre-dose (qualifier value) |")
+    contrast_agent_phase_timing_post_dose_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "255566006", "| Post-dose (qualifier value) |")
+    contrast_agent_phase_timing_immediate_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "88694003", "| Immediate (qualifier value) |")
+    contrast_agent_phase_timing_dynamic_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "229027002", "| Dynamic (qualifier value) |")
+    contrast_agent_phase_timing_stabilized_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "409051000", "| Stabilized (qualifier value) |")
+    contrast_agent_phase_timing_delayed_onset_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "788800008", "| Delayed onset (qualifier value) |")
+    contrast_agent_phase_localization_arterial_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "51114001", "| Arterial structure (body structure) |")
+    contrast_agent_phase_localization_capillary_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "20982000", "| Structure of capillary blood vessel (body structure) |")
+    contrast_agent_phase_localization_venous_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "29092000", "| Venous structure (body structure) |")
+    contrast_agent_phase_localization_portal_venous_code: ClassVar[tuple[str, str, str]] = ("SNOMED", "32764006", "| Portal vein structure (body structure) |")
 
     # A dictionary mapping the Defined Terms of the DICOM Contrast/Bolus Usage Sequence (0018,9341) >
     # Contrast/Bolus Agent Phase (0018,9344) to the SPHN ContrastAgentPhase property and code:
     #   - "timing": sphn:hasTimingCode
     #   - "localization": sphn:hasLocalization (an SPHN BodySite with the code)
     # See docs/Contrast-Agent-Phase.md
-    dicom_contrast_agent_phase_dict: ClassVar[ReadOnly[dict[str, tuple[str, tuple[str, str, str]]]]] = {
+    dicom_contrast_agent_phase_dict: ClassVar[Mapping[str, tuple[str, tuple[str, str, str]]]] = {
         "PRE_CONTRAST":     ("timing", contrast_agent_phase_timing_pre_dose_code),                  # before the contrast administration
         "POST_CONTRAST":    ("timing", contrast_agent_phase_timing_post_dose_code),                 # "long" after the contrast administration
         "IMMEDIATE":        ("timing", contrast_agent_phase_timing_immediate_code),                 # right after the contrast administration
@@ -1449,7 +1449,7 @@ class DataConverter:
     #
 
     # DICOM Cardiac Synchronization Technique (0018,9037) -> sphn:CardiacSynchronization_method member (NONE: no cardiac synchronization)
-    dicom_cardiac_synchronization_technique_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_cardiac_synchronization_technique_dict: ClassVar[Mapping[str, str]] = {
         "REALTIME":         "Realtime",         # total time for the acquisition is shorter than the cardiac cycle, no gating
         "PROSPECTIVE":      "Prospective",      # gating window, data accepted during the acquisition
         "RETROSPECTIVE":    "Retrospective",    # gating window, data accepted after the acquisition
@@ -1457,7 +1457,7 @@ class DataConverter:
     }
 
     # DICOM Cardiac Signal Source (0018,9085) -> sphn:CardiacSynchronization_signalSource member
-    dicom_cardiac_signal_source_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_cardiac_signal_source_dict: ClassVar[Mapping[str, str]] = {
         "ECG":  "Electrocardiogram",
         "VCG":  "Vectorcardiogram",
         "PP":   "PeripheralPulse",
@@ -1465,7 +1465,7 @@ class DataConverter:
     }
 
     # DICOM Respiratory Motion Compensation Technique (0018,9170) -> sphn:RespiratorySynchronization_method member (NONE: no respiratory synchronization)
-    dicom_respiratory_synchronization_technique_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_respiratory_synchronization_technique_dict: ClassVar[Mapping[str, str]] = {
         "BREATH_HOLD":      "BreathHold",
         "REALTIME":         "Realtime",         # image acquisition shorter than the respiratory cycle
         "GATING":           "Gating",           # prospective gating
@@ -1477,7 +1477,7 @@ class DataConverter:
     }
 
     # DICOM Respiratory Signal Source (0018,9171) -> sphn:RespiratorySynchronization_signalSource member (NONE: no signal source)
-    dicom_respiratory_signal_source_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_respiratory_signal_source_dict: ClassVar[Mapping[str, str]] = {
         "BELT":         "Belt",                     # devices that detect or track the expansion of the chest
         "NASAL_PROBE":  "NasalProbe",
         "CO2_SENSOR":   "CarbonDioxideSensor",
@@ -1489,14 +1489,14 @@ class DataConverter:
     # Vendor-specific Cardiac / Respiratory Signal Source values that are known, but have no SPHN value set member:
     # no signal source, without a warning
     #   RESP_MONITOR: Canon CT respiratory monitoring (the device is not given)
-    dicom_signal_source_without_member_set: ClassVar[ReadOnly[frozenset[str]]] = frozenset({
+    dicom_signal_source_without_member_set: ClassVar[frozenset[str]] = frozenset({
         "RESP_MONITOR",
     })
 
     # DICOM Scan Options (0018,0022) of (legacy) MR and CT images -> (kind, signal source member or None)
     #   CG: cardiac gating, PPG: peripheral pulse gating, RG: respiratory gating (MR Defined Terms)
     #   RTR_GEMS: respiratory triggering (GE vendor-specific value, found in the test data)
-    dicom_scan_options_synchronization_dict: ClassVar[ReadOnly[dict[str, tuple[str, str|None]]]] = {
+    dicom_scan_options_synchronization_dict: ClassVar[Mapping[str, tuple[str, str|None]]] = {
         "CG":   ("cardiac", None),
         "PPG":  ("cardiac", "PeripheralPulse"),
         "RG":   ("respiratory", None),
@@ -1505,7 +1505,7 @@ class DataConverter:
 
     # DICOM Trigger Source or Type (0018,1061) of (legacy) PET images (PET Multi-gated Acquisition module)
     #   -> sphn:CardiacSynchronization_signalSource member
-    dicom_trigger_source_or_type_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_trigger_source_or_type_dict: ClassVar[Mapping[str, str]] = {
         "EKG":  "Electrocardiogram",
         "ECG":  "Electrocardiogram",
     }
@@ -1521,14 +1521,14 @@ class DataConverter:
     # The concept name of the quantity in the Quantity Definition Sequence (0040,9220): row 1 of TID 15400 "Real-World Quantity Definition"
     # Key: (coding scheme designator, code value)
     # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part16/chapter_C.html#sect_TID_15400
-    dicom_quantity_concept_name_codes: ClassVar[ReadOnly[frozenset[tuple[str, str]]]] = frozenset({
+    dicom_quantity_concept_name_codes: ClassVar[frozenset[tuple[str, str]]] = frozenset({
         ("SCT", "246205007"),       # | Quantity |
         ("SRT", "G-C1C6"),          # | Quantity | (SNOMED-RT, older DICOM data)
     })
 
     # The DICOM SUV Type (0054,1006) Enumerated Values to the SPHN ImagingMetric type code
     # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.9.html#table_C.8-60
-    dicom_suv_type_to_imaging_metric_type_code_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+    dicom_suv_type_to_imaging_metric_type_code_dict: ClassVar[Mapping[str, tuple[str, str, str]]] = {
         "BSA":          ("DCM", "126403", "| SUVbsa |"),            # body surface area
         "BW":           ("DCM", "126401", "| SUVbw |"),             # body weight
         "LBM":          ("DCM", "126402", "| SUVlbm |"),            # lean body mass by James method
@@ -1539,7 +1539,7 @@ class DataConverter:
 
     # The DICOM PET Units (0054,1001) Defined Terms of activity images to the SPHN ImagingMetric type code, used when there is no SUV type code
     # DCM 110821 "Nuclear Medicine Tomographic Activity" is defined as "Accumulated decay event counts in a Nuclear Medicine Tomographic image (including PET)"
-    dicom_pet_units_to_imaging_metric_type_code_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+    dicom_pet_units_to_imaging_metric_type_code_dict: ClassVar[Mapping[str, tuple[str, str, str]]] = {
         "BQML":         ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # Becquerels/milliliter
         "CNTS":         ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # counts
         "CPS":          ("DCM", "110821", "| Nuclear Medicine Tomographic Activity |"),     # counts/second
@@ -1548,12 +1548,12 @@ class DataConverter:
     }
 
     # The DICOM PET Units (0054,1001) Defined Terms for SUV images: only then the SUV Type is the type of the pixel values
-    dicom_pet_suv_units: ClassVar[ReadOnly[frozenset[str]]] = frozenset({"GML", "CM2ML"})
+    dicom_pet_suv_units: ClassVar[frozenset[str]] = frozenset({"GML", "CM2ML"})
 
     # The DICOM PET Units (0054,1001) Defined Terms to UCUM codes (as in DICOM CID 84 "PET Unit"), None: no UCUM unit
     # The UCUM codes are converted to the SPHN UCUM identifiers with the SPHN UCUM terminology (e.g. "Bq/ml" -> "BqpermL"), see ucum_terminology.py
     # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.9.html#sect_C.8.9.1.1.3
-    dicom_pet_units_to_ucum_code_dict: ClassVar[ReadOnly[dict[str, str|None]]] = {
+    dicom_pet_units_to_ucum_code_dict: ClassVar[Mapping[str, str|None]] = {
         "CNTS":         "{counts}",         # counts
         "NONE":         "1",                # unitless
         "CM2":          "cm2",              # centimeter**2
@@ -1577,7 +1577,7 @@ class DataConverter:
 
     # The DICOM Rescale Type (0028,1054) and Modality LUT Type (0028,3004) Defined Terms to UCUM codes, None: no UCUM unit
     # Link: https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.11.html#sect_C.11.1.1.2
-    dicom_rescale_type_to_ucum_code_dict: ClassVar[ReadOnly[dict[str, str|None]]] = {
+    dicom_rescale_type_to_ucum_code_dict: ClassVar[Mapping[str, str|None]] = {
         "HU":           "[hnsf'U]",         # Hounsfield Units (CT)
         "MGML":         "mg/ml",            # mg/ml
         "PCT":          "%",                # Percentage
@@ -1592,7 +1592,7 @@ class DataConverter:
     }
 
     # Free text Rescale Types (0028,1054) written by some scanners, to the DICOM defined term (after upper case and whitespace normalization)
-    dicom_rescale_type_free_text_to_defined_term_dict: ClassVar[ReadOnly[dict[str, str]]] = {
+    dicom_rescale_type_free_text_to_defined_term_dict: ClassVar[Mapping[str, str]] = {
         "HOUNSFIELD UNIT":      "HU",
         "HOUNSFIELD UNITS":     "HU",
         "HOUNDSFIELD UNIT":     "HU",       # misspelled
@@ -1601,7 +1601,7 @@ class DataConverter:
 
     # The DICOM Rescale Type (0028,1054) and Modality LUT Type (0028,3004) Defined Terms to the SPHN ImagingMetric type code
     # DCM 110850 "X-Ray Attenuation": the Hounsfield Unit is the unit of the X-Ray attenuation (CT)
-    dicom_rescale_type_to_imaging_metric_type_code_dict: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+    dicom_rescale_type_to_imaging_metric_type_code_dict: ClassVar[Mapping[str, tuple[str, str, str]]] = {
         "HU":           ("DCM", "110850", "| X-Ray Attenuation |"),
         # Not a DICOM defined term, written by some scanners
         "10^-3MM^2/S":  ("DCM", "113041", "| Apparent Diffusion Coefficient |"),    # MR apparent diffusion coefficient maps
@@ -2273,7 +2273,7 @@ class DataConverter:
 
 
     # A list of common contrast agent active ingredient concentrations in % or mg/mL
-    contrast_agent_active_ingredient_concentrations_list: ClassVar[ReadOnly[list[str]]] = ["30", "60", "76", "140", "150", "160", "180", "200", "240", "250", "260", "270", "282", "292", "300", "320", "350", "360", "370", "380", "390", "400"]
+    contrast_agent_active_ingredient_concentrations_list: ClassVar[Sequence[str]] = ["30", "60", "76", "140", "150", "160", "180", "200", "240", "250", "260", "270", "282", "292", "300", "320", "350", "360", "370", "380", "390", "400"]
 
     # Omnipaque (Iohexol):      Available in 140, 180, 240, 300, and 350 mg I/mL. (Omnipaque 300 and 350 are standard for routine body CTs).
     # Isovue (Iopamidol):       Formulated as 200, 250, 300, and 370 mg I/mL. (Isovue 370 is widely used for high-velocity CT angiograms).
@@ -2304,7 +2304,7 @@ class DataConverter:
     # Note: Not all DICOM administration routes have a corresponding SNOMED code.
     # Link: https://dicom.nema.org/medical/dicom/Final/cp1495_ft3_badsnomedcodes.pdf
     # Note: Only the coding scheme designator "SCT" is converted to "SNOMED" and the human-readable description is from the SNOMED terminology.
-    administration_routes_list: ClassVar[ReadOnly[dict[tuple[str, str], tuple[str, str, str]]]] = {
+    administration_routes_list: ClassVar[Mapping[tuple[str, str], tuple[str, str, str]]] = {
         ("SCT", "26643006"):    ("SNOMED", "26643006",   "| Oral route (qualifier value) |"),                       # "Oral route",
         ("SCT", "47625008"):    ("SNOMED", "47625008",   "| Intravenous route (qualifier value) |"),                # "Intravenous route",
         ("SCT", "58100008"):    ("SNOMED", "58100008",   "| Intra-arterial route (qualifier value) |"),             # "Intra-arterial route",
@@ -2362,7 +2362,7 @@ class DataConverter:
     # Dictionary with regex patterns of administration routes and their medical terms and/or abbreviations
     # Key: Administration route name
     # Value: Regex pattern to match the route in the DICOM string
-    route_patterns: ClassVar[ReadOnly[dict[str, re.Pattern]]] = {
+    route_patterns: ClassVar[Mapping[str, re.Pattern]] = {
         "Oral":             r"\b(oral|peroral|po|per\s*os)\b", 
         "Intravenous":      r"\b(iv|intravenous|intra-venous|intra\s*venous)\b", 
         "Intra-arterial":   r"\b(ia|intra-arterial|intraarterial|intra\s*arterial)\b", 
@@ -2375,7 +2375,7 @@ class DataConverter:
     }
 
     # Mapping of above listed administration route names to their corresponding SNOMED codes for SPHN
-    sphn_route_codes: ClassVar[ReadOnly[dict[str, tuple[str, str, str]]]] = {
+    sphn_route_codes: ClassVar[Mapping[str, tuple[str, str, str]]] = {
         "Oral":             ("SNOMED", "26643006",  "| Oral route (qualifier value) |"),
         "Intravenous":      ("SNOMED", "47625008",  "| Intravenous route (qualifier value) |"),
         "Intra-arterial":   ("SNOMED", "58100008",  "| Intra-arterial route (qualifier value) |"),

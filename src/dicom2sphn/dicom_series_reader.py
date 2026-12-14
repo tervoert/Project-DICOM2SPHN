@@ -19,10 +19,16 @@ from .dicom_body_position_reader import (
     get_patient_position_from_dicom,
 )
 from .sphn_concepts.sphn_body_position import SPHNBodyPosition
-from .sphn_concepts.sphn_computed_tomography_imaging_series import SPHNComputedTomographyImagingSeries
+from .sphn_concepts.sphn_computed_tomography_imaging_series import (
+    SPHNComputedTomographyImagingSeries,
+)
 from .sphn_concepts.sphn_imaging_series import SPHNImagingSeries
-from .sphn_concepts.sphn_magnetic_resonance_imaging_series import SPHNMagneticResonanceImagingSeries
-from .sphn_concepts.sphn_positron_emission_tomography_imaging_series import SPHNPositronEmissionTomographyImagingSeries
+from .sphn_concepts.sphn_magnetic_resonance_imaging_series import (
+    SPHNMagneticResonanceImagingSeries,
+)
+from .sphn_concepts.sphn_positron_emission_tomography_imaging_series import (
+    SPHNPositronEmissionTomographyImagingSeries,
+)
 from .sphn_concepts.sphn_xray_imaging_series import SPHNXRayImagingSeries
 from .tools import (
     combine_dicom_date_and_time,

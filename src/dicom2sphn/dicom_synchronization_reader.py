@@ -14,7 +14,9 @@ from pydicom.multival import MultiValue
 from .context import Context
 from .data_converter import DataConverter
 from .sphn_concepts.sphn_cardiac_synchronization import SPHNCardiacSynchronization
-from .sphn_concepts.sphn_respiratory_synchronization import SPHNRespiratorySynchronization
+from .sphn_concepts.sphn_respiratory_synchronization import (
+    SPHNRespiratorySynchronization,
+)
 from .sphn_concepts.sphn_synchronization import SPHNSynchronization
 
 CARDIAC = "cardiac"

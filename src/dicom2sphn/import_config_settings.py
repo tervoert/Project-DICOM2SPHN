@@ -16,6 +16,7 @@ from pynetdicom.service_class import StorageServiceClass
 from .api_users import DicomwebAPIUser, OrthancRestAPIUser
 from .context import Context
 from .data_store import DataStore
+from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_concepts.sphn_code import CodingSystemList, SPHNCode
 from .sphn_concepts.sphn_data_provider import SPHNDataProvider
 from .sphn_concepts.sphn_data_release import SPHNDataRelease
@@ -24,7 +25,6 @@ from .sphn_concepts.sphn_healthcare_primary_information_system import (
     SPHNHealthcarePrimaryInformationSystem,
 )
 from .sphn_concepts.sphn_source_system import SPHNSourceSystem
-from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_schema_graph import SPHNSchemaGraph
 from .tools import is_clean_string, is_valid_string
 from .ucum_terminology import UCUMTerminology

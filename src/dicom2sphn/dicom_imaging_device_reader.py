@@ -7,7 +7,9 @@ import pydicom
 from pydicom import Dataset
 
 from .context import Context
-from .dicom_software_version_reader import convert_software_versions_to_name_version_list
+from .dicom_software_version_reader import (
+    convert_software_versions_to_name_version_list,
+)
 from .sphn_concepts.sphn_software import SPHNSoftware
 from .tools import is_valid_string
 

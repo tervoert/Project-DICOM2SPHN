@@ -34,14 +34,17 @@ from .dicom_body_site_reader import (
     get_laterality_from_dicom,
 )
 from .dicom_contrast_bolus_module_reader import process_dicom_contrast_information
+from .dicom_frame_datetime_reader import get_acquisition_duration_from_dicom
 from .dicom_image_and_frame_type_reader import get_image_type_list_from_dicom
 from .dicom_imaging_metric_reader import (
     get_imaging_metric_from_real_world_value_mapping_sequence,
     get_pet_imaging_metric_from_dicom,
     get_rescale_type_from_dicom,
 )
-from .dicom_frame_datetime_reader import get_acquisition_duration_from_dicom
-from .dicom_number_of_slices_reader import get_number_of_slices_from_dicom, get_stack_number_of_slices_per_frame_from_dicom
+from .dicom_number_of_slices_reader import (
+    get_number_of_slices_from_dicom,
+    get_stack_number_of_slices_per_frame_from_dicom,
+)
 from .dicom_pet_isotope_module_reader import process_dicom_pet_isotope_information
 from .dicom_physiologic_state_reader import get_physiological_state_from_dicom
 from .dicom_synchronization_reader import create_sphn_synchronization_list_from_dicom
