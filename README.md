@@ -246,6 +246,7 @@ Project-DICOM2SPHN/
 │   ├── Image-and-Frame-Type.md       Conversion of the DICOM Image and Frame Type
 │   ├── Imaging-Metric.md             Derivation of the SPHN ImagingMetric
 │   ├── Pixel-and-Image-Dimensions.md Extraction of the SPHN ImageDimensions and PixelDimensions
+│   ├── Sample-Processing.md          Predecessors, self reference and model_rebuild() of the SPHN SampleProcessing
 │   ├── Supported_DICOM_SOP_Classes.md
 │   │                                 The DICOM SOP Classes that can be processed
 │   └── dicom_vendors_scanners_tag_mappings.md
@@ -290,6 +291,7 @@ Project-DICOM2SPHN/
 - [Imaging-Metric.md](docs/Imaging-Metric.md): how the SPHN ImagingMetric of every frame (the physical quantity of the pixel values, with its unit) is derived from the DICOM Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type, including enhanced multi-frame instances.
 - [Pixel-and-Image-Dimensions.md](docs/Pixel-and-Image-Dimensions.md): how the SPHN ImageDimensions and PixelDimensions of every frame are extracted (Rows, Columns, Pixel Spacing, Slice Thickness and Spacing Between Slices), including enhanced multi-frame instances.
 - [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md): design note (not implemented) on whole-slide microscopy in DICOM: the images of a series (volume, thumbnail, label, overview, optical paths), the resolution pyramid with one multi-frame instance per level and tiles as frames, the Total Pixel Matrix, Imaged Volume and Pixel Spacing attributes and their levels, and the proposed mapping to the SPHN ImageDimensions and the SDPI pathology extension.
+- [Sample-Processing.md](docs/Sample-Processing.md): how the SPHN SampleProcessing links its processing steps with `has_predecessor_list` (order of the steps, cycles, JSON output), how the class refers to itself (`from __future__ import annotations`, forward references) and what `model_rebuild()` does.
 - [Supported_DICOM_SOP_Classes.md](docs/Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
 
 ---

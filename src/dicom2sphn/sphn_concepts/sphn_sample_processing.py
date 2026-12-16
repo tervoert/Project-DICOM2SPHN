@@ -233,5 +233,7 @@ class SPHNSampleProcessing(SPHNConcept):
         return json_dict_ref
 
 
-# Resolve the self reference in has_predecessor_list
+# Safety net for the self reference in has_predecessor_list: pydantic (2.13) already resolves it when the class is
+# created, so this does nothing then. It makes sure the model is complete at import time, also with other pydantic
+# versions or if the module changes. See docs/Sample-Processing.md.
 SPHNSampleProcessing.model_rebuild()
