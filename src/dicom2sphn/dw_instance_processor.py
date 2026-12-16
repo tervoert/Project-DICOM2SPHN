@@ -249,8 +249,18 @@ class DWInstanceProcessor:
 
             if sphn_code_list is not None:
 
+                # The SPHN ImagingProcedure requires a has_start_datetime: the StudyDate and StudyTime are read later
+                # (get_study_metadata_from_dicom), so it starts with the study start datetime if already known,
+                # otherwise with the 'fallback_study_datetime', and is updated when the StudyDate is read.
+                if data_store.study_start_datetime is not None:
+                    procedure_start_datetime = data_store.study_start_datetime
+                else:
+                    procedure_start_datetime = data_store.fallback_study_datetime
+                    logger.debug(" "*(indent+2) + f"Using 'fallback_study_datetime' for the SPHN ImagingProcedure has_start_datetime: '{procedure_start_datetime!s}'")
+
                 sphn_imaging_procedure = SPHNImagingProcedure(
                     sphn_schema = data_store.sphn_schema,
+                    has_start_datetime = procedure_start_datetime,
                     has_code_list= sphn_code_list,
                     has_subject_pseudo_identifier = data_store.sphn_subject_pseudo_identifier,
                     has_source_system_list = [data_store.sphn_source_system]

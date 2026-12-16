@@ -370,6 +370,40 @@ class SPHNSchemaGraph:
 
         return bool((subj_01, pred_01, obj_01) in self._graph)
 
+    #
+    # Edwin 2026-12-16
+    #
+    def is_sphn_sample_fixation_type_value_set_member(self, fixation_type: str) -> bool:
+        """
+        Checks if fixation_type is a valid sphn:Sample_fixationType value set member
+        """
+        # Checks
+        assert is_clean_string(fixation_type)
+
+        # Create the triple
+        subj_01 = URIRef(SPHN_IND+fixation_type)
+        pred_01 = RDF.type
+        obj_01 = SPHN.Sample_fixationType
+
+        return bool((subj_01, pred_01, obj_01) in self._graph)
+
+    #
+    # Edwin 2026-12-16
+    #
+    def is_sphn_sample_primary_container_value_set_member(self, primary_container: str) -> bool:
+        """
+        Checks if primary_container is a valid sphn:Sample_primaryContainer value set member
+        """
+        # Checks
+        assert is_clean_string(primary_container)
+
+        # Create the triple
+        subj_01 = URIRef(SPHN_IND+primary_container)
+        pred_01 = RDF.type
+        obj_01 = SPHN.Sample_primaryContainer
+
+        return bool((subj_01, pred_01, obj_01) in self._graph)
+
     # -----------------------------------------------------------------------------------------------------------------
     # The allowed SNOMED CT and DCM codes of a property restriction
     # -----------------------------------------------------------------------------------------------------------------

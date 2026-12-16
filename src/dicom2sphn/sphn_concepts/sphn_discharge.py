@@ -18,7 +18,7 @@ from .sphn_location import SPHNLocation
 #
 class SPHNDischarge(SPHNConcept):
 
-    has_datetime: datetime                        # (1:1) xsd:dateTime
+    has_datetime: datetime|None=None              # (0:1) xsd:dateTime
     has_target_location: SPHNLocation|None=None    # (0:1) SPHN Location
 
     sphn_schema: SPHNSchemaGraph

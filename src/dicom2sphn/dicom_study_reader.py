@@ -114,15 +114,8 @@ def get_study_metadata_from_dicom(dataset: Dataset, context: Context, indent: in
         else:
             logger.debug(" "*(indent+0) + "Could not combine StudyDate and StudyTime")
 
-    # Set the start datetime for the SPHN ImagingProcedure if it has not been set already
-    if data_store.sphn_imaging_procedure.has_start_datetime is None:
-        # Use the fallback StudyDate and StudyTime for SPHN ImagingProcedure has_start_datetime as it is mandatory in SPHN
-        study_start_datetime = data_store.fallback_study_datetime
-        assert isinstance(study_start_datetime, datetime)
-        logger.debug(" "*(indent+0) + f"Using 'fallback_study_datetime': '{study_start_datetime!s}'")
-        # Set the ImagingProcedure property
-        data_store.sphn_imaging_procedure.has_start_datetime =  study_start_datetime
-        logger.debug(" "*(indent+0) + f"Added SPHN ImagingProcedure has_start_datetime: '{study_start_datetime.isoformat(timespec='milliseconds')}'")
+    # The SPHN ImagingProcedure has_start_datetime is mandatory in SPHN: it is created with the 'fallback_study_datetime'
+    # (dw_instance_processor) when the StudyDate is not known yet, and is updated above when the StudyDate is found.
 
     # -------------------------------------------------------------------------------------------------------------
 

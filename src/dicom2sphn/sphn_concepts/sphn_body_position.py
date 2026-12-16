@@ -25,7 +25,7 @@ class SPHNBodyPosition(SPHNConcept):
 
     has_start_datetime: datetime|None=None                                  # (0:1) xsd:dateTime
     has_end_datetime: datetime|None=None                                    # (0:1) xsd:dateTime                    # Not in DICOM
-    has_code: SPHNCode|None=None                                            # (0:1) SPHN Code or SPHN Terminology
+    has_code: SPHNCode                                                      # (1:1) SPHN Code or SPHN Terminology
 
     has_administrative_case: SPHNAdministrativeCase|None=None               # (0:1) SPHN AdministrativeCase         # Not Implemented
     has_subject_pseudo_identifier: SPHNSubjectPseudoIdentifier              # (1:1) SPHN Subject Pseudo Identifier

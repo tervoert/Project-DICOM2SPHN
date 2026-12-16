@@ -161,7 +161,7 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
 
     context.logger.info(" "*(indent+0) + "Trying to process the SPHN SourceSystem settings.")
 
-    sphn_source_system = read_sphn_source_system_settings(sphn_settings, context, indent=indent+2)
+    sphn_source_system = read_sphn_source_system_settings(sphn_settings, sphn_data_provider, context, indent=indent+2)
 
     context.logger.info(" "*(indent+0) + "Successfully processed the SPHN SourceSystem settings.")
 
@@ -594,15 +594,16 @@ def read_sphn_data_provider_department_settings(department_settings:dict, contex
 #
 # Edwin 2026-07-14
 #
-def read_sphn_source_system_settings(sphn_settings:dict, context: Context, indent: int=0) -> SPHNSourceSystem:
+def read_sphn_source_system_settings(sphn_settings:dict, sphn_data_provider: SPHNDataProvider, context: Context, indent: int=0) -> SPHNSourceSystem:
     """
     Reads the SPHN SourceSystem settings from the configuration settings
-    Input: SPHN settings in dictionary format
+    Input: SPHN settings in dictionary format, and the SPHN DataProvider (sphn:hasDataProvider of the SourceSystem)
     Output: SPHNSourceSystem object
     """
 
     # Checks
     assert isinstance(sphn_settings,dict)
+    assert isinstance(sphn_data_provider, SPHNDataProvider)
     assert isinstance(context,Context)
     assert isinstance(indent,int) and indent>=0
     assert context.sphn_schema is not None
@@ -664,6 +665,7 @@ def read_sphn_source_system_settings(sphn_settings:dict, context: Context, inden
         has_purpose = source_system_purpose,
         has_category = source_system_category,
         has_primary_system = source_system_primary_system,
+        has_data_provider = sphn_data_provider,
         sphn_schema = context.sphn_schema)
 
     return sphn_source_system

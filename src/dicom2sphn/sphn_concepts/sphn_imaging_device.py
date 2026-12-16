@@ -9,14 +9,16 @@ from pydantic import Field, ValidationInfo, field_validator
 from ..sphn_schema_graph import SPHN, SPHNSchemaGraph
 from ..tools import generate_id, is_valid_string
 from .sphn_code import SPHNCode
-from .sphn_concept import SPHNConcept, UnorderedList
+from .sphn_concept import UnorderedList
+from .sphn_medical_device import SPHNMedicalDevice
 from .sphn_software import SPHNSoftware
 
 
 #
 # The SPHN ImagingDevice class representing the SPHN ImagingDevice concept in the SPHN schema.
+# It is a subclass of the SPHN MedicalDevice.
 #
-class SPHNImagingDevice(SPHNConcept):
+class SPHNImagingDevice(SPHNMedicalDevice):
 
     has_type_code: SPHNCode|None=None                 # (0:1) SPHN Code or SPHN Terminology   # Not in DICOM
     has_product_code: SPHNCode|None=None              # (0:1) SPHN Code or SPHN Terminology   # Not in DICOM
@@ -55,7 +57,8 @@ class SPHNImagingDevice(SPHNConcept):
     # Edwin 2026-10-19
     #
     def __eq__(self, other):
-        if not isinstance(other, type(self)):
+        # The same class only: an ImagingDevice and a MedicalDevice with the same values are not equal
+        if not isinstance(other, SPHNMedicalDevice) or type(other) is not type(self):
             return NotImplemented
         return (
                     self.has_type_code,

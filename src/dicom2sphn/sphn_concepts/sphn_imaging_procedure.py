@@ -30,7 +30,7 @@ from .sphn_subject_pseudo_identifier import SPHNSubjectPseudoIdentifier
 #
 class SPHNImagingProcedure(SPHNConcept):
 
-    has_start_datetime: datetime|None=None                              # (0:1) xsd:dateTime
+    has_start_datetime: datetime                                        # (1:1) xsd:dateTime
     has_end_datetime: datetime|None=None                                # (0:1) xsd:dateTime                # Not in DICOM
     has_description: str|None=None                                      # (0:1) xsd:string
 

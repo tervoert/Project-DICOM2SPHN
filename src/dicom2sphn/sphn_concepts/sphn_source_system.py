@@ -11,6 +11,7 @@ from pydantic import Field, field_validator, model_validator
 from ..sphn_schema_graph import SPHN, SPHN_IND, SPHNSchemaGraph
 from ..tools import generate_id, is_clean_string, is_valid_string
 from .sphn_concept import SPHNConcept
+from .sphn_data_provider import SPHNDataProvider
 from .sphn_healthcare_primary_information_system import (
     SPHNHealthcarePrimaryInformationSystem,
 )
@@ -26,6 +27,9 @@ class SPHNSourceSystem(SPHNConcept):
     has_category: str|None=None                             # (0:1) SPHN SourceSystem_category valueset member
     has_primary_system: \
         SPHNHealthcarePrimaryInformationSystem|None=None    # (0:1) SPHN HealthcarePrimaryInformationSystem
+    has_data_provider: SPHNDataProvider|None=None           # (0:1) SPHN DataProvider (new in SPHN 2027.1)
+                                                            #       Not written to the JSON: the SPHN Connector adds the
+                                                            #       sphn:hasDataProvider itself (like sphn:hasSubjectPseudoIdentifier)
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
@@ -64,12 +68,14 @@ class SPHNSourceSystem(SPHNConcept):
                     self.has_name,
                     self.has_purpose,
                     self.has_category,
-                    self.has_primary_system
+                    self.has_primary_system,
+                    self.has_data_provider
                 ) == (
                     other.has_name,
                     other.has_purpose,
                     other.has_category,
-                    other.has_primary_system
+                    other.has_primary_system,
+                    other.has_data_provider
                 )
 
     # ----------------------------------------------------------------------------------------------------------
