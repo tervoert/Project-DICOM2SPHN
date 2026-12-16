@@ -103,7 +103,7 @@ For one pyramid level:
 Imaged Volume Width  (mm) ≈ Total Pixel Matrix Columns × Pixel Spacing[2]   (column spacing)
 Imaged Volume Height (mm) ≈ Total Pixel Matrix Rows    × Pixel Spacing[1]   (row spacing)
 Imaged Volume Depth  (µm) ≈ Total Pixel Matrix Focal Planes × Spacing Between Slices × 1000
-                            (one focal plane: ≈ Slice Thickness × 1000)
+                            (one focal plane: ≈ Slice Thickness (mm) × 1000 µm/mm)
 
 Tiles per row       = ceil(Total Pixel Matrix Columns / Columns)
 Tiles per column    = ceil(Total Pixel Matrix Rows / Rows)
@@ -224,8 +224,37 @@ Notes:
 
 1. Recognize whole-slide instances by the SOP Class UID (or modality `SM` with Image Type value 3 `VOLUME`).
 2. Skip the tile loop: create one SPHN frame per instance (per optical path), or only for the base level of each pyramid.
-3. Skip, or mark, `THUMBNAIL`, `LABEL` and `OVERVIEW` instances.
+3. Select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
 4. Fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
 5. Check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
 6. Read the optical paths, focus method and specimen attributes into the SDPI classes, once the SDPI schema is available.
 7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.
+
+### Configuration
+
+Proposed (not implemented): a new section in the configuration file.
+
+```toml
+[whole_slide_imaging]
+# Image Type value 3 of the whole-slide instances to convert to SPHN ImagingFrames:
+# "VOLUME", "THUMBNAIL", "LABEL", "OVERVIEW"
+include_image_types = ["VOLUME"]
+
+# Which pyramid levels of the VOLUME images: "base" (full resolution only) or "all"
+volume_pyramid_levels = "base"
+```
+
+Two options, not one list such as `[VOLUME_BASE_LEVEL_ONLY, VOLUME_ALL_LEVELS, THUMBNAIL, ...]`: with one list, both or neither of the two volume values could be given, which is contradictory or ambiguous.
+
+Defaults:
+
+* `include_image_types = ["VOLUME"]`: `LABEL` and `OVERVIEW` images can show patient identifiers (the slide label), so they are only converted when this is chosen on purpose.
+* `volume_pyramid_levels = "base"`: one frame per slide (and optical path). The other levels are downsampled copies of the base level and add no information about the acquisition.
+
+Rules:
+
+* **Base level**: the `VOLUME` instance with Image Type value 4 `NONE`; the downsampled levels have `RESAMPLED`. This is known per instance, so it fits the instance-by-instance processing. Older data without value 4: the base level is the level with the smallest Pixel Spacing (or the largest Total Pixel Matrix), which needs all instances of the pyramid first. At first, such instances are only logged with a warning.
+* **Unknown or missing Image Type value 3**: the instance is skipped, with a warning.
+* **Thumbnail as the lowest level**: some scanners store the thumbnail as the lowest `VOLUME` level instead of a `THUMBNAIL` image. With `"base"` this does not matter; with `"all"` it is converted as a level.
+* **Validation**: an unknown value in `include_image_types` or `volume_pyramid_levels` stops the program at start-up with an error.
+* **Statistics**: the skipped whole-slide instances are counted per image type, like the skipped SOP classes, so the log shows what was left out.
