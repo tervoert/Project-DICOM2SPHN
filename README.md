@@ -1,6 +1,6 @@
 # DICOM2SPHN
 
-**DICOM2SPHN** is a Python example package that reads medical imaging metadata from a DICOMweb server (PACS) and exports it as JSON for the [SPHN Connector](https://sphn-semantic-framework.readthedocs.io/en/latest/sphn_framework/sphn_connector.html#). The SPHN Connector converts this JSON into RDF data that follows the **SPHN RDF schema, release 2026.1**.
+**DICOM2SPHN** is a Python example package that reads medical imaging metadata from a DICOMweb server (PACS) and exports it as JSON for the [SPHN Connector](https://sphn-semantic-framework.readthedocs.io/en/latest/sphn_framework/sphn_connector.html#). The SPHN Connector converts this JSON into RDF data that follows the **SPHN RDF schema, release 2027.1** (pre-release).
 
 The aim is to make imaging metadata available for secondary use in research, in a semantically interoperable and FAIR way, following the Swiss Personalized Health Network ([SPHN](https://sphn.ch/)) Semantic Interoperability Framework.
 
@@ -40,7 +40,7 @@ The aim is to make imaging metadata available for secondary use in research, in 
  SPHN concept objects (pydantic)                        (sphn_concepts/)
           │
           ▼
- JSON for the SPHN Connector ──► SPHN Connector ──► RDF (SPHN schema 2026.1)
+ JSON for the SPHN Connector ──► SPHN Connector ──► RDF (SPHN schema 2027.1)
 ```
 
 ---
@@ -49,7 +49,7 @@ The aim is to make imaging metadata available for secondary use in research, in 
 
 - Python **3.14** or newer
 - Access to a **DICOMweb** server (for example [Orthanc](https://www.orthanc-server.com/) with the DICOMweb plugin)
-- The **SPHN RDF schema** file (`.ttl`) of release **2026.1**
+- The **SPHN RDF schema** file (`.ttl`) of release **2027.1** (pre-release `sphn_rdf_schema_pre2027-1.ttl`). The output does not fit the 2026.1 schema: the CT, MR and X-ray imaging frames use the new SPHN ContrastAgentContext, and contrast agents and PET frames can have several active ingredients and administration events (see [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md))
 
 Python dependencies: `click`, `pydicom`, `pynetdicom`, `dicomweb-client`, `numpy`, `rdflib`, `pydantic` and `tzdata`.
 
@@ -208,6 +208,18 @@ The output can be validated against the JSON schema that the SPHN Connector gene
 
 ---
 
+## Tests
+
+The unit tests run the readers on synthetic DICOM datasets; they need no Orthanc server and no patient data. From the project folder:
+
+```bash
+python -m pytest
+```
+
+Most tests need the SPHN RDF schema, and some the SPHN UCUM or SNOMED CT terminology. The tests take their paths from `config.toml` (or from the environment variables `DICOM2SPHN_SCHEMA`, `DICOM2SPHN_UCUM` and `DICOM2SPHN_SNOMED`), and skip the tests whose file is not found. `tests/regression/compare_outputs.py` compares the output of a run on real data with a baseline. See [tests/README.md](tests/README.md).
+
+---
+
 ## Project structure
 
 ```
@@ -228,7 +240,7 @@ Project-DICOM2SPHN/
 │   ├── Physiologic-State.md          Extraction of the physiologic and cardiac procedural state of PET frames
 │   ├── Software-Version.md           Splitting the DICOM Software Versions into SPHN Software name and version
 │   ├── Frame-DateTime.md             Start and end datetime of the SPHN ImagingFrame
-│   ├── Contrast-Agent-Phase.md       Contrast agent phase (timing and localization) of CT, MR and X-ray frames
+│   ├── Contrast-Agent-Phase.md       Contrast agent context and phase (timing and localization) of CT, MR and X-ray frames
 │   ├── Synchronization.md            Cardiac and respiratory synchronization of CT, MR, PET and X-ray frames
 │   ├── Anatomical-Projection.md      Derivation of the SPHN AnatomicalProjection
 │   ├── Image-and-Frame-Type.md       Conversion of the DICOM Image and Frame Type
@@ -240,6 +252,7 @@ Project-DICOM2SPHN/
 │                                     DICOM tags of vendors and scanners for the imaging device and software
 ├── scripts/
 │   └── run_patient_list.py           Runs DICOM2SPHN for every PatientID in a text file
+├── tests/                            Unit tests (pytest, synthetic DICOM data) and the regression comparison; see tests/README.md
 └── src/dicom2sphn/
     ├── cli.py, main.py               Command line interface and main program
     ├── import_config_settings.py     Reads and checks the configuration
@@ -268,7 +281,7 @@ Project-DICOM2SPHN/
 - [Imaging-Procedure-Code.md](docs/Imaging-Procedure-Code.md): how the codes of the SPHN ImagingProcedure are derived from the DICOM Procedure Code Sequence, Requested Procedure Code Sequence, Performed and Scheduled Protocol Code Sequences and the ModalitiesInStudy, keeping the most specific SNOMED CT imaging procedure codes.
 - [Physiologic-State.md](docs/Physiologic-State.md): how the subject physiologic state (resting, cardiac stress) and the cardiac procedural state code (reinjection, redistribution) of the SPHN PET ImagingFrame are extracted from the DICOM Patient Physiological State Sequence in the PerFrame and Shared functional groups.
 - [Synchronization.md](docs/Synchronization.md): how the SPHN CardiacSynchronization and RespiratorySynchronization (method and signal source) of the SPHN CT, MR, PET and X-ray ImagingFrame are derived from the DICOM Cardiac and Respiratory Synchronization modules, or the Scan Options and Trigger Source or Type of legacy images, with an optional guess from the Series Description or Protocol Name (`guess_synchronization_from_text`).
-- [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md): how the SPHN ContrastAgentPhase (timing code and localization) of the SPHN CT, MR and X-ray ImagingFrame is derived from the DICOM Contrast/Bolus Agent Phase in the PerFrame and Shared Contrast/Bolus Usage Sequence, mapped to the SNOMED CT codes allowed by SPHN, with an optional guess from the Series Description for legacy images (`guess_contrast_agent_phase_from_series_description`).
+- [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md): how the SPHN ContrastAgentContexts of the SPHN CT, MR and X-ray ImagingFrame link each SPHN ContrastAgentAdministrationEvent to its SPHN ContrastAgentPhase (timing code and localization) through the Contrast/Bolus Agent Number, and how the phase is derived from the DICOM Contrast/Bolus Agent Phase in the PerFrame and Shared Contrast/Bolus Usage Sequence, mapped to the SNOMED CT codes allowed by SPHN, with an optional guess from the Series Description for legacy images (`guess_contrast_agent_phase_from_series_description`).
 - [Frame-DateTime.md](docs/Frame-DateTime.md): how the start and end datetime of the SPHN ImagingFrame are derived from the DICOM Frame Acquisition DateTime and Duration (PerFrame and Shared Frame Content Sequence) or the Acquisition DateTime, Date, Time and Duration; only added when `add_only_unique_sphn_imaging_frames` is false.
 - [Software-Version.md](docs/Software-Version.md): how the DICOM Software Versions of the SPHN ImagingDevice are split into the name and version of the SPHN Software with a lookup table of known vendor patterns (Siemens syngo, GE MR releases, GE CT build names, `<name>:<version>`, ...); other values are used as both name and version.
 - [Intent.md](docs/Intent.md): how the SPHN Intent of the SPHN ImagingProcedure is derived from the DICOM Reason For Performed Procedure Code Sequence, the Reason for the Requested Procedure (code and free text) and the procedure descriptions, with keywords and diagnostic questions mapped to SNOMED CT intent codes.
@@ -276,6 +289,7 @@ Project-DICOM2SPHN/
 - [Image-and-Frame-Type.md](docs/Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.
 - [Imaging-Metric.md](docs/Imaging-Metric.md): how the SPHN ImagingMetric of every frame (the physical quantity of the pixel values, with its unit) is derived from the DICOM Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type, including enhanced multi-frame instances.
 - [Pixel-and-Image-Dimensions.md](docs/Pixel-and-Image-Dimensions.md): how the SPHN ImageDimensions and PixelDimensions of every frame are extracted (Rows, Columns, Pixel Spacing, Slice Thickness and Spacing Between Slices), including enhanced multi-frame instances.
+- [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md): design note (not implemented) on whole-slide microscopy in DICOM: the images of a series (volume, thumbnail, label, overview, optical paths), the resolution pyramid with one multi-frame instance per level and tiles as frames, the Total Pixel Matrix, Imaged Volume and Pixel Spacing attributes and their levels, and the proposed mapping to the SPHN ImageDimensions and the SDPI pathology extension.
 - [Supported_DICOM_SOP_Classes.md](docs/Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
 
 ---

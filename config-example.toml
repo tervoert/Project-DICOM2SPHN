@@ -1,5 +1,5 @@
 [SPHN]
-sphn_rdf_schema_file_path = "sphn_schema_release_2026.1.ttl" # Please change the path to the SPHN RDF schema file for the 2026.1 release
+sphn_rdf_schema_file_path = "sphn_rdf_schema_pre2027-1.ttl" # Please change the path to the SPHN RDF schema file for the 2027.1 (pre-)release
 
 [SPHN.external_terminologies]
 snomed-ct-CH_file_path = "snomed-ct-CH-20251207.ttl"  # The SNOMED CT release of SPHN (optional, used to check the SNOMED CT codes). Please change the path to the SNOMED CT file from the SPHN terminologies (Terminology Service)

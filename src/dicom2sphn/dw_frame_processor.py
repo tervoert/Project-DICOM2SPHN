@@ -86,7 +86,6 @@ class DWFrameProcessor:
         # The SPHN ImagingFrame_type ValueSet members: from the Shared and PerFrame FrameType when available, otherwise from the ImageType
         self._merge_imagingframe_type_lists(context, indent=indent+4)
 
-        # ToDo: Edwin: Currently SPHN only allows one contrast agent administration event per imaging frame, change with the new SPHN schema version
         # Reference for DICOM UIDs: https://pydicom.github.io/pydicom/stable/reference/uid.html
 
         # Selecting the general or one of the specific SPHN ImagingFrames based on the SOP Class UID of the DICOM Instance dataset
@@ -108,10 +107,7 @@ class DWFrameProcessor:
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
-                has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
-                    if data_store.sphn_contrast_agent_administration_event_list is not None \
-                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None,
-                has_contrast_agent_phase = data_store.sphn_contrast_agent_phase,
+                has_contrast_agent_context_list = data_store.sphn_contrast_agent_context_list,
                 has_synchronization_list = data_store.sphn_synchronization_list
             )
         elif sop_class_uid in [
@@ -133,10 +129,7 @@ class DWFrameProcessor:
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
-                has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
-                    if data_store.sphn_contrast_agent_administration_event_list is not None \
-                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None,
-                has_contrast_agent_phase = data_store.sphn_contrast_agent_phase,
+                has_contrast_agent_context_list = data_store.sphn_contrast_agent_context_list,
                 has_synchronization_list = data_store.sphn_synchronization_list
             )
         elif sop_class_uid in [
@@ -157,9 +150,7 @@ class DWFrameProcessor:
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
-                has_radiopharmaceutical_administration_event = data_store.sphn_radiopharmaceutical_administration_event_list[0] \
-                    if data_store.sphn_radiopharmaceutical_administration_event_list is not None \
-                        and len(data_store.sphn_radiopharmaceutical_administration_event_list) > 0 else None,
+                has_radiopharmaceutical_administration_event_list = data_store.sphn_radiopharmaceutical_administration_event_list_frame,
                 has_subject_physiologic_state = data_store.sphn_subject_physiologic_state,
                 has_cardiac_procedural_state_code = data_store.sphn_cardiac_procedural_state_code,
                 has_synchronization_list = data_store.sphn_synchronization_list
@@ -195,10 +186,7 @@ class DWFrameProcessor:
                 has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
                 has_imaging_metric = data_store.sphn_imaging_metric,
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
-                has_contrast_agent_administration_event = data_store.sphn_contrast_agent_administration_event_list[0] \
-                    if data_store.sphn_contrast_agent_administration_event_list is not None \
-                        and len(data_store.sphn_contrast_agent_administration_event_list) > 0 else None,
-                has_contrast_agent_phase = data_store.sphn_contrast_agent_phase,
+                has_contrast_agent_context_list = data_store.sphn_contrast_agent_context_list,
                 has_synchronization_list = data_store.sphn_synchronization_list
             )
         else:

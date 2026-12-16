@@ -45,22 +45,24 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
     has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)
     has_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None    # (0:n) SPHN DataCompressionAlgorithm (list)
 
-    has_radiopharmaceutical_administration_event: SPHNRadiopharmaceuticalAdministrationEvent|None=None  # (0:1) SPHN RadiopharmaceuticalAdministrationEvent
-    has_subject_physiologic_state: SPHNPhysiologicState|None=None                                       # (0:1) SPHN PhysiologicState
-    has_cardiac_procedural_state_code: SPHNCode|None=None                                               # (0:1) SPHN Code
-    has_synchronization_list: list[SPHNSynchronization]|None=None                                                  # (0:n) SPHN Synchronization (list): Cardiac- and/or RespiratorySynchronization
-
-    # Additional Properties
-    # image_position = None
-    # image_position_ucum_unit = None
-    # image_orientation_row = None
-    # image_orientation_column = None
-    # image_orientation_normal = None
-    # slice_location = None
+    has_radiopharmaceutical_administration_event_list: list[SPHNRadiopharmaceuticalAdministrationEvent]|None=None  # (0:n) SPHN RadiopharmaceuticalAdministrationEvent (list)
+    has_subject_physiologic_state: SPHNPhysiologicState|None=None       # (0:1) SPHN PhysiologicState
+    has_cardiac_procedural_state_code: SPHNCode|None=None               # (0:1) SPHN Code
+    has_synchronization_list: list[SPHNSynchronization]|None=None       # (0:n) SPHN Synchronization (list): Cardiac- and/or RespiratorySynchronization
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
+
+    @field_validator('has_radiopharmaceutical_administration_event_list', mode='after')
+    @classmethod
+    def validate_radiopharmaceutical_administration_event_list(cls, value: list[SPHNRadiopharmaceuticalAdministrationEvent]|None, info: ValidationInfo) -> list[SPHNRadiopharmaceuticalAdministrationEvent]|None:
+        if value is not None:
+            if len(value) == 0:
+                raise ValueError("SPHN 'has_radiopharmaceutical_administration_event' list must be a non-empty list or None")
+            if not all(isinstance(item, SPHNRadiopharmaceuticalAdministrationEvent) for item in value):
+                raise TypeError("One or more items in SPHN 'has_radiopharmaceutical_administration_event' list are not SPHN RadiopharmaceuticalAdministrationEvent instances")
+        return value
 
     @field_validator('has_synchronization_list', mode='after')
     @classmethod
@@ -127,7 +129,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                     self.has_image_dimensions,
                     self.has_imaging_metric,
                     self.has_anatomical_projection,
-                    self.has_radiopharmaceutical_administration_event,
+                    UnorderedList(self.has_radiopharmaceutical_administration_event_list),
                     UnorderedList(self.has_synchronization_list),
                     self.has_subject_physiologic_state,
                     self.has_cardiac_procedural_state_code,
@@ -141,7 +143,7 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
                     other.has_image_dimensions,
                     other.has_imaging_metric,
                     other.has_anatomical_projection,
-                    other.has_radiopharmaceutical_administration_event,
+                    UnorderedList(other.has_radiopharmaceutical_administration_event_list),
                     UnorderedList(other.has_synchronization_list),
                     other.has_subject_physiologic_state,
                     other.has_cardiac_procedural_state_code,
@@ -252,8 +254,8 @@ class SPHNPositronEmissionTomographyImagingFrame(SPHNImagingFrame):
         if self.has_imaging_metric is not None:
             json_dict_content_inline[f"{SPHN.hasImagingMetric.n3(self.sphn_schema.namespace_manager())}"] = self.has_imaging_metric.get_json_dict(content, self.id)
 
-        if self.has_radiopharmaceutical_administration_event is not None:  # Added
-            json_dict_content_inline[f"{SPHN.hasRadiopharmaceuticalAdministrationEvent.n3(self.sphn_schema.namespace_manager())}"] = self.has_radiopharmaceutical_administration_event.get_json_dict(content, self.id)
+        if self.has_radiopharmaceutical_administration_event_list is not None and len(self.has_radiopharmaceutical_administration_event_list)>0:
+            json_dict_content_inline[f"{SPHN.hasRadiopharmaceuticalAdministrationEvent.n3(self.sphn_schema.namespace_manager())}"] = [radiopharmaceutical_administration_event.get_json_dict(content, self.id) for radiopharmaceutical_administration_event in self.has_radiopharmaceutical_administration_event_list]
 
         if self.has_start_datetime is not None:
             json_dict_content_inline[f"{SPHN.hasStartDateTime.n3(self.sphn_schema.namespace_manager())}"] = self.has_start_datetime.isoformat(timespec='milliseconds')

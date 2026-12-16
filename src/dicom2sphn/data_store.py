@@ -19,7 +19,7 @@ from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_contrast_agent_administration_event import (
     SPHNContrastAgentAdministrationEvent,
 )
-from .sphn_concepts.sphn_contrast_agent_phase import SPHNContrastAgentPhase
+from .sphn_concepts.sphn_contrast_agent_context import SPHNContrastAgentContext
 from .sphn_concepts.sphn_data_compression_algorithm import SPHNDataCompressionAlgorithm
 from .sphn_concepts.sphn_data_provider import SPHNDataProvider
 from .sphn_concepts.sphn_data_release import SPHNDataRelease
@@ -290,11 +290,11 @@ class DataStore:
     shared_frame_physiological_state: tuple|None=None           # Shared PatientPhysiologicalStateSequence (0018,9771): read once per instance
     perframe_frame_physiological_state: tuple|None=None         # PerFrame PatientPhysiologicalStateSequence (0018,9771): read for every frame
 
-    # Contrast agent phase (CT, MR and X-ray imaging frame): created for every frame, see dicom_contrast_agent_phase_reader.py and docs/Contrast-Agent-Phase.md
-    study_contrast_agent_given: bool=False                          # A contrast agent was given in the study (reset per study): else the phases are removed
-    sphn_contrast_agent_phase: SPHNContrastAgentPhase|None=None     # The SPHN ContrastAgentPhase of the current frame (reset per frame)
-    shared_frame_contrast_agent_phase: tuple|None=None              # Shared ContrastBolusUsageSequence (0018,9341): (timing, localization), read once per instance
-    perframe_frame_contrast_agent_phase: tuple|None=None            # PerFrame ContrastBolusUsageSequence (0018,9341): (timing, localization), read for every frame
+    # Contrast agent context (CT, MR and X-ray imaging frame): created for every frame, see dicom_contrast_agent_phase_reader.py and docs/Contrast-Agent-Phase.md
+    study_contrast_agent_given: bool=False                                          # A contrast agent was given in the study (reset per study): else the phases are removed
+    sphn_contrast_agent_context_list: list[SPHNContrastAgentContext]|None=None      # The SPHN ContrastAgentContexts of the current frame (reset per frame)
+    shared_frame_contrast_bolus_usage_list: list[tuple]|None=None                   # Shared ContrastBolusUsageSequence (0018,9341): (agent number, timing, localization) per item, read once per instance
+    perframe_frame_contrast_bolus_usage_list: list[tuple]|None=None                 # PerFrame ContrastBolusUsageSequence (0018,9341): (agent number, timing, localization) per item, read for every frame
 
     # Frame start and end datetime: created for every frame from the values below, see dicom_frame_datetime_reader.py and docs/Frame-DateTime.md
     # (only read when add_only_unique_sphn_imaging_frames is false)
@@ -311,8 +311,16 @@ class DataStore:
     perframe_frame_type_found: bool=False           # A PerFrame FrameType (0008,9007) was found (even if none of its values could be converted)
     sphn_imagingframe_type_valueset_member_list: list[str]|None=None
 
+    # The administration events of the series (reset per series), and of the current instance (reset per instance) for its frames
     sphn_contrast_agent_administration_event_list: list[SPHNContrastAgentAdministrationEvent]|None=None
     sphn_radiopharmaceutical_administration_event_list: list[SPHNRadiopharmaceuticalAdministrationEvent]|None=None
+    instance_level_contrast_agent_administration_event_list: list[tuple[int|None, SPHNContrastAgentAdministrationEvent]]|None=None  # (Contrast/Bolus Agent Number (0018,9337) or None (legacy), event)
+    instance_level_radiopharmaceutical_administration_event_list: list[tuple[int|None, SPHNRadiopharmaceuticalAdministrationEvent]]|None=None  # (Radiopharmaceutical Agent Number (0018,9729) or None (legacy), event)
+
+    # Radiopharmaceutical administration events of the PET imaging frame: see dicom_radiopharmaceutical_usage_reader.py and docs/Radiopharmaceuticals.md
+    sphn_radiopharmaceutical_administration_event_list_frame: list[SPHNRadiopharmaceuticalAdministrationEvent]|None=None  # The events of the current frame (reset per frame)
+    shared_frame_radiopharmaceutical_agent_number_list: list[int]|None=None     # Shared RadiopharmaceuticalUsageSequence (0018,9737): the agent numbers, read once per instance
+    perframe_frame_radiopharmaceutical_agent_number_list: list[int]|None=None   # PerFrame RadiopharmaceuticalUsageSequence (0018,9737): the agent numbers, read for every frame
 
     study_start_datetime: datetime|None = None
     series_start_datetime: datetime|None = None
@@ -633,7 +641,10 @@ class DataStore:
         self.shared_frame_physiological_state = None
         self.instance_level_acquisition_duration = None
         self.shared_frame_acquisition_datetime_duration = None
-        self.shared_frame_contrast_agent_phase = None
+        self.shared_frame_contrast_bolus_usage_list = None
+        self.instance_level_contrast_agent_administration_event_list = None
+        self.instance_level_radiopharmaceutical_administration_event_list = None
+        self.shared_frame_radiopharmaceutical_agent_number_list = None
 
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Frame level - SPHNImagingFrame
@@ -672,8 +683,10 @@ class DataStore:
         self.frame_start_datetime = None
         self.frame_end_datetime = None
         self.perframe_frame_acquisition_datetime_duration = None
-        self.sphn_contrast_agent_phase = None
-        self.perframe_frame_contrast_agent_phase = None
+        self.sphn_contrast_agent_context_list = None
+        self.perframe_frame_contrast_bolus_usage_list = None
+        self.sphn_radiopharmaceutical_administration_event_list_frame = None
+        self.perframe_frame_radiopharmaceutical_agent_number_list = None
 
         self.perframe_frame_types_sphn_valuesset_members_list = None
         self.perframe_frame_type_found = False
@@ -686,7 +699,11 @@ class DataStore:
     #
     # Edwin 2026-10-22
     #
-    def add_sphn_contrast_agent_administration_event_to_list(self, sphn_contrast_agent_administration_event: SPHNContrastAgentAdministrationEvent, logger: LoggerProtocol, indent=0) -> None:
+    def add_sphn_contrast_agent_administration_event_to_list(self, sphn_contrast_agent_administration_event: SPHNContrastAgentAdministrationEvent, logger: LoggerProtocol, indent=0) -> SPHNContrastAgentAdministrationEvent:
+        """
+        Adds the event to the series list, unless an equal event is already in it.
+        Returns the stored event: the given one, or the equal one that was already in the list (so that all frames reference the same event)
+        """
 
         # Check
         assert isinstance(sphn_contrast_agent_administration_event, SPHNContrastAgentAdministrationEvent)
@@ -694,19 +711,25 @@ class DataStore:
         assert isinstance(indent, int) and indent >= 0
 
         if self.sphn_contrast_agent_administration_event_list is None:
-            self.sphn_contrast_agent_administration_event_list = [sphn_contrast_agent_administration_event]
-            logger.debug(" "*(indent+0) + "SPHN Contrast Agent Administration Event object added to the list")
-        else:
-            if sphn_contrast_agent_administration_event not in self.sphn_contrast_agent_administration_event_list:
-                self.sphn_contrast_agent_administration_event_list.append(sphn_contrast_agent_administration_event)
-                logger.debug(" "*(indent+0) + "SPHN Contrast Agent Administration Event object added to the list")
-            else:
+            self.sphn_contrast_agent_administration_event_list = []
+
+        for stored_event in self.sphn_contrast_agent_administration_event_list:
+            if stored_event == sphn_contrast_agent_administration_event:
                 logger.debug(" "*(indent+0) + "SPHN Contrast Agent Administration Event object already in the list")
+                return stored_event
+
+        self.sphn_contrast_agent_administration_event_list.append(sphn_contrast_agent_administration_event)
+        logger.debug(" "*(indent+0) + "SPHN Contrast Agent Administration Event object added to the list")
+        return sphn_contrast_agent_administration_event
 
     #
     # Edwin 2026-11-13
     #
-    def add_sphn_radiopharmaceutical_administration_event_to_list(self, sphn_radiopharmaceutical_administration_event: SPHNRadiopharmaceuticalAdministrationEvent, logger: LoggerProtocol, indent=0) -> None:
+    def add_sphn_radiopharmaceutical_administration_event_to_list(self, sphn_radiopharmaceutical_administration_event: SPHNRadiopharmaceuticalAdministrationEvent, logger: LoggerProtocol, indent=0) -> SPHNRadiopharmaceuticalAdministrationEvent:
+        """
+        Adds the event to the series list, unless an equal event is already in it.
+        Returns the stored event: the given one, or the equal one that was already in the list (so that all frames reference the same event)
+        """
 
         # Check
         assert isinstance(sphn_radiopharmaceutical_administration_event, SPHNRadiopharmaceuticalAdministrationEvent)
@@ -714,14 +737,54 @@ class DataStore:
         assert isinstance(indent, int) and indent >= 0
 
         if self.sphn_radiopharmaceutical_administration_event_list is None:
-            self.sphn_radiopharmaceutical_administration_event_list = [sphn_radiopharmaceutical_administration_event]
-            logger.debug(" "*(indent+0) + "SPHN Radiopharmaceutical Administration Event object added to the list")
-        else:
-            if sphn_radiopharmaceutical_administration_event not in self.sphn_radiopharmaceutical_administration_event_list:
-                self.sphn_radiopharmaceutical_administration_event_list.append(sphn_radiopharmaceutical_administration_event)
-                logger.debug(" "*(indent+0) + "SPHN Radiopharmaceutical Administration Event object added to the list")
-            else:
+            self.sphn_radiopharmaceutical_administration_event_list = []
+
+        for stored_event in self.sphn_radiopharmaceutical_administration_event_list:
+            if stored_event == sphn_radiopharmaceutical_administration_event:
                 logger.debug(" "*(indent+0) + "SPHN Radiopharmaceutical Administration Event object already in the list")
+                return stored_event
+
+        self.sphn_radiopharmaceutical_administration_event_list.append(sphn_radiopharmaceutical_administration_event)
+        logger.debug(" "*(indent+0) + "SPHN Radiopharmaceutical Administration Event object added to the list")
+        return sphn_radiopharmaceutical_administration_event
+
+    #
+    # Edwin 2026-12-14
+    #
+    def add_sphn_contrast_agent_administration_event_of_instance(self, agent_number: int|None, sphn_contrast_agent_administration_event: SPHNContrastAgentAdministrationEvent, logger: LoggerProtocol, indent=0) -> None:
+        """
+        Adds the event to the series list (see add_sphn_contrast_agent_administration_event_to_list), and the stored event to the list of
+        the current instance, with its Contrast/Bolus Agent Number (0018,9337) (enhanced) or None (legacy), to link it to the frames.
+        """
+        # Check
+        assert agent_number is None or isinstance(agent_number, int)
+
+        stored_event = self.add_sphn_contrast_agent_administration_event_to_list(sphn_contrast_agent_administration_event, logger, indent=indent)
+
+        if self.instance_level_contrast_agent_administration_event_list is None:
+            self.instance_level_contrast_agent_administration_event_list = []
+
+        if all(number != agent_number or event is not stored_event for number, event in self.instance_level_contrast_agent_administration_event_list):
+            self.instance_level_contrast_agent_administration_event_list.append((agent_number, stored_event))
+
+    #
+    # Edwin 2026-12-14
+    #
+    def add_sphn_radiopharmaceutical_administration_event_of_instance(self, agent_number: int|None, sphn_radiopharmaceutical_administration_event: SPHNRadiopharmaceuticalAdministrationEvent, logger: LoggerProtocol, indent=0) -> None:
+        """
+        Adds the event to the series list (see add_sphn_radiopharmaceutical_administration_event_to_list), and the stored event to the list of
+        the current instance, with its Radiopharmaceutical Agent Number (0018,9729) (enhanced) or None (legacy), to link it to the frames.
+        """
+        # Check
+        assert agent_number is None or isinstance(agent_number, int)
+
+        stored_event = self.add_sphn_radiopharmaceutical_administration_event_to_list(sphn_radiopharmaceutical_administration_event, logger, indent=indent)
+
+        if self.instance_level_radiopharmaceutical_administration_event_list is None:
+            self.instance_level_radiopharmaceutical_administration_event_list = []
+
+        if all(number != agent_number or event is not stored_event for number, event in self.instance_level_radiopharmaceutical_administration_event_list):
+            self.instance_level_radiopharmaceutical_administration_event_list.append((agent_number, stored_event))
 
     #
     # Edwin 2026-10-22

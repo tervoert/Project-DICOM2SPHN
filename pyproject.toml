@@ -65,7 +65,12 @@ Repository = "https://github.com/tervoert/Project-DICOM2SPHN.git"
 Issues = "https://github.com/tervoert/Project-DICOM2SPHN/issues"
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
+filterwarnings = [
+  "ignore:Invalid value for VR:UserWarning",  # The tests use invalid DICOM values on purpose
+  "ignore:The global interpreter lock:RuntimeWarning",  # Free-threaded Python loading a module (brotli) without free-threading support
+]
 
 [tool.ruff]
 target-version = "py314"

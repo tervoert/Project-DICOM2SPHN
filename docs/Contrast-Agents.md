@@ -30,7 +30,7 @@ Because different imaging procedures require very different amounts of fluid, th
 
 ## SPHN Contrast Agent and related concepts
 
-The SPHN schema (release 2026.1) has the following contrast agent related concepts:
+The SPHN schema (release 2027.1, pre-release) has the following contrast agent related concepts:
 
 | SPHN concept | Subclass of | Describes |
 |---|---|---|
@@ -39,6 +39,9 @@ The SPHN schema (release 2026.1) has the following contrast agent related concep
 | SPHN Contrast Agent Active Ingredient | SPHN Substance | One active ingredient, with its code, quantity and concentration |
 | SPHN Drug Article | | The trade name and/or GTIN code of the product |
 | SPHN Flow Profile Interval | | One interval of the injection: flow rate, duration, volume and start/end time |
+| SPHN Contrast Agent Context | | Links an administration event to the contrast agent phase of a CT, MR or X-ray imaging frame (new in 2027.1, see [Contrast-Agent-Phase.md](Contrast-Agent-Phase.md)) |
+
+Since the 2027.1 schema, an SPHN Contrast Agent can have several active ingredients (`has_active_ingredient` 0:n, 0:1 in 2026.1), and all of them are written. A CT, MR or X-ray imaging frame references its administration events through SPHN Contrast Agent Contexts (0:n), instead of one event (0:1).
 
 The Angiovist™ (Berlex) contrast agent above can be described by one SPHN Contrast Agent object. Its name and/or GTIN code can be given in a linked SPHN Drug Article object. It links to two SPHN Contrast Agent Active Ingredient objects: one for diatrizoate meglumine and one for diatrizoate sodium.
 
@@ -238,7 +241,11 @@ The legacy module describes a single contrast bolus, which may contain one or mo
 
 ### Enhanced (multi-frame) Contrast/Bolus module
 
-Each item of the Contrast/Bolus Agent Sequence gives one administration event, with its own contrast agent (the code of the item plus the codes in its ingredient code sequence), volume, coded route and flow profile.
+Each item of the Contrast/Bolus Agent Sequence gives one administration event, with its own contrast agent (the code of the item plus the codes in its ingredient code sequence), volume, coded route and flow profile. The Contrast/Bolus Agent Number `(0018,9337)` of the item is kept with the event: the Contrast/Bolus Usage Sequence `(0018,9341)` of the frames refers to it, to link the event to the contrast agent phase of the frame (see [Contrast-Agent-Phase.md](Contrast-Agent-Phase.md)).
+
+### Linking the events to the imaging frames
+
+A CT, MR or X-ray imaging frame gets an SPHN Contrast Agent Context for each administration event of its own DICOM instance: for enhanced images the events of the agents in the frame's Contrast/Bolus Usage Sequence, for legacy images all events of the instance. Equal events of different instances of a series are one SPHN object, written once and referenced by id.
 
 ### Unknown codes
 

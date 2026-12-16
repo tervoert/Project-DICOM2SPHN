@@ -82,8 +82,10 @@ CONTRAST_MEDIA_CODE: CodeTuple = ("SNOMED", "385420005", "| Contrast media (subs
 #               - has volume percentage:    Contrast/Bolus Ingredient Percent by Volume (0052,0001) [%] (enhanced only)
 #           - has article:                  the trade name in the Contrast/Bolus Agent (0018,0010) free text, e.g. "Omnipaque-300 100ml"
 #           - has quantity:                 Contrast/Bolus Volume (0018,1041) [mL diluted]
-#   - Not mapped to SPHN (only read and logged): Contrast/Bolus Agent Number (0018,9337),
-#     Contrast/Bolus Ingredient Opaque (0018,9425) and Contrast/Bolus T1 Relaxivity (0018,0013).
+#   - SPHN Contrast Agent Context (of the CT, MR and X-ray ImagingFrame): links the administration event to the contrast agent phase
+#       - enhanced: the Contrast/Bolus Agent Number (0018,9337) of the agent, as referenced in the Contrast/Bolus Usage Sequence (0018,9341)
+#         of the frames, see dicom_contrast_agent_phase_reader.py and docs/Contrast-Agent-Phase.md
+#   - Not mapped to SPHN (only read and logged): Contrast/Bolus Ingredient Opaque (0018,9425) and Contrast/Bolus T1 Relaxivity (0018,0013).
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Functions for processing the Legacy/Enhanced "Contrast/Bolus" module
@@ -294,7 +296,8 @@ def process_legacy_contrast_bolus_module_from_dicom(dataset: Dataset, context: C
     #
 
     for sphn_contrast_agent_administration_event in sphn_contrast_agent_administration_event_list:
-        data_store.add_sphn_contrast_agent_administration_event_to_list(
+        data_store.add_sphn_contrast_agent_administration_event_of_instance(
+            agent_number=None,
             sphn_contrast_agent_administration_event=sphn_contrast_agent_administration_event,
             logger=logger,
             indent=indent+2
@@ -625,9 +628,11 @@ def process_enhanced_contrast_bolus_module_from_dicom(dataset: Dataset, context:
 
         sphn_contrast_agent_administration_event = process_enhanced_contrast_bolus_agent_sequence_item(item, context, indent=indent+4)
 
-        # Store the SPHN contrast agent administration event in the data store
+        # Store the SPHN contrast agent administration event in the data store, with the Contrast/Bolus Agent Number of the item:
+        # the Contrast/Bolus Usage Sequence (0018,9341) of the frames refers to it, to link the event to the contrast agent phase
         if sphn_contrast_agent_administration_event is not None:
-            data_store.add_sphn_contrast_agent_administration_event_to_list(
+            data_store.add_sphn_contrast_agent_administration_event_of_instance(
+                agent_number=get_contrast_bolus_agent_number_from_dicom(item, context, indent=indent+4),
                 sphn_contrast_agent_administration_event=sphn_contrast_agent_administration_event,
                 logger=logger,
                 indent=indent+4
@@ -656,7 +661,8 @@ def process_enhanced_contrast_bolus_agent_sequence_item(dataset: Dataset, contex
 
     logger = context.logger
 
-    # Not mapped to SPHN, only logged
+    # Not mapped to SPHN, only logged (the agent number is used to link the event to the contrast agent phase of the frames,
+    # see process_enhanced_contrast_bolus_module_from_dicom)
     agent_number = get_contrast_bolus_agent_number_from_dicom(dataset, context, indent=indent+2)
     t1_relaxivity = get_contrast_bolus_t1_relaxivity_from_dicom(dataset, context, indent=indent+2)
     ingredient_opaque = get_contrast_bolus_ingredient_opaque_from_dicom(dataset, context, indent=indent+2)

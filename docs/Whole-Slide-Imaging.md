@@ -1,0 +1,231 @@
+# Whole-Slide Imaging (WSI) in DICOM
+
+Whole-slide imaging is digital pathology: a glass slide with a tissue section is scanned by a slide scanner at microscope resolution. In DICOM such a scan is stored with the **VL Whole Slide Microscopy Image** IOD (SOP Class `1.2.840.10008.5.1.4.1.1.77.1.6`, modality `SM`).
+
+This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It is a design note: **nothing of it is implemented yet**, and the project has no whole-slide test data. It was written from the DICOM standard (PS3.3) on 2026-12-15; check the details against real data and the current standard before implementing.
+
+Main DICOM references:
+
+* [Whole Slide Microscopy Image module](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.12.4.html) (PS3.3 C.8.12.4)
+* [Optical Path module](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.12.5.html) (PS3.3 C.8.12.5)
+* [Specimen module](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.7.6.22.html) (PS3.3 C.7.6.22)
+* [DICOM WSI overview (Supplement 145)](https://dicom.nema.org/Dicom/DICOMWSI/)
+
+
+## Why whole-slide images are different
+
+A CT or MR image is a few hundred pixels wide. A whole slide scanned at 40× (about 0.25 µm per pixel) is typically 100 000 × 80 000 pixels, several GB uncompressed. No viewer can load such an image at once, so DICOM stores it:
+
+1. as a **pyramid** of the same image at decreasing resolutions, so a viewer can show an overview first and zoom in;
+2. with every resolution **cut into tiles** (e.g. 512 × 512 pixels), so a viewer only loads the tiles it shows.
+
+This changes the meaning of two DICOM basics: an **instance** is one pyramid level (not one slice), and a **frame** is one tile (not one slice or one time point).
+
+
+## What is in a whole-slide DICOM series
+
+One scan of one slide is usually one DICOM series. All its instances share the Frame of Reference UID (0020,0052), the same slide coordinate system, and the same Container Identifier (0040,0512), the slide ID. The kind of each instance is given by **value 3 of Image Type (0008,0008)**:
+
+| Image Type value 3 | What it is | Typical size |
+|---|---|---|
+| `VOLUME` | The scanned tissue at one resolution: one level of the pyramid. The base level has the full scan resolution; the other levels are downsampled from it (Image Type value 4 `RESAMPLED`, the base level `NONE`). | 1 000 – 200 000 pixels wide |
+| `THUMBNAIL` | A small image of the whole imaged area, made from the volume, for a quick preview. Some scanners store it as the lowest pyramid level instead. | ~ 1 000 pixels |
+| `LABEL` | A photo of the slide label: the sticker or printing with the slide ID, barcode, stain and often **patient identifiers**. | small, always color |
+| `OVERVIEW` | A low-resolution photo (macro image) of the whole glass slide, taken by the scanner's overview camera to find the tissue. It often also shows the label. | small, always color |
+
+Whether the label is visible in an image is given by Specimen Label in Image (0048,0010) (`YES`/`NO`), and Burned In Annotation (0028,0301). **LABEL and OVERVIEW images are a privacy risk**: de-identification usually removes them or blanks the label.
+
+### Optical paths (channels)
+
+An optical path is the light path of the microscope for one image: illumination, filters and objective lens. It is described in the Optical Path Sequence (0048,0105), one item per path, each with an Optical Path Identifier (0048,0106).
+
+* **Brightfield** (H&E, IHC and other stains, transmitted white light): one optical path, color images (Samples per Pixel 3).
+* **Fluorescence** (immunofluorescence, multiplex): one optical path per fluorophore or channel, each a grayscale image (Samples per Pixel 1, often 16 bits).
+
+With several optical paths, a pyramid level is stored either as one instance per optical path (most common), or as one instance with the frames of all optical paths (Number of Optical Paths (0048,0302) > 1; each frame names its path in the Optical Path Identification Sequence (0048,0207) of its per-frame functional group).
+
+A typical brightfield series therefore holds about 5–10 instances: the pyramid levels, a thumbnail, a label and an overview. A fluorescence series holds the pyramid levels for each channel. Other objects of the same slide, such as annotations (modality `ANN`, Microscopy Bulk Simple Annotations) or segmentations (`SEG`), are in separate series.
+
+
+## The resolution pyramid
+
+```
+Level 0 (base)   100 000 × 80 000 px   0.25 µm/px   ≈ 31 000 tiles   ← full scan resolution
+Level 1           25 000 × 20 000 px   1.0  µm/px   ≈  2 000 tiles   (÷ 4)
+Level 2            6 250 ×  5 000 px   4.0  µm/px   ≈    130 tiles   (÷ 4)
+Level 3            1 563 ×  1 250 px  16.0  µm/px   ≈      9 tiles   (÷ 4)
+```
+
+* Each level is a **separate multi-frame DICOM instance** with its own SOP Instance UID. A very large level can be split over several instances with a Concatenation UID (0020,9161).
+* The downsampling factor between levels is usually 2 or 4.
+* All levels show the same tissue area, so they have (about) the same **physical** size, but a different number of pixels and a different Pixel Spacing.
+* The levels of one pyramid are grouped by the **Pyramid UID** (0008,0019) (with Pyramid Label (0008,0018) and Pyramid Description (0008,0020)), added to DICOM in 2021. Older data has no Pyramid UID: then the levels are grouped by series, Frame of Reference UID and optical path.
+
+### Tiles are frames
+
+Each level is cut into tiles of the same size. **Rows (0028,0010) and Columns (0028,0011) give the size of one tile**, e.g. 512 × 512; Number of Frames (0028,0008) gives the number of tiles in the instance. The tiles at the right and bottom edge are padded when the image size is not a multiple of the tile size.
+
+How the tiles are placed is given by Dimension Organization Type (0020,9311):
+
+| Dimension Organization Type | Frames | Tile position |
+|---|---|---|
+| `TILED_FULL` | Every tile is present. Number of Frames = tiles per row × tiles per column × focal planes × optical paths. | Implicit, from the frame number: row by row (left to right, top to bottom), then per focal plane, then per optical path. No per-frame positions. |
+| `TILED_SPARSE` | Only the tiles with content (e.g. tissue, no empty glass). | Per frame, in the Plane Position (Slide) Sequence (0048,021A): Column Position In Total Image Pixel Matrix (0048,021E), Row Position In Total Image Pixel Matrix (0048,021F), and X, Y, Z Offset in Slide Coordinate System (0040,072A), (0040,073A), (0040,074A). |
+
+Where the whole image lies on the glass slide is given by the Total Pixel Matrix Origin Sequence (0048,0008) and Image Orientation (Slide) (0048,0102), in the slide coordinate system (mm).
+
+
+## Size and resolution attributes
+
+| Attribute | Tag | VR | Unit | Level | Meaning |
+|---|---|---|---|---|---|
+| Rows, Columns | (0028,0010), (0028,0011) | US | pixels | Instance | Size of **one tile** |
+| Number of Frames | (0028,0008) | IS | count | Instance | Number of tiles (× focal planes × optical paths) |
+| Samples per Pixel | (0028,0002) | US | count | Instance | 3 for brightfield (RGB/YBR), 1 for fluorescence (MONOCHROME2) |
+| Total Pixel Matrix Columns | (0048,0006) | UL | pixels | Instance (pyramid level) | Width of the **whole image** at this level |
+| Total Pixel Matrix Rows | (0048,0007) | UL | pixels | Instance (pyramid level) | Height of the whole image at this level |
+| Total Pixel Matrix Focal Planes | (0048,0303) | UL | count | Instance (pyramid level) | Number of focal planes (z-stack); usually 1. Required for `TILED_FULL`. |
+| Imaged Volume Width | (0048,0001) | FL | **mm** | Instance, same for all levels of a pyramid | Physical width of the imaged area |
+| Imaged Volume Height | (0048,0002) | FL | **mm** | Instance, same for all levels of a pyramid | Physical height of the imaged area |
+| Imaged Volume Depth | (0048,0003) | FL | **µm** | Instance, same for all levels of a pyramid | Physical depth of the imaged volume |
+| Pixel Spacing | (0028,0030) | DS | mm | Pixel Measures Sequence (0028,9110), in practice in the **Shared** functional groups: the same for all tiles of the instance | Distance between the centers of adjacent pixels: value 1 between rows (vertical), value 2 between columns (horizontal) |
+| Slice Thickness | (0018,0050) | DS | mm | Pixel Measures Sequence | Thickness of one focal plane (depth of field) |
+| Spacing Between Slices | (0018,0088) | DS | mm | Pixel Measures Sequence | Distance between focal planes (z-step); only with more than one focal plane |
+| Extended Depth of Field | (0048,0012) | CS | – | Instance | `YES` if several focal planes were combined into one image; then Number of Focal Planes (0048,0013) and Distance Between Focal Planes (0048,0014) describe the combination |
+
+Note the units: the Imaged Volume Width and Height are in mm, the Depth in **µm**; the Pixel Spacing, Slice Thickness and Spacing Between Slices are in mm.
+
+### How they relate
+
+For one pyramid level:
+
+```
+Imaged Volume Width  (mm) ≈ Total Pixel Matrix Columns × Pixel Spacing[2]   (column spacing)
+Imaged Volume Height (mm) ≈ Total Pixel Matrix Rows    × Pixel Spacing[1]   (row spacing)
+Imaged Volume Depth  (µm) ≈ Total Pixel Matrix Focal Planes × Spacing Between Slices × 1000
+                            (one focal plane: ≈ Slice Thickness × 1000)
+
+Tiles per row       = ceil(Total Pixel Matrix Columns / Columns)
+Tiles per column    = ceil(Total Pixel Matrix Rows / Rows)
+Number of Frames    = tiles per row × tiles per column × focal planes × optical paths   (TILED_FULL)
+```
+
+Example, level 0 of the pyramid above, tiles of 512 × 512:
+
+| Attribute | Value |
+|---|---|
+| Rows, Columns | 512, 512 |
+| Total Pixel Matrix Columns, Rows | 100 000, 80 000 |
+| Total Pixel Matrix Focal Planes | 1 |
+| Pixel Spacing | `0.00025\0.00025` (0.25 µm) |
+| Imaged Volume Width, Height | 25.0 mm, 20.0 mm |
+| Number of Frames | 196 × 157 = 30 772 |
+
+Level 1 has the same Imaged Volume Width and Height, a Total Pixel Matrix of 25 000 × 20 000 and a Pixel Spacing of `0.001\0.001`.
+
+The relation is approximate: scanners round the Imaged Volume, and the padding of the edge tiles is not part of the Total Pixel Matrix.
+
+### At which level
+
+| Level | Attributes |
+|---|---|
+| Series | Nothing about size or resolution. The series holds all pyramid levels, optical paths and the thumbnail, label and overview images. |
+| Pyramid (Pyramid UID) | Imaged Volume Width, Height, Depth: the same physical area at every level. |
+| Instance (one pyramid level, one or more optical paths) | Total Pixel Matrix Columns, Rows, Focal Planes; Rows, Columns (tile size); Samples per Pixel; Number of Frames; Pixel Spacing, Slice Thickness, Spacing Between Slices (Shared functional groups). |
+| Frame (one tile) | Only its position (`TILED_SPARSE`) and optical path; nothing about size or resolution that differs from the instance. |
+
+
+## Mapping to SPHN
+
+### One SPHN ImagingFrame per pyramid level, not per tile
+
+An SPHN ImagingFrame is "a medical image slice or frame". For whole-slide images the DICOM frame is a tile: making an SPHN ImagingFrame per tile would give tens of thousands of frames per slide, all with the same values, which describe nothing clinically meaningful.
+
+The proposed mapping:
+
+| DICOM | SPHN / SDPI |
+|---|---|
+| Series | SDPI Whole-Slide ImagingSeries |
+| `VOLUME` instance (one pyramid level), per optical path | SDPI Whole-Slide ImagingFrame |
+| Tiles (DICOM frames) | not mapped |
+| `THUMBNAIL`, `LABEL`, `OVERVIEW` instances | not mapped (optionally as a frame with the type of the image; LABEL and OVERVIEW may contain identifiers) |
+
+Optionally only the **base level** (Image Type value 4 `NONE`, the smallest Pixel Spacing) is mapped: the other levels are copies at a lower resolution and add no information about the acquisition. Whether to map all levels is a design decision for the SDPI extension; mapping only the base level gives one frame per slide and optical path.
+
+The SPHN ImagingSeries *has number of frames* then counts these SPHN frames, **not** the DICOM Number of Frames (the tiles).
+
+### ImageDimensions and PixelDimensions
+
+The SDPI Whole-Slide ImagingFrame inherits *has image dimensions* from the SPHN ImagingFrame, so the existing SPHN classes can be used without a schema change:
+
+| SPHN property | DICOM source for whole-slide images | Instead of (CT, MR, ...) |
+|---|---|---|
+| ImageDimensions *has number of columns* | Total Pixel Matrix Columns (0048,0006) | Columns (0028,0011), here the tile width |
+| ImageDimensions *has number of rows* | Total Pixel Matrix Rows (0048,0007) | Rows (0028,0010), here the tile height |
+| ImageDimensions *has number of slices* | Total Pixel Matrix Focal Planes (0048,0303) | number of slices of the stack |
+| ImageDimensions *has slice thickness* | Slice Thickness (0018,0050), Pixel Measures | same |
+| ImageDimensions *has slice spacing* | Spacing Between Slices (0018,0088), Pixel Measures | same |
+| PixelDimensions *has row spacing*, *has column spacing* | Pixel Spacing (0028,0030), Pixel Measures (Shared) | same |
+
+The Pixel Spacing, Slice Thickness and Spacing Between Slices are read exactly as for enhanced CT and MR (PerFrame, else Shared, else instance level; see [Pixel-and-Image-Dimensions.md](Pixel-and-Image-Dimensions.md)). Only the rows and columns change: for whole-slide images the Total Pixel Matrix must be used, not the tile size.
+
+The **Imaged Volume** Width, Height and Depth are not stored: they follow from the values above. They are useful as a consistency check (a warning when the computed size differs much from the Imaged Volume), or as a fallback when the Pixel Spacing is missing.
+
+### Why not a volume class linked to the ImagingSeries
+
+A separate class (e.g. "ImagedVolume" with the Total Pixel Matrix and Imaged Volume) linked to the SPHN or SDPI ImagingSeries was considered and is **not** recommended:
+
+1. **A series is not one volume.** A whole-slide series holds several pyramid levels with a different number of pixels and Pixel Spacing, possibly several optical paths, and the thumbnail, label and overview images. One volume per series cannot say which of these it describes; several volumes per series need a way to link each to its instance, which is what the ImagingFrame already is.
+2. **The values are at the instance level.** The Total Pixel Matrix and Pixel Spacing differ per pyramid level (instance); only the Imaged Volume is the same for all levels.
+3. **The existing classes fit.** The SPHN ImageDimensions and PixelDimensions have exactly these properties (rows, columns, slices, spacing), and the SDPI Whole-Slide ImagingFrame inherits them. No schema change is needed; a new class would duplicate them.
+4. **It would only be used for microscopy.** CT, MR and PET describe their volume through the ImageDimensions of the frame (*has number of slices* of the stack). A volume class on the series would be a second way to say the same, used by one modality only.
+5. **The Imaged Volume is derived data**: Total Pixel Matrix × Pixel Spacing. Storing it separately adds a value that can contradict the others.
+
+If the physical size of the imaged area is needed later (e.g. for queries such as "tissue area > 2 cm²"), a property on the ImageDimensions (e.g. *has imaged width* and *has imaged height*, SPHN Quantity in mm) would fit better than a new class.
+
+
+## Other DICOM attributes for the SDPI extension
+
+Candidate DICOM sources for the planned SDPI classes. Not verified against real data; the vendors fill the optional attributes very differently.
+
+| SDPI class / property | DICOM source | Level |
+|---|---|---|
+| Whole-Slide ImagingSeries *has imaging modality code* | Modality (0008,0060) `SM` | Series |
+| Whole-Slide ImagingSeries *has focus method code* | Focus Method (0048,0011): `AUTO` → automated technique, `MANUAL` → manual method | Instance |
+| Whole-Slide ImagingSeries *has optical path* | Optical Path Sequence (0048,0105), one item per path. A series can have several optical paths (one per channel), so this should be 0:n. | Instance |
+| OpticalPath *has description* | Optical Path Description (0048,0107) | Optical path item |
+| OpticalPath *has illumination type code* | Illumination Type Code Sequence (0022,0016) (e.g. DCM 111741 transmission illumination, 111743 epifluorescence illumination) | Optical path item |
+| Illuminator *has type code* | Illuminator Type Code Sequence (0048,0100) | Optical path item |
+| Illuminator *has color code* | Illumination Color Code Sequence (0048,0108) | Optical path item |
+| Illuminator *has wave length* | Illumination Wave Length (0022,0055), nm | Optical path item |
+| OpticalLens *has type code* | Lenses Code Sequence (0022,0019) | Optical path item |
+| OpticalLens *has optical magnification* | Objective Lens Power (0048,0112) | Optical path item |
+| OpticalLens *has numerical aperture* | Objective Lens Numerical Aperture (0048,0113) | Optical path item |
+| OpticalFilter (light path, before the specimen) | Light Path Filter Type Stack Code Sequence (0022,0017), Light Path Filter Pass-Through Wavelength (0022,0001), Light Path Filter Pass Band (0022,0002) | Optical path item |
+| OpticalFilter (image path, after the specimen) | Image Path Filter Type Stack Code Sequence (0022,0018), Image Path Filter Pass-Through Wavelength (0022,0003), Image Path Filter Pass Band (0022,0004) | Optical path item |
+| HistologySlide *has identifier* | Container Identifier (0040,0512) | Instance (Specimen module) |
+| HistologySlide *has type code* | Container Type Code Sequence (0040,0518) | Instance |
+| HistologySlide *has barcode* | Barcode Value (2200,0005) | Instance (Slide Label module) |
+| TissueSection, TissueBlock, SampleProcessing | Specimen Description Sequence (0040,0560): Specimen Identifier (0040,0551), Specimen UID (0040,0554), Specimen Preparation Sequence (0040,0610) with the sampling, processing and staining steps (TID 8001) | Instance |
+
+Notes:
+
+* The filter pass band gives two wavelengths (cut-on, cut-off) and the pass-through wavelength the central one, in nm.
+* The Specimen Preparation Sequence can describe the whole chain from the sample to the block to the section, with the parent specimen of each step. How completely it is filled depends very much on the scanner and the laboratory system; it is often empty or only has the stain.
+
+
+## Current state in DICOM2SPHN
+
+* The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)) and mapped to the general SPHN ImagingSeries and ImagingFrame, with the modality code DCM `SM`.
+* The frame loop treats every DICOM frame as an SPHN ImagingFrame, so a whole-slide instance gives **one SPHN ImagingFrame per tile**, with the tile size as rows and columns. With `add_only_unique_sphn_imaging_frames`, frames with the same values are stored only once.
+* The Total Pixel Matrix, Imaged Volume, Pyramid UID, optical paths and specimen attributes are not read.
+
+### Steps for a whole-slide implementation
+
+1. Recognize whole-slide instances by the SOP Class UID (or modality `SM` with Image Type value 3 `VOLUME`).
+2. Skip the tile loop: create one SPHN frame per instance (per optical path), or only for the base level of each pyramid.
+3. Skip, or mark, `THUMBNAIL`, `LABEL` and `OVERVIEW` instances.
+4. Fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
+5. Check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
+6. Read the optical paths, focus method and specimen attributes into the SDPI classes, once the SDPI schema is available.
+7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.

@@ -18,10 +18,7 @@ from ..tools import (
 from .sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_body_site import SPHNBodySite
 from .sphn_concept import UnorderedList
-from .sphn_contrast_agent_administration_event import (
-    SPHNContrastAgentAdministrationEvent,
-)
-from .sphn_contrast_agent_phase import SPHNContrastAgentPhase
+from .sphn_contrast_agent_context import SPHNContrastAgentContext
 from .sphn_data_compression_algorithm import SPHNDataCompressionAlgorithm
 from .sphn_image_dimensions import SPHNImageDimensions
 from .sphn_imaging_frame import SPHNImagingFrame
@@ -44,21 +41,22 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
     has_body_site_list: list[SPHNBodySite]|None=None                    # (0:n) SPHN BodySite (list)
     has_algorithm_list: list[SPHNDataCompressionAlgorithm]|None=None    # (0:n) SPHN DataCompressionAlgorithm (list)
 
-    has_contrast_agent_administration_event: SPHNContrastAgentAdministrationEvent|None=None  # (0:1) SPHN ContrastAgentAdministrationEvent
-    has_contrast_agent_phase: SPHNContrastAgentPhase|None=None                               # (0:1) SPHN ContrastAgentPhase
-    has_synchronization_list: list[SPHNSynchronization]|None=None                                       # (0:n) SPHN Synchronization (list): Cardiac- and/or RespiratorySynchronization
-
-    # Additional Properties
-    # image_position = None
-    # image_position_ucum_unit = None
-    # image_orientation_row = None
-    # image_orientation_column = None
-    # image_orientation_normal = None
-    # slice_location = None
+    has_contrast_agent_context_list: list[SPHNContrastAgentContext]|None=None   # (0:n) SPHN ContrastAgentContext (list): a contrast agent administration event and/or phase
+    has_synchronization_list: list[SPHNSynchronization]|None=None               # (0:n) SPHN Synchronization (list): Cardiac- and/or RespiratorySynchronization
 
     sphn_schema: SPHNSchemaGraph
     id: str = Field(default_factory=lambda: generate_id())
 
+
+    @field_validator('has_contrast_agent_context_list', mode='after')
+    @classmethod
+    def validate_contrast_agent_context_list(cls, value: list[SPHNContrastAgentContext]|None, info: ValidationInfo) -> list[SPHNContrastAgentContext]|None:
+        if value is not None:
+            if len(value) == 0:
+                raise ValueError("SPHN 'has_contrast_agent_context' list must be a non-empty list or None")
+            if not all(isinstance(item, SPHNContrastAgentContext) for item in value):
+                raise TypeError("One or more items in SPHN 'has_contrast_agent_context' list are not SPHN ContrastAgentContext instances")
+        return value
 
     @field_validator('has_synchronization_list', mode='after')
     @classmethod
@@ -125,8 +123,7 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
                     self.has_image_dimensions,
                     self.has_imaging_metric,
                     self.has_anatomical_projection,
-                    self.has_contrast_agent_administration_event,
-                    self.has_contrast_agent_phase,
+                    UnorderedList(self.has_contrast_agent_context_list),
                     UnorderedList(self.has_synchronization_list),
                     UnorderedList(self.has_body_site_list),
                     UnorderedList(self.has_algorithm_list),
@@ -138,8 +135,7 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
                     other.has_image_dimensions,
                     other.has_imaging_metric,
                     other.has_anatomical_projection,
-                    other.has_contrast_agent_administration_event,
-                    other.has_contrast_agent_phase,
+                    UnorderedList(other.has_contrast_agent_context_list),
                     UnorderedList(other.has_synchronization_list),
                     UnorderedList(other.has_body_site_list),
                     UnorderedList(other.has_algorithm_list),
@@ -236,11 +232,8 @@ class SPHNComputedTomographyImagingFrame(SPHNImagingFrame):
                 "iri": SPHN_IND + self.has_content_qualification
             }
 
-        if self.has_contrast_agent_administration_event is not None:  # Added
-            json_dict_content_inline[f"{SPHN.hasContrastAgentAdministrationEvent.n3(self.sphn_schema.namespace_manager())}"] = self.has_contrast_agent_administration_event.get_json_dict(content, self.id)
-
-        if self.has_contrast_agent_phase is not None:  # Added
-            json_dict_content_inline[f"{SPHN.hasContrastAgentPhase.n3(self.sphn_schema.namespace_manager())}"] = self.has_contrast_agent_phase.get_json_dict(content, self.id)
+        if self.has_contrast_agent_context_list is not None and len(self.has_contrast_agent_context_list)>0:
+            json_dict_content_inline[f"{SPHN.hasContrastAgentContext.n3(self.sphn_schema.namespace_manager())}"] = [contrast_agent_context.get_json_dict(content, self.id) for contrast_agent_context in self.has_contrast_agent_context_list]
 
         if self.has_end_datetime is not None:
             json_dict_content_inline[f"{SPHN.hasEndDateTime.n3(self.sphn_schema.namespace_manager())}"] = self.has_end_datetime.isoformat(timespec='milliseconds')

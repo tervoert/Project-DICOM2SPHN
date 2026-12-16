@@ -22,7 +22,7 @@ Because the radionuclide decays, the activity is always given together with the 
 
 ## SPHN Radiopharmaceutical and related concepts
 
-The SPHN schema (release 2026.1) has the following radiopharmaceutical related concepts:
+The SPHN schema (release 2027.1, pre-release) has the following radiopharmaceutical related concepts:
 
 | SPHN concept | Subclass of | Describes |
 |---|---|---|
@@ -203,6 +203,15 @@ An SPHN Code can only use the coding schemes that DICOM2SPHN supports for SPHN, 
 ### Unknown codes
 
 DICOM codes that are not in the mapping are not converted to SPHN codes. They are logged at debug level, so that the mapping tables can be extended.
+
+### Linking the events to the PET imaging frames
+
+Since the 2027.1 schema, an SPHN PositronEmissionTomographyImagingFrame can have several radiopharmaceutical administration events (`has_radiopharmaceutical_administration_event` 0:n, 0:1 in 2026.1). Each item of the Radiopharmaceutical Information Sequence `(0054,0016)` gives one event. The events of a frame are selected in [dicom_radiopharmaceutical_usage_reader.py](../src/dicom2sphn/dicom_radiopharmaceutical_usage_reader.py):
+
+* **Enhanced PET:** the Radiopharmaceutical Usage Sequence `(0018,9737)` of the Radiopharmaceutical Usage functional group, PerFrame or otherwise Shared, lists the Radiopharmaceutical Agent Number `(0018,9729)` of each radiopharmaceutical used for the frame. The frame gets the events of the items of the Radiopharmaceutical Information Sequence with these agent numbers. For example, a dual-tracer acquisition with FDG (agent 1) and fluorocholine (agent 2) in one instance gives the frames of agent 1 only the FDG event. An agent number without an event (e.g. no start datetime) is skipped.
+* **Legacy PET, or no usage sequence:** the frame gets all events of its own DICOM instance.
+
+Equal events of different instances of a series are one SPHN object, written once and referenced by id.
 
 
 ## Common problems

@@ -24,8 +24,8 @@ from .dicom_body_site_reader import (
     get_frame_anatomy_from_dicom,
 )
 from .dicom_contrast_agent_phase_reader import (
-    create_sphn_contrast_agent_phase_for_frame,
-    get_contrast_agent_phase_from_dicom,
+    create_sphn_contrast_agent_context_list_for_frame,
+    get_contrast_bolus_usage_list_from_dicom,
     update_study_contrast_agent_given,
 )
 from .dicom_frame_datetime_reader import (
@@ -53,6 +53,10 @@ from .dicom_number_of_slices_reader import select_number_of_slices_for_frame
 from .dicom_physiologic_state_reader import (
     create_sphn_physiologic_state_for_frame,
     get_physiological_state_from_dicom,
+)
+from .dicom_radiopharmaceutical_usage_reader import (
+    get_radiopharmaceutical_usage_agent_number_list_from_dicom,
+    select_sphn_radiopharmaceutical_administration_events_for_frame,
 )
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_image_dimensions import SPHNImageDimensions
@@ -244,8 +248,12 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
             data_store.shared_frame_physiological_state = get_physiological_state_from_dicom(
                 shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
 
-            # Contrast/Bolus Usage functional group: ContrastBolusAgentPhase
-            data_store.shared_frame_contrast_agent_phase = get_contrast_agent_phase_from_dicom(
+            # Contrast/Bolus Usage functional group: ContrastBolusAgentNumber and ContrastBolusAgentPhase
+            data_store.shared_frame_contrast_bolus_usage_list = get_contrast_bolus_usage_list_from_dicom(
+                shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
+
+            # Radiopharmaceutical Usage functional group (enhanced PET): RadiopharmaceuticalAgentNumber
+            data_store.shared_frame_radiopharmaceutical_agent_number_list = get_radiopharmaceutical_usage_agent_number_list_from_dicom(
                 shared_functional_groups_sequence_dataset, "Shared frame", context, indent=indent+2)
 
             # Frame Content functional group: FrameAcquisitionDateTime and FrameAcquisitionDuration
@@ -333,8 +341,12 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
         data_store.perframe_frame_physiological_state = get_physiological_state_from_dicom(
             per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
 
-        # Contrast/Bolus Usage functional group: ContrastBolusAgentPhase
-        data_store.perframe_frame_contrast_agent_phase = get_contrast_agent_phase_from_dicom(
+        # Contrast/Bolus Usage functional group: ContrastBolusAgentNumber and ContrastBolusAgentPhase
+        data_store.perframe_frame_contrast_bolus_usage_list = get_contrast_bolus_usage_list_from_dicom(
+            per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
+
+        # Radiopharmaceutical Usage functional group (enhanced PET): RadiopharmaceuticalAgentNumber
+        data_store.perframe_frame_radiopharmaceutical_agent_number_list = get_radiopharmaceutical_usage_agent_number_list_from_dicom(
             per_frame_functional_groups_sequence_dataset, "PerFrame", context, indent=indent+2)
 
         # Frame Content functional group: FrameAcquisitionDateTime and FrameAcquisitionDuration
@@ -433,16 +445,26 @@ def get_frame_metadata_from_dicom(dataset: Dataset, frame_number: int, context: 
     # -------------------------------------------------------------------------------------------------------------
 
     #
-    # SPHN ContrastAgentPhase (created for every frame, used by the SPHN CT, MR and X-ray ImagingFrame)
+    # SPHN ContrastAgentContexts: the contrast agent administration events and phases (created for every frame,
+    # used by the SPHN CT, MR and X-ray ImagingFrame)
     #
 
-    data_store.sphn_contrast_agent_phase = create_sphn_contrast_agent_phase_for_frame(context, indent=indent+2)
+    data_store.sphn_contrast_agent_context_list = create_sphn_contrast_agent_context_list_for_frame(context, indent=indent+2)
 
-    if data_store.sphn_contrast_agent_phase is not None:
-        logger.debug(" "*(indent+0) + "SPHN ContrastAgentPhase added to the data_store")
+    if data_store.sphn_contrast_agent_context_list is not None:
+        logger.debug(" "*(indent+0) + f"{len(data_store.sphn_contrast_agent_context_list)} SPHN ContrastAgentContext(s) added to the data_store")
 
     # Remember whether a contrast agent was given in the study (if not, the phases are removed after the last series)
     update_study_contrast_agent_given(context, indent=indent+2)
+
+    # -------------------------------------------------------------------------------------------------------------
+
+    #
+    # SPHN RadiopharmaceuticalAdministrationEvents (selected for every frame, used by the SPHN PET ImagingFrame)
+    #
+
+    data_store.sphn_radiopharmaceutical_administration_event_list_frame = \
+        select_sphn_radiopharmaceutical_administration_events_for_frame(context, indent=indent+2)
 
     # -------------------------------------------------------------------------------------------------------------
 

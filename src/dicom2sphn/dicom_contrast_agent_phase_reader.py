@@ -1,13 +1,15 @@
 """
 dicom_contrast_agent_phase_reader.py:
     Part of the example dicom2sphn package.
-    It contains the functions that read the DICOM Contrast/Bolus Agent Phase (0018,9344) of the Contrast/Bolus Usage
-    functional group, and create the SPHN ContrastAgentPhase (timing code and localization) of the SPHN CT, MR and
-    X-ray ImagingFrame. Optionally, the phase is guessed from the Series Description when DICOM has no phase.
+    It contains the functions that read the DICOM Contrast/Bolus Usage functional group (0018,9341), and create the
+    SPHN ContrastAgentContexts of the SPHN CT, MR and X-ray ImagingFrame: each context links an SPHN
+    ContrastAgentAdministrationEvent to the SPHN ContrastAgentPhase (timing code and localization) of the frame.
+    Optionally, the phase is guessed from the Series Description when DICOM has no phase.
     See docs/Contrast-Agent-Phase.md.
 """
 import re
 from functools import lru_cache
+from typing import NamedTuple
 
 from pydicom import Dataset
 from pydicom.multival import MultiValue
@@ -15,8 +17,15 @@ from pydicom.sequence import Sequence
 
 from .context import Context
 from .data_converter import DataConverter
+from .dicom_contrast_bolus_module_reader import (
+    get_contrast_bolus_agent_number_from_dicom,
+)
 from .sphn_concepts.sphn_body_site import SPHNBodySite
 from .sphn_concepts.sphn_code import SPHNCode
+from .sphn_concepts.sphn_contrast_agent_administration_event import (
+    SPHNContrastAgentAdministrationEvent,
+)
+from .sphn_concepts.sphn_contrast_agent_context import SPHNContrastAgentContext
 from .sphn_concepts.sphn_contrast_agent_phase import SPHNContrastAgentPhase
 from .tools import is_valid_string
 from .value_selection import select_first_available_value
@@ -24,21 +33,36 @@ from .value_selection import select_first_available_value
 type CodeTuple = tuple[str, str, str]  # (coding system, code value, description) as used in the DataConverter dictionaries
 type ContrastAgentPhaseValue = tuple[CodeTuple|None, CodeTuple|None]  # (timing code, localization body site code)
 
+
+class ContrastBolusUsage(NamedTuple):
+    """One item of the DICOM Contrast/Bolus Usage Sequence (0018,9341): one contrast agent used for the frame(s)"""
+    agent_number: int|None          # Contrast/Bolus Agent Number (0018,9337): refers to the item of the Contrast/Bolus Agent Sequence (0018,0012)
+    timing_code: CodeTuple|None     # From the Contrast/Bolus Agent Phase (0018,9344) timing terms
+    localization_code: CodeTuple|None  # From the Contrast/Bolus Agent Phase (0018,9344) localization terms
+
+
 TIMING = "timing"
 LOCALIZATION = "localization"
 
 
 # -----------------------------------------------------------------------------------------------------------------
-# Create the SPHN ContrastAgentPhase
+# Create the SPHN ContrastAgentContexts of the frame
 # -----------------------------------------------------------------------------------------------------------------
 
 #
-# Edwin 2026-12-13
+# Edwin 2026-12-14
 #
-def create_sphn_contrast_agent_phase_for_frame(context: Context, indent: int=0) -> SPHNContrastAgentPhase|None:
+def create_sphn_contrast_agent_context_list_for_frame(context: Context, indent: int=0) -> list[SPHNContrastAgentContext]|None:
     """
-    Returns a new SPHN ContrastAgentPhase for the current frame, or None if no contrast agent phase is available,
-    from the values in the data_store: the PerFrame Contrast/Bolus Usage functional group, else the Shared one.
+    Returns the SPHN ContrastAgentContexts of the current frame, or None if the frame has no contrast agent administration
+    event and no contrast agent phase. Each context links an SPHN ContrastAgentAdministrationEvent of the instance to the
+    SPHN ContrastAgentPhase of the frame:
+        - Enhanced multi-frame (a Contrast/Bolus Usage Sequence, PerFrame else Shared): one context per item of the sequence,
+          with the event of the same Contrast/Bolus Agent Number (0018,9337) and the phase of the item.
+        - Otherwise (legacy, or no usage sequence): one context per event of the instance, without a phase.
+        - When no phase is found in DICOM, the phase can be guessed from the Series Description (see the setting
+          guess_contrast_agent_phase_from_series_description): it is then the phase of every context, or of a context
+          without an event when the instance has no event.
     Parameters:
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
@@ -47,23 +71,72 @@ def create_sphn_contrast_agent_phase_for_frame(context: Context, indent: int=0) 
     assert isinstance(context, Context)
     assert isinstance(indent,int) and indent>=0
 
+    logger = context.logger
     data_store = context.data_store
-    sphn_schema = data_store.sphn_schema
 
-    contrast_agent_phase = select_first_available_value((
-        ("PerFrame", data_store.perframe_frame_contrast_agent_phase),
-        ("Shared frame", data_store.shared_frame_contrast_agent_phase),
-    ), "ContrastBolusAgentPhase", context, indent=indent)
+    events = data_store.instance_level_contrast_agent_administration_event_list or []
+
+    usage_list: list[ContrastBolusUsage]|None = select_first_available_value((
+        ("PerFrame", data_store.perframe_frame_contrast_bolus_usage_list),
+        ("Shared frame", data_store.shared_frame_contrast_bolus_usage_list),
+    ), "ContrastBolusUsageSequence", context, indent=indent)
+
+    # The (event, phase value) pairs of the frame
+    pairs: list[tuple[SPHNContrastAgentAdministrationEvent|None, ContrastAgentPhaseValue|None]] = []
+
+    if usage_list:
+        for usage in usage_list:
+            event = next((event for number, event in events if usage.agent_number is not None and number == usage.agent_number), None)
+            if event is None and usage.agent_number is not None:
+                logger.debug(" "*(indent+0) + f"No SPHN ContrastAgentAdministrationEvent for the Contrast/Bolus Agent Number '{usage.agent_number}'")
+            phase = (usage.timing_code, usage.localization_code) \
+                if usage.timing_code is not None or usage.localization_code is not None else None
+            pairs.append((event, phase))
+    else:
+        pairs = [(event, None) for _, event in events]
 
     # Fallback: guess the phase from the Series Description (optional, see the setting
     # guess_contrast_agent_phase_from_series_description in the [data_processing] section of the configuration)
-    if contrast_agent_phase is None and context.guess_contrast_agent_phase_from_series_description:
-        contrast_agent_phase = get_contrast_agent_phase_guess_from_series_description(context, indent=indent)
+    if all(phase is None for _, phase in pairs) and context.guess_contrast_agent_phase_from_series_description:
+        guessed_phase = get_contrast_agent_phase_guess_from_series_description(context, indent=indent)
+        if guessed_phase is not None:
+            pairs = [(event, guessed_phase) for event, _ in pairs] or [(None, guessed_phase)]
 
-    if contrast_agent_phase is None:
-        return None
+    sphn_contrast_agent_context_list: list[SPHNContrastAgentContext] = []
 
-    timing_code, localization_code = contrast_agent_phase
+    for event, phase in pairs:
+        if event is None and phase is None:
+            continue
+        sphn_contrast_agent_context = SPHNContrastAgentContext(
+            sphn_schema=data_store.sphn_schema,
+            has_contrast_agent_administration_event=event,
+            has_contrast_agent_phase=create_sphn_contrast_agent_phase(phase, context) if phase is not None else None
+        )
+        if sphn_contrast_agent_context not in sphn_contrast_agent_context_list:
+            sphn_contrast_agent_context_list.append(sphn_contrast_agent_context)
+
+    logger.debug(" "*(indent+0) + f"SPHN ContrastAgentContexts of the frame: '{len(sphn_contrast_agent_context_list)}' "
+                                  f"(events of the instance: '{len(events)}', usage items: '{len(usage_list) if usage_list else 0}')")
+
+    return sphn_contrast_agent_context_list or None
+
+
+#
+# Edwin 2026-12-13
+#
+def create_sphn_contrast_agent_phase(phase: ContrastAgentPhaseValue, context: Context) -> SPHNContrastAgentPhase:
+    """
+    Returns a new SPHN ContrastAgentPhase from the (timing code, localization code) of the DataConverter
+    Parameters:
+        - phase: The (timing code, localization body site code), at least one of them is not None
+        - context: The Context object that holds the data_store, logger and other relevant information
+    """
+    # Check
+    assert isinstance(phase, tuple) and len(phase) == 2 and (phase[0] is not None or phase[1] is not None)
+    assert isinstance(context, Context)
+
+    sphn_schema = context.data_store.sphn_schema
+    timing_code, localization_code = phase
 
     def create_sphn_code(code: CodeTuple) -> SPHNCode:
         return SPHNCode(
@@ -92,7 +165,7 @@ def update_study_contrast_agent_given(context: Context, indent: int=0) -> None:
     """
     Sets data_store.study_contrast_agent_given to True when the current frame shows that a contrast agent was given in the study:
         - the series has an SPHN ContrastAgentAdministrationEvent (from the DICOM Contrast/Bolus module), or
-        - the frame has a contrast agent phase (from DICOM or guessed) other than only the timing PRE_CONTRAST.
+        - a contrast agent phase of the frame (from DICOM or guessed) is other than only the timing PRE_CONTRAST.
     Parameters:
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
@@ -111,14 +184,16 @@ def update_study_contrast_agent_given(context: Context, indent: int=0) -> None:
         context.logger.debug(" "*(indent+0) + "Contrast agent given in the study: SPHN ContrastAgentAdministrationEvent found")
         return
 
-    phase = data_store.sphn_contrast_agent_phase
-    if phase is None:
-        return
-
     pre_dose_code = DataConverter.dicom_contrast_agent_phase_dict["PRE_CONTRAST"][1][1]
-    if phase.has_localization is not None or (phase.has_timing_code is not None and phase.has_timing_code.has_identifier != pre_dose_code):
-        data_store.study_contrast_agent_given = True
-        context.logger.debug(" "*(indent+0) + "Contrast agent given in the study: a contrast agent phase other than pre-contrast found")
+
+    for sphn_contrast_agent_context in data_store.sphn_contrast_agent_context_list or []:
+        phase = sphn_contrast_agent_context.has_contrast_agent_phase
+        if phase is None:
+            continue
+        if phase.has_localization is not None or (phase.has_timing_code is not None and phase.has_timing_code.has_identifier != pre_dose_code):
+            data_store.study_contrast_agent_given = True
+            context.logger.debug(" "*(indent+0) + "Contrast agent given in the study: a contrast agent phase other than pre-contrast found")
+            return
 
 
 #
@@ -127,9 +202,9 @@ def update_study_contrast_agent_given(context: Context, indent: int=0) -> None:
 def remove_sphn_contrast_agent_phases_if_no_contrast_agent_given(context: Context, indent: int=0) -> None:
     """
     Called after the last series of a study: when no contrast agent was given in the study (see update_study_contrast_agent_given),
-    the SPHN ContrastAgentPhase of all frames of the SPHN ImagingProcedure is removed (e.g. a 'PRE' or 'NON-CONTRAST' phase
-    in a study without contrast agent). When only unique frames (or series) are added, the frames (or series) that became
-    equal are then removed.
+    the SPHN ContrastAgentPhase is removed from the SPHN ContrastAgentContexts of all frames of the SPHN ImagingProcedure
+    (e.g. a 'PRE' or 'NON-CONTRAST' phase in a study without contrast agent). A context that is then empty (no administration
+    event) is removed. When only unique frames (or series) are added, the frames (or series) that became equal are then removed.
     Parameters:
         - context: The Context object that holds the data_store, logger and other relevant information
         - indent: The indentation level for logging (default is 0)
@@ -161,10 +236,29 @@ def remove_sphn_contrast_agent_phases_if_no_contrast_agent_given(context: Contex
 
         series_changed = False
         for sphn_imaging_frame in sphn_imaging_series.has_imaging_frame_list:
-            if getattr(sphn_imaging_frame, "has_contrast_agent_phase", None) is not None:
-                sphn_imaging_frame.has_contrast_agent_phase = None
-                number_of_phases_removed += 1
-                series_changed = True
+            sphn_contrast_agent_context_list = getattr(sphn_imaging_frame, "has_contrast_agent_context_list", None)
+            if not sphn_contrast_agent_context_list:
+                continue
+
+            number_of_phases = sum(1 for item in sphn_contrast_agent_context_list if item.has_contrast_agent_phase is not None)
+            if number_of_phases == 0:
+                continue
+
+            # Keep the contexts with an administration event, without their phase (a new context: an empty one is not valid)
+            remaining_contexts: list[SPHNContrastAgentContext] = []
+            for item in sphn_contrast_agent_context_list:
+                if item.has_contrast_agent_administration_event is None:
+                    continue
+                remaining_context = SPHNContrastAgentContext(
+                    sphn_schema=item.sphn_schema,
+                    has_contrast_agent_administration_event=item.has_contrast_agent_administration_event
+                )
+                if remaining_context not in remaining_contexts:
+                    remaining_contexts.append(remaining_context)
+
+            sphn_imaging_frame.has_contrast_agent_context_list = remaining_contexts or None
+            number_of_phases_removed += number_of_phases
+            series_changed = True
 
         if series_changed and context.add_only_unique_sphn_imaging_frames:
             sphn_imaging_series.has_imaging_frame_list = remove_equal(sphn_imaging_series.has_imaging_frame_list)
@@ -175,7 +269,7 @@ def remove_sphn_contrast_agent_phases_if_no_contrast_agent_given(context: Contex
     if context.add_only_unique_sphn_imaging_series:
         sphn_imaging_procedure.has_imaging_series_list = remove_equal(sphn_imaging_procedure.has_imaging_series_list)
 
-    logger.info(" "*(indent+0) + f"No contrast agent given in the study: removed the SPHN ContrastAgentPhase of {number_of_phases_removed} frame(s)")
+    logger.info(" "*(indent+0) + f"No contrast agent given in the study: removed {number_of_phases_removed} SPHN ContrastAgentPhase(s) from the frames")
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -381,18 +475,19 @@ def get_contrast_agent_phase_guess_from_series_description(context: Context, ind
 #
 # Edwin 2026-12-13
 #
-def get_contrast_agent_phase_from_dicom(
+def get_contrast_bolus_usage_list_from_dicom(
         functional_group_item: Dataset,
         level: str,
         context: Context,
         indent: int=0
-    ) -> ContrastAgentPhaseValue|None:
+    ) -> list[ContrastBolusUsage]|None:
     """
-    Returns the (timing code, localization code) of the DICOM Contrast/Bolus Usage Sequence of a Shared or PerFrame
-    functional group item, or None if the sequence is not present or has no known Contrast/Bolus Agent Phase.
-    Every item (one per contrast agent) has one phase; the timing terms (PRE_CONTRAST, POST_CONTRAST, IMMEDIATE, DYNAMIC,
-    STEADY_STATE, DELAYED) give the timing code, the localization terms (ARTERIAL, CAPILLARY, VENOUS, PORTAL_VENOUS) the
-    localization. If the items give different timing (or localization) terms, the first one is used, with a warning.
+    Returns the items of the DICOM Contrast/Bolus Usage Sequence of a Shared or PerFrame functional group item, one per
+    contrast agent: (Contrast/Bolus Agent Number, timing code, localization code), or None if the sequence is not present
+    or has no item with an agent number or a known Contrast/Bolus Agent Phase.
+    The timing terms (PRE_CONTRAST, POST_CONTRAST, IMMEDIATE, DYNAMIC, STEADY_STATE, DELAYED) give the timing code, the
+    localization terms (ARTERIAL, CAPILLARY, VENOUS, PORTAL_VENOUS) the localization. The phase has one value (VM 1); if an
+    item gives more timing (or localization) terms, the first one is used, with a warning.
     Parameters:
         - functional_group_item: An item of the SharedFunctionalGroupsSequence or PerFrameFunctionalGroupsSequence
         - level: The level of the values (used for logging), e.g. "PerFrame" or "Shared frame"
@@ -404,6 +499,12 @@ def get_contrast_agent_phase_from_dicom(
     # Keyword:              ContrastBolusUsageSequence
     # Value Representation: Sequence (SQ)
     # Type:	                Required (1) in the Contrast/Bolus Usage macro, one or more items (one per contrast agent)
+
+    # Tag:                  (0018,9337)
+    # Keyword:              ContrastBolusAgentNumber
+    # Value Representation: Unsigned Short (US)
+    # Value Multiplicity:   1
+    # Type:	                Required (1): refers to the item of the Contrast/Bolus Agent Sequence (0018,0012) with the same number
 
     # Tag:                  (0018,9344)
     # Keyword:              ContrastBolusAgentPhase
@@ -435,7 +536,7 @@ def get_contrast_agent_phase_from_dicom(
         logger.warning(" "*(indent+0) + f"DICOM {level} ContrastBolusUsageSequence tag has an unknown format")
         return None
 
-    found: dict[str, list[tuple[str, CodeTuple]]] = {TIMING: [], LOCALIZATION: []}
+    usage_list: list[ContrastBolusUsage] = []
 
     for usage_item in usage_sequence:
 
@@ -443,14 +544,16 @@ def get_contrast_agent_phase_from_dicom(
             logger.warning(" "*(indent+0) + f"DICOM {level} ContrastBolusUsageSequence item has an unknown format")
             continue
 
+        agent_number = get_contrast_bolus_agent_number_from_dicom(usage_item, context, indent=indent)
+
+        found: dict[str, list[tuple[str, CodeTuple]]] = {TIMING: [], LOCALIZATION: []}
+
         value = usage_item.get("ContrastBolusAgentPhase", None)
         if value is None:
-            logger.debug(" "*(indent+0) + f"DICOM {level} ContrastBolusAgentPhase tag was not found or empty"
-                                          f" (agent number '{usage_item.get('ContrastBolusAgentNumber', None)}')")
-            continue
+            logger.debug(" "*(indent+0) + f"DICOM {level} ContrastBolusAgentPhase tag was not found or empty (agent number '{agent_number}')")
 
         # VM 1, but accept more values
-        terms = list(value) if isinstance(value, MultiValue) else [value]
+        terms = [] if value is None else list(value) if isinstance(value, MultiValue) else [value]
 
         for term in terms:
             term_str = str(term).strip().upper()
@@ -466,17 +569,23 @@ def get_contrast_agent_phase_from_dicom(
             if all(code != found_code for _, found_code in found[kind]):
                 found[kind].append((term_str, code))
 
-    for kind in (TIMING, LOCALIZATION):
-        if len(found[kind]) > 1:
-            logger.warning(" "*(indent+0) + f"DICOM {level} ContrastBolusUsageSequence has different {kind} phases "
-                                            f"{[term for term, _ in found[kind]]}: using '{found[kind][0][0]}'")
+        for kind in (TIMING, LOCALIZATION):
+            if len(found[kind]) > 1:
+                logger.warning(" "*(indent+0) + f"DICOM {level} ContrastBolusAgentPhase of agent number '{agent_number}' has different {kind} phases "
+                                                f"{[term for term, _ in found[kind]]}: using '{found[kind][0][0]}'")
 
-    timing_code = found[TIMING][0][1] if found[TIMING] else None
-    localization_code = found[LOCALIZATION][0][1] if found[LOCALIZATION] else None
+        usage = ContrastBolusUsage(
+            agent_number=agent_number,
+            timing_code=found[TIMING][0][1] if found[TIMING] else None,
+            localization_code=found[LOCALIZATION][0][1] if found[LOCALIZATION] else None,
+        )
 
-    if timing_code is None and localization_code is None:
-        return None
+        if usage.agent_number is None and usage.timing_code is None and usage.localization_code is None:
+            continue
 
-    logger.debug(" "*(indent+0) + f"{level} contrast agent phase: timing '{timing_code}', localization '{localization_code}'")
+        logger.debug(" "*(indent+0) + f"{level} contrast bolus usage: agent number '{usage.agent_number}', "
+                                      f"timing '{usage.timing_code}', localization '{usage.localization_code}'")
+        usage_list.append(usage)
 
-    return timing_code, localization_code
+    return usage_list or None
+

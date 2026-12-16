@@ -187,7 +187,8 @@ def process_legacy_pet_isotope_module_from_dicom(dataset: Dataset, dicom_timezon
 
         # Store the SPHN radiopharmaceutical administration event in the data store
         if sphn_radiopharmaceutical_administration_event is not None:
-            data_store.add_sphn_radiopharmaceutical_administration_event_to_list(
+            data_store.add_sphn_radiopharmaceutical_administration_event_of_instance(
+                agent_number=None,
                 sphn_radiopharmaceutical_administration_event=sphn_radiopharmaceutical_administration_event,
                 logger=logger,
                 indent=indent+4
@@ -275,7 +276,9 @@ def process_enhanced_pet_isotope_module_from_dicom(dataset: Dataset, dicom_timez
 
         # Store the SPHN radiopharmaceutical administration event in the data store
         if sphn_radiopharmaceutical_administration_event is not None:
-            data_store.add_sphn_radiopharmaceutical_administration_event_to_list(
+            data_store.add_sphn_radiopharmaceutical_administration_event_of_instance(
+                # The Radiopharmaceutical Usage Sequence (0018,9737) of the frames refers to the agent number, see dicom_radiopharmaceutical_usage_reader.py
+                agent_number=get_radiopharmaceutical_agent_number_from_dicom(item, context, indent=indent+4),
                 sphn_radiopharmaceutical_administration_event=sphn_radiopharmaceutical_administration_event,
                 logger=logger,
                 indent=indent+4
@@ -307,7 +310,8 @@ def process_enhanced_radiopharmaceutical_information_sequence_item(dataset: Data
 
     logger = context.logger
 
-    # The Radiopharmaceutical Agent Number identifies the item, it is not mapped to SPHN
+    # The Radiopharmaceutical Agent Number identifies the item, it is not mapped to SPHN (it links the event to the frames,
+    # see process_enhanced_pet_isotope_module_from_dicom and dicom_radiopharmaceutical_usage_reader.py)
     radiopharmaceutical_agent_number = get_radiopharmaceutical_agent_number_from_dicom(dataset, context, indent=indent+2)
     logger.debug(" "*(indent+0) + f"DICOM RadiopharmaceuticalAgentNumber: '{radiopharmaceutical_agent_number}'")
 

@@ -127,13 +127,9 @@ class SPHNContrastAgent(SPHNDrug):
         if write_target_concept is True:
             json_dict_content_inline["target_concept"] = SPHN.ContrastAgent
 
-        # ToDo: Edwin: for old SPHN version
-        if self.has_active_ingredient_list is not None and len(self.has_active_ingredient_list) > 0:
-            json_dict_content_inline[f"{SPHN.hasActiveIngredient.n3(self.sphn_schema.namespace_manager())}"] = self.has_active_ingredient_list[0].get_json_dict(content, self.id)
-
-        # ToDo: Edwin: for new SPHN version
-        #if self.has_active_ingredient_list is not None and len(self.has_active_ingredient_list)>0:
-        #    json_dict_content_inline[f"{SPHN.hasActiveIngredient.n3(self.sphn_schema.namespace_manager())}"] = [active_ingredient.get_json_dict(content, self.id) for active_ingredient in self.has_active_ingredient_list]
+        # (0:n) since the SPHN schema 2027.1 (0:1 before)
+        if self.has_active_ingredient_list is not None and len(self.has_active_ingredient_list)>0:
+            json_dict_content_inline[f"{SPHN.hasActiveIngredient.n3(self.sphn_schema.namespace_manager())}"] = [active_ingredient.get_json_dict(content, self.id) for active_ingredient in self.has_active_ingredient_list]
 
         if self.has_article is not None:
             json_dict_content_inline[f"{SPHN.hasArticle.n3(self.sphn_schema.namespace_manager())}"] = self.has_article.get_json_dict(content, self.id)
