@@ -1,0 +1,558 @@
+# Staining, antibodies, probes and biomarker results in SDPI
+
+This is a design note for the SDPI pathology extension of SPHN. It describes how the **staining** of a pathology sample is modeled, how the **antibodies, marker panels and probes** used in a staining are described, where the **results** of a staining (biomarker readouts and scores) go, and how a separate **pathology marker database** fits in.
+
+It was written on 2026-12-17. It is based on:
+
+* the SDPI rows (release 2027.2) in the workbook `SPHN-v2027-1-prerelease-and-SDPI-dataset_2026-12-16_v05.xlsx`, Concepts sheet, the block after Tissue Section;
+* the SPHN 2027.1 pre-release dataset in the same workbook;
+* the SPO dataset 2026.1 (Swiss Personalized Oncology), [SPO-2026-1-dataset.xlsx](https://git.dcc.sib.swiss/project-space/spo/rdf-schema/-/blob/main/version-2-release-2026-1/dataset/SPO-2026-1-dataset.xlsx?ref_type=heads), schema documentation at [biomedit.ch/rdf/sphn-schema/spo](https://www.biomedit.ch/rdf/sphn-schema/spo);
+* the marker list and the "recommended structure" in Viktor's email on a pathology marker database;
+* SNOMED CT CH release 2025-12-07 (`snomed-ct-CH-20251207.ttl`), in which every SNOMED CT code in this note was checked.
+
+**Nothing of this is implemented in DICOM2SPHN yet.** For the whole-slide image itself, see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md). For the SampleProcessing chain, see [Sample-Processing.md](Sample-Processing.md).
+
+
+## Contents
+
+1. [The question](#the-question)
+2. [Overview of the model](#overview-of-the-model)
+3. [Staining](#staining)
+4. [Antibody (from SPO) and the clone](#antibody-from-spo-and-the-clone)
+5. [Marker Panel (from SPO)](#marker-panel-from-spo)
+6. [Probe](#probe)
+7. [Fluorophore and chromogen](#fluorophore-and-chromogen)
+8. [Results and scoring: not on the staining step](#results-and-scoring-not-on-the-staining-step)
+9. [Molecular pathology linkage](#molecular-pathology-linkage)
+10. [What SDPI took from SPO, and how](#what-sdpi-took-from-spo-and-how)
+11. [SPHN should add these SPO concepts to its core](#sphn-should-add-these-spo-concepts-to-its-core)
+12. [Pathology Image Digitization (SPO) vs Whole Slide Imaging Series (SDPI)](#pathology-image-digitization-spo-vs-whole-slide-imaging-series-sdpi)
+13. [The pathology marker database](#the-pathology-marker-database)
+14. [Comparison with HL7 FHIR](#comparison-with-hl7-fhir)
+15. [DICOM](#dicom)
+16. [Open points](#open-points)
+17. [See also](#see-also)
+
+
+## The question
+
+How should staining be modeled? The first idea was:
+
+* an SDPI *Staining Process* class as a subclass of SPHN *Sample Processing*;
+* `hasInput` and `hasOutput` pointing to an SPHN Sample or a subclass such as SDPI Tissue Section;
+* a property for "special stains" such as H&E, with the value set "descendants of SNOMED CT 127790008 |Staining method (procedure)|";
+* something for immunohistochemistry (IHC), immunofluorescence (IF), chromogenic and fluorescence in situ hybridization (CISH, FISH): marker names and probe names.
+
+The problem: there are hundreds of markers and probes. How to structure them?
+
+The answer in short:
+
+1. **Staining is a Sample Processing step.** `sdpi:Staining` is a subclass of SPHN Sample Processing.
+2. **Markers and probes are not listed in the schema.** The staining links to an *Antibody* or a *Probe*, and that has a **target**: an SPHN Protein (UniProtKB), Gene (HGNC) or Variant Descriptor. These are existing code systems with all markers in them. The schema never needs a new release for a new marker.
+3. **Antibody and Marker Panel come from SPO**, which already models them. SDPI copies them as `sdpi:` concepts (see [What SDPI took from SPO](#what-sdpi-took-from-spo-and-how)). Probe is new and is built the same way as Antibody.
+4. **Results are not on the staining.** A biomarker readout (ER 90 %, HER2 2+, MLH1 lost) is a test result, recorded with a lab test concept. Named scores (Allred, H-score, CPS) are assessments.
+5. **Knowledge about markers** (diagnostic category, organ system, clinical relevance, evidence level) does not belong in patient data. It goes in a separate **pathology marker database**, keyed on the same target codes.
+
+
+## Overview of the model
+
+```
+ Tissue Block ──[sectioning]──► Tissue Section ◄── hasSample ── Histology Slide ◄── hasSlide ── Whole Slide Imaging Series
+                                     ▲
+                                     │ hasInput
+                                     │
+                              ┌──────┴───────┐        hasPredecessor (previous staining round)
+                              │   Staining   │──────────────────────────────► Staining
+                              │ (Sample      │
+                              │  Processing) │── hasCode ─► 104210008 |Hematoxylin and eosin stain method| ...
+                              └──┬────┬────┬─┘── hasInstrument ─► Lab Analyzer (slide stainer)
+                 hasAntibody     │    │    │  hasProbe
+                   ┌─────────────┘    │    └──────────────┐
+                   ▼                  ▼ hasMarkerPanel    ▼
+               Antibody ◄─hasAntibody─ Marker Panel      Probe
+                 │  clone, clonality, vendor, ...          │  type, vendor, ...
+                 │ hasTarget                               │ hasTarget
+                 ▼                                         ▼
+     Protein (UniProtKB) / Gene (HGNC) /         Gene (HGNC) / Variant Descriptor
+     Variant Descriptor
+
+
+ Results (not on the staining):
+
+ Lab Test Event ── hasSample ─► Tissue Section
+        │
+        └─ lab test ─► Molecular Test (SPO) ── target ─► Protein / Gene / Variant Descriptor
+                             │
+                             └─ result ─► Molecular Test Result: quantity (e.g. 90 %), code (Positive, Weak, Absent, ...)
+
+ Assessment (e.g. Allred score, HER2 score, PD-L1 CPS) ── result ─► Assessment Result
+```
+
+A typical immunohistochemistry case in this model:
+
+1. A **Tissue Section** is cut from a **Tissue Block** and placed on a **Histology Slide**.
+2. A **Staining** has the section as input, the code 13269000 |Immunocytochemical stain (procedure)|, an **Antibody** (target ER protein, clone SP1, vendor, catalog number) and the slide stainer as instrument.
+3. The slide is scanned: a **Whole Slide Imaging Series** with `hasSlide` → the Histology Slide.
+4. The pathologist reads the slide: a **Lab Test Event** on the section with a **Molecular Test** (LOINC code for ER by immune stain, target ER), and a **Molecular Test Result** with quantity 90 % and code Strong.
+
+
+## Staining
+
+`sdpi:Staining` is a subclass of SPHN Sample Processing. Its meaning binding is SNOMED CT 127790008 |Staining method (procedure)|. Its cardinalities to Administrative Case, Subject Pseudo Identifier and Source System are 0:n, 0:n and 1:n, as for the SPHN Library Preparation, which is also a Sample Processing.
+
+| Property | Type | Card. | Notes |
+|---|---|---|---|
+| code (inherited) | Code | 0:1 | descendant of 127790008 \|Staining method (procedure)\|; descendant of 426329006 \|Fluorescence in situ hybridization (procedure)\| |
+| input (inherited) | Sample | 0:n | the stained sample, e.g. a Tissue Section |
+| output (inherited) | Sample, without Tumor Specimen | 0:n | usually empty: a staining does not make a new sample |
+| start datetime (inherited) | temporal | 0:1 | sensitive |
+| quality control metric (inherited) | Quality Control Metric | 0:n | |
+| predecessor (inherited) | Sample Processing | 0:n | the previous staining round in sequential or multiplex staining, or the sectioning step |
+| standard operating procedure (inherited) | Standard Operating Procedure | 0:1 | the staining protocol |
+| sdpi:antibody | sdpi:Antibody | 0:n | IHC and IF |
+| sdpi:marker panel | sdpi:Marker Panel | 0:1 | multiplex staining with a defined panel |
+| sdpi:probe | sdpi:Probe | 0:n | FISH and CISH |
+| instrument | Lab Analyzer | 0:1 | e.g. an automated slide stainer (Ventana, Leica, Dako) |
+
+### How to use it
+
+* **One Staining per staining step.** H&E on a section is one Staining with the H&E code and no antibody.
+* **IHC and IF:** one Staining with one Antibody. Several antibodies on one section at the same time (multiplex) are one Staining with several antibodies, or with a Marker Panel.
+* **Sequential staining** (stain, image, strip, stain again): one Staining per round, linked with `predecessor`.
+* **ISH:** one Staining with one or more Probes.
+* **Output** stays empty unless the lab records the stained section as a new sample with its own identifier. The stained sample is the same physical section as the input.
+* **The slide** is reached through the sample: Histology Slide `hasSample` → Tissue Section ← Staining `hasInput`. The Staining does not point to the slide, because SPHN Sample Processing works on samples, and a slide can hold several sections.
+
+### Why a Sample Processing
+
+* It is the SPHN concept for "a process that prepares a sample for a subsequent process". Staining prepares a section for microscopy and imaging.
+* It already has input, output, predecessor, SOP, start datetime and quality control metric.
+* SPHN has the same pattern for sequencing: Library Preparation is a Sample Processing, and Sequencing Assay has a `predecessor`. In SPO, the Imaging Mass Cytometry Assay also has a Sample Processing as `predecessor`.
+
+### The code value set
+
+The SNOMED CT codes from the first proposal were checked in the CH release 2025-12-07. All of them exist, but **IHC, IF and ISH are not under 127790008 |Staining method|**, so "descendant of 127790008" alone would leave them out:
+
+| First proposal | Where it is in SNOMED CT | Used instead |
+|---|---|---|
+| 104210008 \|Hematoxylin and eosin stain method (procedure)\| | under 127790008 Staining method | kept |
+| 117617002 \|Immunohistochemistry procedure (procedure)\| | under 108257001 Anatomic pathology procedure | 13269000 \|Immunocytochemical stain (procedure)\|, which is under 127790008 |
+| 30662005 \|Fluorescent immunoassay (procedure)\| | under Chemical method and Immunology laboratory test: a serology test | 406867009 \|Immunofluorescent stain method (procedure)\|, which is under 127790008 |
+| 426329006 \|Fluorescence in situ hybridization (procedure)\| | under Cytogenetic procedure and Nucleic acid hybridization procedure | kept, added to the value set explicitly |
+| CISH | only the technique 787997001 \|Chromogenic in situ hybridization technique (qualifier value)\|, no procedure | to be requested from SNOMED International (noted in the row) |
+
+Other useful codes under 127790008: 37926009 |Microbial stain method| (used by SPHN Microbiology Microscopy Lab Test), and for direct immunofluorescence of tissue 127796002 |Direct tissue immunofluorescence procedure| (not under 127790008; add it to the value set if needed).
+
+**Procedure codes, not technique codes.** SNOMED CT has both a procedure hierarchy (127790008 Staining method, …) and qualifier values for techniques (703857004 |Staining technique|, 1367716005 |Hematoxylin and eosin stain technique|, 708097004 |Immunohistochemistry technique|, 1303773004 |Fluorescence in situ hybridization technique|). The *code* of a Sample Processing describes the process, so the procedure codes are used. SPHN does the same in the Microbiology Microscopy Lab Test: its *staining method code* is "descendant of 37926009 |Microbial stain method (procedure)|".
+
+**Cardinality.** The code is 0:1, as in Sample Processing, because a DICOM file or a lab system does not always give it. Make it 1:1 if every staining must be coded.
+
+
+## Antibody (from SPO) and the clone
+
+`sdpi:Antibody` is a copy of `spo:Antibody` from SPO 2026.1, plus a clone property.
+
+| Property | Type | Card. | Value set / notes | From |
+|---|---|---|---|---|
+| type code | Code | 0:1 | SNOMED CT: descendant of 68498002 \|Antibody (substance)\|; NCIT: descendant of C16295 \|Antibody\| | spo:Antibody |
+| product code | Code | 0:1 | commercial product | spo:Antibody |
+| sdpi:vendor name | string | 0:1 | | spo:hasVendorName |
+| identifier | string | 0:1 | the vendor catalog number | spo:Antibody |
+| organism | Organism | 0:1 | the host species (e.g. rabbit, mouse) | spo:Antibody |
+| sdpi:target | Gene; Variant Descriptor; Protein | 1:1 | what the antibody binds | spo:hasTarget |
+| sdpi:reactive organism | Organism | 0:n | the species whose target the antibody recognizes (reactivity) | spo:hasReactiveOrganism |
+| sdpi:clonality code | Code | 0:1 | 49616005 \|Monoclonal antibody (substance)\|; 35310003 \|Polyclonal antibody (substance)\| | spo:hasClonalityCode |
+| **sdpi:clone** | string | 0:1 | name of the clone, e.g. 22C3 or SP263 | **new in SDPI** |
+
+### The target
+
+The target is the answer to "there are hundreds of markers". A marker is not a value in an SDPI value set. It is the target of the antibody, coded with:
+
+* **Protein** (UniProtKB) for most IHC markers: ER, PR, HER2, Ki-67, CD3, MLH1, …;
+* **Gene** (HGNC) when a protein code is not practical;
+* **Variant Descriptor** for **mutation-specific antibodies**: BRAF V600E, IDH1 R132H, H3 K27M. A protein code cannot say "only the mutated form".
+
+CD markers map to their protein, e.g. CD3 to the CD3 epsilon chain. Some markers are not a single protein or variant: histone modifications such as H3K27me3, or EBER (an EBV RNA, which is a probe target, not an antibody target). For these the clone and the vendor product identify the reagent.
+
+### Why the clone was added
+
+SPO has no clone property. Clones were added in SDPI because **antibodies against the same target are not interchangeable**:
+
+* PD-L1: 22C3, SP263, SP142 and 28-8 are different assays with different cut-offs and different approved therapies (companion diagnostics). A PD-L1 TPS of 50 % only means something together with the clone.
+* MMR proteins, ER, HER2: labs validate specific clones, and the clone is part of quality assurance.
+* Research data sets compare clones.
+
+The clone is a string (e.g. "SP1", "22C3", "ES05", "KP1") with cardinality 0:1, because polyclonal antibodies have no clone. A more stable identifier for a specific antibody product is a Research Resource Identifier (RRID) from the Antibody Registry; it can go in the identifier or product code, or in the [marker database](#the-pathology-marker-database).
+
+
+## Marker Panel (from SPO)
+
+`sdpi:Marker Panel` is a copy of `spo:Marker Panel`: "an identifiable set of markers".
+
+| Property | Type | Card. | Value set / notes | From |
+|---|---|---|---|---|
+| identifier | string | 0:1 | | spo:MarkerPanel |
+| sdpi:lot number | string | 0:1 | | spo:hasLotNumber |
+| sdpi:antibody | sdpi:Antibody | 0:n | the antibodies of the panel | spo:hasAntibody |
+| code | Code | 0:n | markers that are not antibodies, e.g. DAPI. NCIT: descendant of C45678 \|Industrial Aid\|; SNOMED CT: descendant of 105590001 \|Substance (substance)\| | spo:MarkerPanel |
+
+Use a Marker Panel for multiplex immunofluorescence and imaging mass cytometry panels, and for commercial kits that are used as one unit. For a single IHC antibody, link the Antibody directly from the Staining.
+
+
+## Probe
+
+`sdpi:Probe` is new in SDPI. It is the in situ hybridization counterpart of the Antibody and is built the same way, so that both can be used and queried alike.
+
+Meaning binding: 257435004 |Gene probe (physical object)|. This is the only SNOMED CT concept for this kind of probe in the CH release; the other "probe" concepts are surgical and measuring devices.
+
+| Property | Type | Card. | Value set / notes |
+|---|---|---|---|
+| type code | Code | 0:1 | e.g. break-apart, dual fusion or enumeration (centromeric) probe. **Value set to be defined.** |
+| product code | Code | 0:1 | commercial product |
+| sdpi:vendor name | string | 0:1 | same property as on Antibody |
+| identifier | string | 0:1 | vendor catalog number |
+| sdpi:target | Gene; Variant Descriptor | 1:n | same property as on Antibody |
+
+The target is 1:n because a dual fusion probe targets two genes (e.g. BCR and ABL1). Viral targets such as EBER (EBV-encoded RNA) are a Gene with the organism Epstein-Barr virus; the SPHN Gene already has an `organism`.
+
+
+## Fluorophore and chromogen
+
+**Not modeled yet.** This is a possible next step.
+
+A staining makes its target visible with a **label**:
+
+* in brightfield IHC and CISH, a **chromogen** that gives a colored precipitate, e.g. DAB (brown) or Fast Red;
+* in IF and FISH, a **fluorophore**, e.g. FITC, Cy3, Alexa Fluor 488, or a fluorophore attached to a probe;
+* in imaging mass cytometry, a metal isotope (SPO handles this inside its own assay).
+
+Why it matters:
+
+* **Multiplex immunofluorescence:** each marker has its own fluorophore and is imaged in its own channel. In DICOM a channel is an **Optical Path** (with illumination, filter and wavelength, see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md)). To know which channel of the image shows which marker, the data needs the chain *Optical Path → fluorophore → antibody → target*.
+* **Multiplex chromogenic IHC:** two or three chromogens on one slide; the color tells which marker is which.
+
+Options:
+
+| Option | Where | Pro | Con |
+|---|---|---|---|
+| A. `label code` on Antibody and Probe | the reagent | simple; directly conjugated antibodies and labeled probes carry their label | wrong for indirect detection, where the label is on a secondary antibody or detection kit and the same primary antibody can be used with different labels |
+| B. a small "staining reagent use" concept on the Staining: antibody or probe + label code + channel | the staining step | correct for indirect detection and multiplex | one more concept |
+| C. link from SDPI Optical Path to the target, antibody or label | the image | answers "what is in this channel" directly | the image then depends on the staining model |
+
+A combination of B and C fits best: the staining says which label belongs to which antibody, and the Optical Path refers to the label (or the antibody) it shows. The value set for the label code still has to be chosen (SNOMED CT substances, NCIT, or a DICOM context group); check the codes in the CH release before using them.
+
+
+## Results and scoring: not on the staining step
+
+The marker-database proposal lists, per marker: *scoring*, *interpretation*, *compartment* and *clinical relevance*, and asks for biomarkers such as MSI and MMR status, HER2, ER, PR, PD-L1, KRAS, NRAS and BRAF. These are **results** of reading a stained slide, or of a molecular test. They are not properties of the staining process:
+
+* a staining is done once, but a slide can be read several times (by two pathologists, or by an algorithm);
+* one staining can give several results (ER %, intensity, Allred score);
+* the same result can come from different methods (HER2 by IHC or by FISH; MMR by IHC or MSI by PCR).
+
+So the results go in the SPHN result concepts, with the stained sample as the link.
+
+### Biomarker readouts: SPO Molecular Test and Molecular Test Result
+
+SPO already has concepts for this. The first proposal was the generic SPHN Lab Test / Lab Result; the SPO concepts are better because they add a **target** and a **biomarker feature code**, and their result codes already cover IHC readouts.
+
+`spo:Molecular Test` is a subclass of SPHN Lab Test, "lab test for characterizing molecular features", meaning binding 396927009 |Molecular testing, diagnostic (procedure)|:
+
+| Property | Type | Card. | Value set / notes |
+|---|---|---|---|
+| code (inherited) | Code | 1:1 | LOINC; if no LOINC code exists, SNOMED CT 15220000 \|Laboratory test (procedure)\| |
+| instrument, test kit (inherited) | Lab Analyzer | 0:1 | |
+| description | string | 0:1 | |
+| spo:biomarker feature code | Code | | NCIT: descendant of C16342 \|Biomarker\|, C48189 \|Genomic Instability\|, C136712 \|Mismatch Repair Deficiency\|, C17248 \|Genetic Variation\|; SNOMED CT: descendant of 259672007 \|Biochemical tumor marker (substance)\| |
+| spo:target | Gene; Variant Descriptor; Protein | 0:1 | one Molecular Test per target |
+| result (inherited) | spo:Molecular Test Result | 1:n | |
+
+`spo:Molecular Test Result` is a subclass of SPHN Lab Result, with quantity, string value, numerical reference, `spo:finding` (Variant Finding) and a code with this value set:
+
+* SNOMED CT: 75540009 High, 62482003 Low, 82334004 Indeterminate, 260385009 Negative, 10828004 Positive, 42425007 Equivocal, 52101004 Present, 2667000 Absent, 11896004 Intermediate, 260408008 Weakly positive, 419984006 Inconclusive, 260407003 Weak, 1255665007 Moderate, 260404005 Strong;
+* NCIT: C177696 Wildtype Finding, C44281 Failed, C48661 Not Identified.
+
+Examples:
+
+| Readout | Molecular Test | Molecular Test Result |
+|---|---|---|
+| ER 90 %, strong | LOINC code for estrogen receptor by immune stain; target ER protein | quantity 90 %; code 260404005 Strong |
+| HER2 2+ (equivocal) | LOINC code for HER2 by immune stain; target HER2 (ERBB2) | code 42425007 Equivocal; the score 2+ as an Assessment (see below) |
+| MLH1 lost | target MLH1; biomarker feature code under C136712 Mismatch Repair Deficiency | code 2667000 Absent |
+| MSI-high | biomarker feature code under C48189 Genomic Instability | code 75540009 High |
+| BRAF V600E by mutation-specific IHC | target Variant Descriptor BRAF V600E | code 10828004 Positive |
+
+LOINC has many tissue immunostain tests named "… Ag [Presence] in Tissue by Immune stain" and similar; use them as the test code where they exist.
+
+The **Lab Test Event** (SPHN) holds the test(s) and points to the sample: the stained Tissue Section. That is the link between the result and the staining.
+
+**Not yet decided:** Molecular Test and Molecular Test Result were *not* copied into SDPI. Options: copy them as `sdpi:` concepts like Antibody, use the SPHN Lab Test / Lab Result until SPHN takes them over, or include them in the [request to SPHN](#sphn-should-add-these-spo-concepts-to-its-core).
+
+### Scores: SPHN Assessment
+
+Named scoring systems are **assessments** with a defined scale, as SPHN does for tumor grade and stage: Allred score, H-score, HER2 score (0, 1+, 2+, 3+), PD-L1 TPS and CPS, Ki-67 index. Use SPHN Assessment with an Assessment Result (quantity or code), and link it to the test or the sample.
+
+### Compartment and cell population
+
+"Compartment" (tumor, immune, stromal) and "cell population" (e.g. macrophages) describe *where* a result was measured. They belong to the result, e.g. as a body structure or cell type code on the result, not to the staining. This is not modeled yet.
+
+
+## Molecular pathology linkage
+
+The marker-database proposal also asks whether molecular data and its link to the molecular specimen are covered. They are, by existing SPHN concepts:
+
+| Need | SPHN concept |
+|---|---|
+| KRAS, NRAS, BRAF variants | Genomic Variation, Variant Descriptor (with Gene); SPO Variant Finding |
+| copy number | Copy Number Variation |
+| NGS, RNA sequencing, DNA methylation | Sequencing Assay; its code (EFO / OBI) says which kind |
+| link to the molecular specimen | Sequencing Assay `sample`; Sample Processing input → output (e.g. block → DNA extract); Sample `shared identifier` |
+| MSI status | Molecular Test Result or Assessment Result |
+
+Flags such as "molecular data available" or "NGS data available" are **not needed**: the existence of a Sequencing Assay or a Data File for the sample is the answer. This follows SPHN, which has no boolean datatype and expresses yes/no by whether an object exists.
+
+
+## What SDPI took from SPO, and how
+
+| SDPI concept / property | SPO source | Changes |
+|---|---|---|
+| sdpi:Antibody (concept and all properties) | spo:Antibody | clone added; description typo fixed ("binds against other specific molecules") |
+| sdpi:Marker Panel (concept and all properties) | spo:Marker Panel | typos fixed ("identifying", "the panel"); "antibody panel" → "marker panel" |
+| sdpi:hasAntibody | spo:hasAntibody | also used on Staining |
+| sdpi:hasMarkerPanel | spo:hasMarkerPanel | used on Staining (in SPO it is on the assays) |
+| sdpi:hasTarget | spo:hasTarget | also used on Probe |
+| sdpi:hasVendorName | spo:hasVendorName | also used on Probe |
+| sdpi:hasReactiveOrganism, sdpi:hasClonalityCode, sdpi:hasLotNumber | spo: properties of the same name | none |
+| sdpi:Probe | modeled after spo:Antibody | new concept |
+
+How the source is marked: every row of a copied concept has in **additional information** "source: SPO 2026.1, spo:… (full SPO IRI)". The concept rows add "to be replaced by an SPHN concept if … is added to the SPHN core".
+
+IRIs: SPO's own properties became `sdpi:` IRIs (`https://biomedit.ch/rdf/sphn-schema/sdpi/2027/2#hasTarget`, …). SPHN properties (type code, product code, identifier, organism, code) keep their SPHN IRIs.
+
+### Why copies and not the SPO concepts themselves
+
+* The SPHN documentation for project-specific schemas describes **one project prefix** next to `sphn` in the Metadata sheet, and reuse only of SPHN concepts. Reusing concepts of another project is not described.
+* Even if Dataset2RDF accepted `spo:` rows in the SDPI workbook, it would **define** `spo:Antibody` again inside the SDPI schema. Two schemas would define the same IRIs; when SPO changes them in a new release, a data set that loads both schemas contradicts itself. Only SPO should define `spo:` IRIs.
+* Importing the SPO schema would make SDPI depend on another project's release cycle.
+
+The copies are a temporary solution until the concepts are in the SPHN core (next chapter).
+
+### Release convention (also from SPO)
+
+In SPO, **every row of a concept has the release of the concept**, including reused SPHN properties and rows inherited from an SPHN parent (checked for all 161 property rows of the SPO concepts). This matches the workbook Guideline: the release is the dataset version in which the concept or property "was released or last updated". SDPI follows this: all SDPI rows have release 2027.2.
+
+
+## SPHN should add these SPO concepts to its core
+
+Antibody, Marker Panel and Probe are **not oncology-specific**. Antibodies are used in pathology, immunology, hematology, research assays and flow cytometry; probes in cytogenetics and infectious disease. Molecular Test and Molecular Test Result are general biomarker concepts. Today:
+
+* SPO defines Antibody, Marker Panel, Molecular Test and Molecular Test Result;
+* SDPI copies Antibody and Marker Panel, and defines Probe;
+* a third project needing antibodies would make a third copy.
+
+The SPHN documentation names the route for this: send a change request to the SPHN FAIR data team; "SPHN can coordinate an extension to the SPHN Dataset if needed".
+
+What to request:
+
+| Concept | Why in the core |
+|---|---|
+| Antibody, including **clone** | reagent of IHC, IF, flow cytometry, imaging mass cytometry; the clone is needed for companion diagnostics |
+| Marker Panel | multiplex panels in pathology and research |
+| Probe | the ISH counterpart of Antibody; FISH is also used in cytogenetics |
+| Molecular Test, Molecular Test Result (or the target and biomarker feature code on SPHN Lab Test) | biomarker results in every disease area |
+| Staining (as a Sample Processing) | general laboratory process; SPHN already has a staining method code in microbiology |
+
+Migration when SPHN adds them:
+
+1. SDPI replaces `sdpi:Antibody`, `sdpi:Marker Panel`, `sdpi:Probe` by the SPHN concepts (the additional information already says so).
+2. SPO does the same for its concepts.
+3. Data converted with the SDPI or SPO concepts can be mapped one-to-one, because the properties are the same.
+
+This request can be sent together with the other SDPI requests to SPHN (the primary container and fixation type value sets, and the units `{propcounts}` and `{propcounts}/s`), and with the question to SPHN whether a project can reuse concepts of another project.
+
+
+## Pathology Image Digitization (SPO) vs Whole Slide Imaging Series (SDPI)
+
+SPO has a concept for the scanned slide too: `spo:Pathology Image Digitization`, "digital imaging of pathology slides". It overlaps with the SDPI Whole Slide Imaging Series.
+
+| | spo:Pathology Image Digitization | sdpi:Whole Slide Imaging Series |
+|---|---|---|
+| parent | SPO Concept | SPHN Imaging Series |
+| what it is | the act of digitizing a slide, with its files | one DICOM series of a slide scan |
+| link to the slide | `sample` 1:1, directly to the Sample | `hasSlide` → Histology Slide → `hasSample` → Tissue Section |
+| images | `data file` 1:n (EDAM image formats) | Whole Slide Imaging Frame per pyramid level, data file |
+| datetime | 1:1 | start / end datetime |
+| scanner details | none | medical device, modality SM, optical paths (illumination, lens, filter, wavelength), focus method, extended depth of field |
+| report | `report` string 0:1 | none |
+| SOP | 0:n | none |
+
+Both describe the same scan, at different levels of detail:
+
+* SPO: "this sample was scanned, here are the files", without image structure. It fits non-DICOM scanners (proprietary formats such as SVS, MRXS, NDPI).
+* SDPI: the full DICOM structure, as produced by DICOM2SPHN from VL Whole Slide Microscopy images.
+
+Recommendation:
+
+1. **Coordinate with SPO** so the same scan is not described in two unconnected ways when SPO and SDPI data are combined.
+2. **At least document the mapping**: Pathology Image Digitization `sample` = the sample on the slide of the Whole Slide Imaging Series; `datetime` = series start datetime; `data file` = the series' data files.
+3. **Longer term**, one of:
+   * SDPI links the series to a Pathology Image Digitization (event) when both exist;
+   * or SPHN takes a general "slide digitization" concept into the core, with the Whole Slide Imaging Series as the detailed DICOM description.
+4. Consider whether the SDPI series also needs a direct link to the **sample** (as SPO has), for slides without a recorded Histology Slide.
+
+
+## The pathology marker database
+
+Viktor's email proposes "a controlled IHC ontology rather than a flat marker list", with a recommended structure per marker and a core list of about 150 markers in eight groups:
+
+* A. broad lineage (AE1/AE3, CD45, SOX10, …)
+* B. carcinoma subtyping / site of origin (CK7, CK20, GATA3, TTF1, …)
+* C. neuroendocrine (INSM1, synaptophysin, …, Ki-67)
+* D. melanocytic (Melan-A, HMB45, PRAME, …)
+* E. hematolymphoid (CD20, CD3, BCL2, EBER, …)
+* F. sarcoma / mesenchymal (DOG1, STAT6, MDM2, …)
+* G. molecularly informative IHC (MMR proteins, p53, BAP1, IDH1 R132H, …)
+* H. predictive biomarkers (HER2, ER, PR, PD-L1, ALK, NTRK, …)
+
+and a chain *marker → clone → assay → specimen → tumor entity → compartment → cell population → expression → scoring system → clinical role*.
+
+### Two kinds of information
+
+Most of the proposed fields describe **the marker in general**, not a patient sample:
+
+| Field | Kind | Where |
+|---|---|---|
+| marker, target / protein | identity | patient data: Antibody / Probe **target** (UniProtKB, HGNC, Variant Descriptor) |
+| clone, platform | identity of the reagent and assay | patient data: Antibody **clone**, vendor, product code; Staining **instrument** |
+| scoring, interpretation, expression | result of one test | patient data: Molecular Test Result, Assessment |
+| compartment, cell population | where a result was measured | patient data: on the result (not modeled yet) |
+| diagnostic category, primary use, organ system, tumor entities, clinical relevance, evidence level | **knowledge about the marker** | **marker database** |
+| typical scoring system, interpretation categories | knowledge | marker database (which scoring applies to which marker) |
+
+So the marker database is **not part of the SPHN schema**. It is a reference resource next to it, like a terminology. Patient data refers to markers only by their codes; the database adds the knowledge.
+
+### What should be in it
+
+One entry per marker (target), with:
+
+| Column | Example (MLH1) | Notes |
+|---|---|---|
+| marker name | MLH1 | the name pathologists use |
+| synonyms | MutL homolog 1 | for search and text mining |
+| target type | protein | protein, gene, variant, RNA, histone modification |
+| target code | UniProtKB P40692 | the key used in patient data |
+| gene | HGNC:7127 (MLH1) | always, also for protein targets |
+| variant | Variant Descriptor, if mutation-specific | e.g. BRAF V600E, IDH1 R132H |
+| group | G. molecularly informative IHC | Viktor's groups A–H; a marker can be in several groups |
+| diagnostic category | DNA mismatch repair | |
+| primary use | predictive / diagnostic | diagnostic, predictive, prognostic, research |
+| organ systems | GI, endometrium | |
+| tumor entities | colorectal carcinoma, endometrial carcinoma | ideally coded (ICD-O-3, OncoTree, which SPHN Oncology Diagnosis uses) |
+| scoring system | retained vs lost | links to the result codes (Present / Absent) |
+| interpretation categories | retained / loss / equivocal | |
+| compartment | tumor | tumor, immune, stromal |
+| clinical relevance | MSI / MMRd, immunotherapy | |
+| evidence level | guideline-established | guideline-established, established, exploratory |
+| assay types | IHC | IHC, IF, ISH, … |
+
+And a second table **per reagent** (clone):
+
+| Column | Example |
+|---|---|
+| target code | UniProtKB P40692 |
+| clone | ES05 |
+| clonality | monoclonal |
+| host | mouse |
+| vendor, catalog number, RRID | from the vendor datasheet and the Antibody Registry |
+| platforms | Ventana, Leica, Dako |
+| companion diagnostic | yes / no, for which therapy (e.g. PD-L1 22C3) |
+
+The marker HER2 shows why both tables are needed: the marker entry says "predictive, breast and gastric cancer, score 0–3+"; the reagent entries list the clones (e.g. 4B5) and their approved use.
+
+### How to create it
+
+1. **Start from Viktor's list** (groups A–H): one row per marker.
+2. **Map every marker to codes:** HGNC symbol and ID for the gene, UniProtKB accession for the protein (human, reviewed entries), Variant Descriptor for mutation-specific antibodies. Check CD names and synonyms carefully (e.g. CD56 = NCAM1, Ki-67 = MKI67, EMA = MUC1).
+3. **Add the knowledge columns** with a pathologist; mark the evidence level and the source (guideline, literature).
+4. **Add reagents** from the clones used in the participating labs, with vendor datasheets and RRIDs.
+5. **Choose a format:**
+   * a CSV / spreadsheet for editing by pathologists;
+   * converted to **SKOS** (RDF) for use with the SPHN RDF data: each marker a `skos:Concept`, the groups as `skos:Collection` or a `skos:broader` hierarchy, and the target code as a mapping (`skos:exactMatch` to the UniProt or HGNC IRI).
+6. **Version it** (date or release number) and keep it in a repository, with a change log. Patient data does not depend on its version, because it only uses the external codes.
+
+### How to use it
+
+* **Queries:** "all IHC results for markers of group G" = join the Molecular Test target (UniProt / HGNC code) with the database. The patient data does not need to store the group.
+* **Panel definitions:** a diagnostic panel (e.g. the MMR panel MLH1, PMS2, MSH2, MSH6) is a list in the database; a Marker Panel in the data can refer to it by identifier.
+* **Data entry and validation:** pick lists for marker and clone in a lab system; checks that a result code fits the marker's scoring system.
+* **Interpretation:** show the clinical relevance and evidence level next to a result.
+* **Text mining** of pathology reports: the synonyms map free-text marker names to codes.
+* **Analysis:** group results by clinical role (predictive vs diagnostic) or organ system.
+
+### Who maintains it
+
+The database is a project resource (SDPI or a pathology working group), not an SPHN release. If it becomes generally useful, it could be offered to SPHN or SPO as a shared terminology, like the value sets SPHN distributes for other areas.
+
+
+## Comparison with HL7 FHIR
+
+**Yes, it is worth comparing with FHIR**, as a check and not as the design driver. SPHN is the target model here, but data will be exchanged with systems that speak FHIR, and a model that maps cleanly to FHIR is easier to fill and to export. This comparison is from the FHIR R4 and R5 core resources; check the details against the current specification and against pathology implementation guides (e.g. the IHE PaLM Anatomic Pathology Structured Report, which has a FHIR profile set) before relying on it.
+
+| SDPI / SPHN | FHIR | Notes |
+|---|---|---|
+| Tissue Block, Tissue Section (Sample) | `Specimen`; `Specimen.parent` for section → block | direct |
+| Histology Slide | `Specimen.container` (R4) or a `Device` (R5 `Specimen.container.device`) | container type 433466003 Microscope slide |
+| Staining | `Specimen.processing`: `procedure` (R4) / `method` (R5) = the staining code; `additive` = the reagents; `time[x]` | direct; the same SNOMED CT procedure codes |
+| Staining predecessor (sequential staining) | order of the `Specimen.processing` entries and their times | no explicit link |
+| Antibody | no dedicated resource: `Substance` (code, identifier for catalog number) as `processing.additive`, or `Device` for an IVD reagent | **gap**: clone, clonality, host and target need extensions |
+| Probe | as Antibody | same gap |
+| Marker Panel | several `additive` entries, or a `Substance` with ingredients (R5) | no direct equivalent |
+| Fluorophore / chromogen | `Substance` as an additive | |
+| Whole Slide Imaging Series | `ImagingStudy.series` with modality SM; `ImagingStudy.series.specimen` → the Specimen | direct |
+| Molecular Test + Result | `Observation`: `code` (LOINC), `value[x]` (Quantity or CodeableConcept), `specimen`, `method`, `interpretation`, `component` for several values | direct; the target can be expressed by the LOINC code or an extension |
+| Assessment (Allred, CPS, …) | `Observation` with the score as value, `derivedFrom` the readouts | direct |
+| results of one case together | `DiagnosticReport` | SPHN has no report concept for this |
+| genomic variants | the HL7 Genomics Reporting implementation guide | as SPHN Variant Descriptor |
+
+Conclusions:
+
+* **The process and result parts map well**: Specimen, Specimen.processing, Observation and ImagingStudy cover Staining, the results and the image, with the same SNOMED CT and LOINC codes. Keeping SNOMED CT codes (and not only free text) pays off here, as for the focus method and the primary container.
+* **The reagent part is where SDPI is richer than FHIR core**: FHIR has no antibody or probe resource, so clone, clonality and target need extensions or a profile. This is a further reason to keep these properties well-defined in SPHN.
+* **A FHIR mapping table** (SDPI property → FHIR element) would be a useful addition once the model is stable, and a basis for an export.
+
+
+## DICOM
+
+The DICOM Specimen module of a whole-slide image describes the preparation of each specimen on the slide in the **Specimen Preparation Sequence** (0040,0610), as coded steps (sampling, processing, embedding, fixation, staining) with the substances used. This fits the model:
+
+* each specimen in the Specimen Description Sequence → a Tissue Section (Sample);
+* each staining step → an `sdpi:Staining` with that section as `input`, and the stain substances as code, Antibody or Probe;
+* the steps' order → `predecessor`.
+
+How much of this real scanners and LIS systems fill in is unknown; the project has no whole-slide test data yet. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md) for the other WSI attributes.
+
+
+## Open points
+
+| # | Point | With |
+|---|---|---|
+| 1 | Request a SNOMED CT procedure code for CISH | SNOMED International (via the Swiss NRC) |
+| 2 | Value set for the Probe type code (break-apart, dual fusion, enumeration) | SDPI |
+| 3 | Molecular Test / Molecular Test Result: copy into SDPI, use SPHN Lab Test, or wait for SPHN | SDPI, SPHN |
+| 4 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test and Staining in the SPHN core | SPHN FAIR data team |
+| 5 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
+| 6 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
+| 7 | Fluorophore / chromogen and the link to the Optical Path | SDPI |
+| 8 | Compartment and cell population on results | SDPI |
+| 9 | Build the first version of the marker database from Viktor's list | SDPI, pathologists |
+| 10 | FHIR mapping table once the model is stable | SDPI |
+| 11 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
+
+
+## See also
+
+* [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md): the DICOM whole-slide image and its mapping to SPHN and SDPI
+* [Sample-Processing.md](Sample-Processing.md): SPHN Sample Processing, predecessors and their implementation in DICOM2SPHN
+* SPO dataset 2026.1: [SPO-2026-1-dataset.xlsx](https://git.dcc.sib.swiss/project-space/spo/rdf-schema/-/blob/main/version-2-release-2026-1/dataset/SPO-2026-1-dataset.xlsx?ref_type=heads), schema documentation [biomedit.ch/rdf/sphn-schema/spo](https://www.biomedit.ch/rdf/sphn-schema/spo)
+* SPHN documentation for project-specific schemas: [sphn-semantic-framework.readthedocs.io](https://sphn-semantic-framework.readthedocs.io/en/latest/user_guide/project_schema_generation.html)
+* `SPHN_primary_container_value_set_request.md` (in the SPHN 2027.1 pre-release dataset folder): the request to SPHN for the primary container and fixation type value sets
