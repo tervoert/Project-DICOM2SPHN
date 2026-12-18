@@ -210,19 +210,47 @@ Use a Marker Panel for multiplex immunofluorescence and imaging mass cytometry p
 
 ## Probe
 
-`sdpi:Probe` is new in SDPI. It is the in situ hybridization counterpart of the Antibody and is built the same way, so that both can be used and queried alike.
+`sdpi:Probe` is new in SDPI. It is the in situ hybridization counterpart of the Antibody and is built the same way, so that both can be used and queried alike. The only difference is the type: a qualitative value set instead of a type code (see [The probe type](#the-probe-type)).
 
 Meaning binding: 257435004 |Gene probe (physical object)|. This is the only SNOMED CT concept for this kind of probe in the CH release; the other "probe" concepts are surgical and measuring devices.
 
 | Property | Type | Card. | Value set / notes |
 |---|---|---|---|
-| type code | Code | 0:1 | e.g. break-apart, dual fusion or enumeration (centromeric) probe. **Value set to be defined.** |
+| type | qualitative | 0:1 | Break Apart; Single Fusion; Dual Fusion; Extra Signal; Enumeration; Locus Specific; Whole Chromosome Paint; Telomeric |
 | product code | Code | 0:1 | commercial product |
 | sdpi:vendor name | string | 0:1 | same property as on Antibody |
 | identifier | string | 0:1 | vendor catalog number |
 | sdpi:target | Gene; Variant Descriptor | 1:n | same property as on Antibody |
 
 The target is 1:n because a dual fusion probe targets two genes (e.g. BCR and ABL1). Viral targets such as EBER (EBV-encoded RNA) are a Gene with the organism Epstein-Barr virus; the SPHN Gene already has an `organism`.
+
+### The probe type
+
+The type says how the probe is designed, and therefore what its signals mean:
+
+| Value | Meaning | Examples |
+|---|---|---|
+| Break Apart | two differently labeled probes on both sides of a breakpoint in one gene; split signals show a rearrangement with any partner | ALK, ROS1, MYC, BCL2 |
+| Single Fusion | one probe per partner gene; a fused signal shows a specific translocation | |
+| Dual Fusion | probes spanning the breakpoints of both partner genes; two fused signals show a reciprocal translocation | BCR::ABL1, PML::RARA, IGH::CCND1 |
+| Extra Signal | like dual fusion, but one probe is larger, so an extra small signal marks the translocation | BCR::ABL1 ES |
+| Enumeration | centromeric (CEP) probe for counting the copies of a chromosome, often as reference for a locus specific probe | CEP17 with HER2 |
+| Locus Specific | probe for one gene or region, for counting its copies (amplification, deletion) | ERBB2 (HER2), MDM2, CDKN2A |
+| Whole Chromosome Paint | pool of probes along a whole chromosome | |
+| Telomeric | probe for a telomeric or subtelomeric region | |
+
+**Why a qualitative value set and not a type code.** No terminology has generic concepts for probe types:
+
+* SNOMED CT (CH 2025-12-07): 257435004 |Gene probe| has no descendants. There is only the technique 702674005 |Nucleic acid hybridization probe technique (qualifier value)|.
+* NCIT (26.11e): only gene-specific products under C451 |DNA Probes|, such as C120389 *RARA Dual Color Break-Apart Rearrangement Probe*, C120388 *PML/RARa Dual Fusion Probe* and C121976 *CEP 7 Probe*. They mix the design with the target, which SDPI already records in `target`, and the list will never be complete. Chromosome painting (C18154) exists only as a procedure.
+
+So the type uses the SPHN property `hasType` with a qualitative value set, as SDPI already does for the Optical Filter type. If SNOMED CT or NCIT add generic probe types later, the type can be replaced by a `type code`.
+
+**How to use it:**
+
+* **One Probe is one probe set as sold.** A dual fusion kit is one Probe with the type *Dual Fusion*, two targets and one product code.
+* **A locus specific probe with a centromeric control** (e.g. HER2 with CEP17) is two Probes, *Locus Specific* (target ERBB2) and *Enumeration* (chromosome 17), when they are recorded separately. When the lab records the kit as one product, it is one Probe with the type of its main design, here *Locus Specific*, and both targets.
+* **The number of colors** (dual color, tri-color) is not part of the type. It is a property of the labels, see [Fluorophore and chromogen](#fluorophore-and-chromogen).
 
 
 ## Fluorophore and chromogen
@@ -377,7 +405,7 @@ Migration when SPHN adds them:
 2. SPO does the same for its concepts.
 3. Data converted with the SDPI or SPO concepts can be mapped one-to-one, because the properties are the same.
 
-This request can be sent together with the other SDPI requests to SPHN (the primary container and fixation type value sets, and the units `{propcounts}` and `{propcounts}/s`), and with the question to SPHN whether a project can reuse concepts of another project.
+The other SDPI requests have already been sent to SPHN: the primary container and fixation type value sets, and the units `{propcounts}` and `{propcounts}/s`. This request can be sent together with the question to SPHN whether a project can reuse concepts of another project.
 
 
 ## Pathology Image Digitization (SPO) vs Whole Slide Imaging Series (SDPI)
@@ -546,7 +574,7 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 | # | Point | With |
 |---|---|---|
 | 1 | Request a SNOMED CT procedure code for CISH | SNOMED International (via the Swiss NRC) |
-| 2 | Value set for the Probe type code (break-apart, dual fusion, enumeration) | SDPI |
+| 2 | Request generic probe-type concepts (break apart, dual fusion, enumeration, …), so the qualitative Probe type can become a type code | SNOMED International, NCI EVS |
 | 3 | Molecular Test / Molecular Test Result: copy into SDPI, use SPHN Lab Test, or wait for SPHN | SDPI, SPHN |
 | 4 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test and Staining in the SPHN core | SPHN FAIR data team |
 | 5 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
@@ -564,4 +592,3 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 * [Sample-Processing.md](Sample-Processing.md): SPHN Sample Processing, predecessors and their implementation in DICOM2SPHN
 * SPO dataset 2026.1: [SPO-2026-1-dataset.xlsx](https://git.dcc.sib.swiss/project-space/spo/rdf-schema/-/blob/main/version-2-release-2026-1/dataset/SPO-2026-1-dataset.xlsx?ref_type=heads), schema documentation [biomedit.ch/rdf/sphn-schema/spo](https://www.biomedit.ch/rdf/sphn-schema/spo)
 * SPHN documentation for project-specific schemas: [sphn-semantic-framework.readthedocs.io](https://sphn-semantic-framework.readthedocs.io/en/latest/user_guide/project_schema_generation.html)
-* `SPHN_primary_container_value_set_request.md` (in the SPHN 2027.1 pre-release dataset folder): the request to SPHN for the primary container and fixation type value sets
