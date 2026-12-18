@@ -19,27 +19,64 @@ The predecessors and the samples describe two different things:
 * `has_input_list` and `has_output_list` say **which samples** a step uses and makes.
 * `has_predecessor_list` says **which steps came before**. The order of the steps is stated explicitly. It does not have to be derived from the samples, and it also holds when a step has no sample of its own in the data.
 
-An example from pathology, the preparation of a slide for whole-slide imaging:
+An example from pathology, the SDPI preparation of slides for whole-slide imaging (see [Staining-and-Markers.md](Staining-and-Markers.md)). A tissue sample is fixed and embedded into a Tissue Block, two Tissue Sections are cut from the block, and each section gets its own staining: H&E on the first, an immunohistochemistry (IHC) for the estrogen receptor on the second. Each section lies on a Histology Slide, which is scanned into a Whole Slide Imaging Series.
 
 ```
- tissue ──► [fixation and embedding] ──► FFPE block ──► [sectioning] ──► section ──► [staining] ──► stained slide
-                      ▲                                       │                            │
-                      └──────────── hasPredecessor ───────────┘                            │
-                                                              ▲                            │
-                                                              └─────── hasPredecessor ─────┘
+ tissue ──► [fixation and embedding] ──► Tissue Block ──► [sectioning] ──┬──► Tissue Section 1 ──► [Staining H&E]
+                                                                         └──► Tissue Section 2 ──► [Staining ER IHC]
+
+ hasPredecessor:  [sectioning]      ──► [fixation and embedding]
+                  [Staining H&E]    ──► [sectioning]
+                  [Staining ER IHC] ──► [sectioning]
+
+ Whole Slide Imaging Series ── hasSlide ──► Histology Slide ── hasSample ──► Tissue Section 1   (the same for section 2)
 ```
+
+The steps and samples in the SDPI model:
+
+| Step | SDPI / SPHN concept | Input | Output | Predecessor | Code |
+|---|---|---|---|---|---|
+| fixation and embedding | SPHN Sample Processing | tissue (SPHN Sample, 119376003 \|Tissue specimen\|, fixation type *Neutral Buffered Formalin*) | Tissue Block | – | – |
+| sectioning | SPHN Sample Processing | Tissue Block | Tissue Section 1 and 2 | fixation and embedding | – |
+| H&E | SDPI Staining | Tissue Section 1 | – | sectioning | 104210008 \|Hematoxylin and eosin stain method\| |
+| ER IHC | SDPI Staining, with an Antibody (target ER, clone SP1) | Tissue Section 2 | – | sectioning | 13269000 \|Immunocytochemical stain\| |
+
+Some points of the SDPI model show here:
+
+* **A Staining has no output.** The stained section is the same physical section as the input, so the output stays empty (see [Staining-and-Markers.md](Staining-and-Markers.md#staining)).
+* **The slide is not a sample.** The Histology Slide is reached through the section (`hasSample`), and the Whole Slide Imaging Series points to the slide (`hasSlide`). No processing step has the slide as input or output.
+* **Two steps share a predecessor.** Both stainings have the sectioning as predecessor; the chain is a tree, not a single line.
+
+The package has no Python classes for the SDPI concepts yet. Until they exist, the Tissue Block and Tissue Sections are written as an `SPHNSample` with the SNOMED CT material type of the SDPI meaning binding, and the stainings as an `SPHNSampleProcessing` with the staining code. The antibody, the slide and the series are left out:
 
 ```python
+def snomed(identifier, name):
+    return SPHNCode(sphn_schema=schema, has_coding_system_and_version="SNOMED", has_identifier=identifier, has_name=name)
+
+def sample(material_code, collected):
+    return SPHNSample(sphn_schema=schema, has_subject_pseudo_identifier=subject, has_source_system_list=[source_system],
+                      has_collection_datetime=collected, has_material_type_code_list=[material_code],
+                      has_fixation_type="NeutralBufferedFormalin")
+
+tissue    = sample(snomed("119376003", "Tissue specimen (specimen)"), collected)
+block     = sample(snomed("1201985008", "Tissue block specimen (specimen)"), collected)     # SDPI Tissue Block
+section_1 = sample(snomed("430856003", "Tissue section (specimen)"), collected)            # SDPI Tissue Section
+section_2 = sample(snomed("430856003", "Tissue section (specimen)"), collected)            # SDPI Tissue Section
+
 embedding = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[source_system],
                                  has_input_list=[tissue], has_output_list=[block])
 
 sectioning = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[source_system],
-                                  has_input_list=[block], has_output_list=[section],
+                                  has_input_list=[block], has_output_list=[section_1, section_2],
                                   has_predecessor_list=[embedding])
 
-staining = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[source_system],
-                                has_input_list=[section], has_output_list=[slide],
-                                has_predecessor_list=[sectioning])
+he_staining = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[source_system],         # SDPI Staining
+                                   has_code=snomed("104210008", "Hematoxylin and eosin stain method (procedure)"),
+                                   has_input_list=[section_1], has_predecessor_list=[sectioning])
+
+ihc_staining = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[source_system],        # SDPI Staining
+                                    has_code=snomed("13269000", "Immunocytochemical stain (procedure)"),
+                                    has_input_list=[section_2], has_predecessor_list=[sectioning])
 ```
 
 A predecessor must be created before the step that refers to it, so the chain is built from the first step to the last.
@@ -61,23 +98,30 @@ A SampleProcessing is a core concept: it is written once to the `content` list `
 "sphn:SampleProcessing": [
   {
     "id": "c0d1...",
-    "sphn:hasInput":       [{"id": "<section>"}],
-    "sphn:hasOutput":      [{"id": "<slide>"}],
+    "sphn:hasCode":        {"id": "<104210008>"},
+    "sphn:hasInput":       [{"id": "<section 1>"}],
     "sphn:hasPredecessor": [{"id": "9a7e..."}],
     "sphn:hasSourceSystem": [{"id": "..."}]
   },
   {
     "id": "9a7e...",
     "sphn:hasInput":       [{"id": "<block>"}],
-    "sphn:hasOutput":      [{"id": "<section>"}],
+    "sphn:hasOutput":      [{"id": "<section 1>"}, {"id": "<section 2>"}],
     "sphn:hasPredecessor": [{"id": "5f42..."}],
+    "sphn:hasSourceSystem": [{"id": "..."}]
+  },
+  {
+    "id": "e3b8...",
+    "sphn:hasCode":        {"id": "<13269000>"},
+    "sphn:hasInput":       [{"id": "<section 2>"}],
+    "sphn:hasPredecessor": [{"id": "9a7e..."}],
     "sphn:hasSourceSystem": [{"id": "..."}]
   },
   ...
 ]
 ```
 
-Writing the last step (`staining.get_json_dict(content)`) is enough: it writes its predecessors, they write theirs, and the samples are written to `sphn:Sample` on the way.
+The sectioning (`9a7e...`) is written once, although both stainings refer to it. Writing the two stainings (`he_staining.get_json_dict(content)` and `ihc_staining.get_json_dict(content)`) is enough: each writes its predecessors, they write theirs, and the samples are written to `sphn:Sample` on the way. A step that is already in the `content` is not written again.
 
 ## The self reference
 
