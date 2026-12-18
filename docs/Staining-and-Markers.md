@@ -65,7 +65,7 @@ The answer in short:
                               │   Staining   │──────────────────────────────► Staining
                               │ (Sample      │
                               │  Processing) │── hasCode ─► 104210008 |Hematoxylin and eosin stain method| ...
-                              └──┬────┬────┬─┘── hasInstrument ─► Lab Analyzer (slide stainer)
+                              └──┬────┬────┬─┘── hasMedicalDevice ─► Medical Device (slide stainer)
                  hasAntibody     │    │    │  hasProbe
                    ┌─────────────┘    │    └──────────────┐
                    ▼                  ▼ hasMarkerPanel    ▼
@@ -91,7 +91,7 @@ The answer in short:
 A typical immunohistochemistry case in this model:
 
 1. A **Tissue Section** is cut from a **Tissue Block** and placed on a **Histology Slide**.
-2. A **Staining** has the section as input, the code 13269000 |Immunocytochemical stain (procedure)|, an **Antibody** (target ER protein, clone SP1, vendor, catalog number) and the slide stainer as instrument.
+2. A **Staining** has the section as input, the code 13269000 |Immunocytochemical stain (procedure)|, an **Antibody** (target ER protein, clone SP1, vendor, catalog number) and the slide stainer as medical device.
 3. The slide is scanned: a **Whole Slide Imaging Series** with `hasSlide` → the Histology Slide.
 4. The pathologist reads the slide: a **Lab Test Event** on the section with a **Molecular Test** (LOINC code for ER by immune stain, target ER), and a **Molecular Test Result** with quantity 90 % and code Strong.
 
@@ -112,7 +112,7 @@ A typical immunohistochemistry case in this model:
 | sdpi:antibody | sdpi:Antibody | 0:n | IHC and IF |
 | sdpi:marker panel | sdpi:Marker Panel | 0:1 | multiplex staining with a defined panel |
 | sdpi:probe | sdpi:Probe | 0:n | FISH and CISH |
-| instrument | Lab Analyzer | 0:1 | e.g. an automated slide stainer (Ventana, Leica, Dako) |
+| medical device (staining instrument) | Medical Device, without Access Device, Implant, Imaging Device and Lab Analyzer | 0:1 | e.g. an automated slide stainer (Ventana, Leica, Dako) |
 
 ### How to use it
 
@@ -128,6 +128,15 @@ A typical immunohistochemistry case in this model:
 * It is the SPHN concept for "a process that prepares a sample for a subsequent process". Staining prepares a section for microscopy and imaging.
 * It already has input, output, predecessor, SOP, start datetime and quality control metric.
 * SPHN has the same pattern for sequencing: Library Preparation is a Sample Processing, and Sequencing Assay has a `predecessor`. In SPO, the Imaging Mass Cytometry Assay also has a Sample Processing as `predecessor`.
+
+### Why a Medical Device for the stainer
+
+The automated slide stainer is linked with the SPHN property `hasMedicalDevice` to a **Medical Device**, contextualized as *staining instrument*.
+
+* **Not a Lab Analyzer.** SPHN uses `hasInstrument` → Lab Analyzer on Lab Test for the analyzer that *assesses* a sample: description "laboratory analyzer used to assess medical laboratory samples", meaning binding 30234008 |Medical laboratory analyzer|. A slide stainer *prepares* a sample and is a different kind of machine. In SNOMED CT, 702231001 |Microscope slide stainer| is not under 30234008 but under 705215000 |Laboratory instruments and equipment|. Lab Analyzer is therefore excluded from the range.
+* **No new class or property.** A separate SDPI *Lab Instrument* class with its own property was considered. It would have the same properties as Medical Device (type code, product code, software). Medical Device is an SPHN core concept, and its description explicitly includes "instruments … in vitro diagnostics".
+* **The same pattern as SPHN.** SPHN links devices with `hasMedicalDevice` on Measurement, Sample and Oxygen Administration Event, and narrows them with excluded types on the property row.
+* **The type of the stainer** goes into the type code of the Medical Device. Its value set (descendant of 272181003 |Clinical equipment and/or device|) contains 702231001 |Microscope slide stainer (physical object)|. The vendor product goes into the product code.
 
 ### The code value set
 
@@ -423,7 +432,7 @@ Most of the proposed fields describe **the marker in general**, not a patient sa
 | Field | Kind | Where |
 |---|---|---|
 | marker, target / protein | identity | patient data: Antibody / Probe **target** (UniProtKB, HGNC, Variant Descriptor) |
-| clone, platform | identity of the reagent and assay | patient data: Antibody **clone**, vendor, product code; Staining **instrument** |
+| clone, platform | identity of the reagent and assay | patient data: Antibody **clone**, vendor, product code; Staining **medical device** |
 | scoring, interpretation, expression | result of one test | patient data: Molecular Test Result, Assessment |
 | compartment, cell population | where a result was measured | patient data: on the result (not modeled yet) |
 | diagnostic category, primary use, organ system, tumor entities, clinical relevance, evidence level | **knowledge about the marker** | **marker database** |
