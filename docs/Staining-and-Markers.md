@@ -49,8 +49,8 @@ The answer in short:
 
 1. **Staining is a Sample Processing step.** `sdpi:Staining` is a subclass of SPHN Sample Processing.
 2. **Markers and probes are not listed in the schema.** The staining links to an *Antibody* or a *Probe*, and that has a **target**: an SPHN Protein (UniProtKB), Gene (HGNC) or Variant Descriptor. These are existing code systems with all markers in them. The schema never needs a new release for a new marker.
-3. **Antibody and Marker Panel come from SPO**, which already models them. SDPI copies them as `sdpi:` concepts (see [What SDPI took from SPO](#what-sdpi-took-from-spo-and-how)). Probe is new and is built the same way as Antibody.
-4. **Results are not on the staining.** A biomarker readout (ER 90 %, HER2 2+, MLH1 lost) is a test result, recorded with a lab test concept. Named scores (Allred, H-score, CPS) are assessments.
+3. **Antibody, Marker Panel and the molecular test concepts come from SPO**, which already models them. SDPI copies them as `sdpi:` concepts (see [What SDPI took from SPO](#what-sdpi-took-from-spo-and-how)). Probe is new and is built the same way as Antibody.
+4. **Results are not on the staining.** A biomarker readout (ER 90 %, HER2 2+, MLH1 lost) is a test result, recorded with a Molecular Test and its Molecular Test Result (also copied from SPO). Named scores (Allred, H-score, CPS) are assessments.
 5. **Knowledge about markers** (diagnostic category, organ system, clinical relevance, evidence level) does not belong in patient data. It goes in a separate **pathology marker database**, keyed on the same target codes.
 
 
@@ -81,9 +81,11 @@ The answer in short:
 
  Lab Test Event ── hasSample ─► Tissue Section
         │
-        └─ lab test ─► Molecular Test (SPO) ── target ─► Protein / Gene / Variant Descriptor
+        └─ lab test ─► Molecular Test ── target ─► Protein / Gene / Variant Descriptor
                              │
                              └─ result ─► Molecular Test Result: quantity (e.g. 90 %), code (Positive, Weak, Absent, ...)
+                                                │
+                                                └─ finding ─► Variant Finding: Variant Descriptor, allele frequency
 
  Assessment (e.g. Allred score, HER2 score, PD-L1 CPS) ── result ─► Assessment Result
 ```
@@ -320,22 +322,22 @@ The marker-database proposal lists, per marker: *scoring*, *interpretation*, *co
 
 So the results go in the SPHN result concepts, with the stained sample as the link.
 
-### Biomarker readouts: SPO Molecular Test and Molecular Test Result
+### Biomarker readouts: Molecular Test and Molecular Test Result (from SPO)
 
-SPO already has concepts for this. The first proposal was the generic SPHN Lab Test / Lab Result; the SPO concepts are better because they add a **target** and a **biomarker feature code**, and their result codes already cover IHC readouts.
+SPO already has concepts for this, and SDPI copies them as `sdpi:Molecular Test`, `sdpi:Molecular Test Result` and `sdpi:Variant Finding` (see [What SDPI took from SPO](#what-sdpi-took-from-spo-and-how)). The first proposal was the generic SPHN Lab Test / Lab Result; the SPO concepts are better because they add a **target** and a **biomarker feature code**, and their result codes already cover IHC readouts.
 
-`spo:Molecular Test` is a subclass of SPHN Lab Test, "lab test for characterizing molecular features", meaning binding 396927009 |Molecular testing, diagnostic (procedure)|:
+`sdpi:Molecular Test` is a subclass of SPHN Lab Test, "lab test for characterizing molecular features", meaning binding 396927009 |Molecular testing, diagnostic (procedure)|:
 
 | Property | Type | Card. | Value set / notes |
 |---|---|---|---|
 | code (inherited) | Code | 1:1 | LOINC; if no LOINC code exists, SNOMED CT 15220000 \|Laboratory test (procedure)\| |
 | instrument, test kit (inherited) | Lab Analyzer | 0:1 | |
 | description | string | 0:1 | |
-| spo:biomarker feature code | Code | | NCIT: descendant of C16342 \|Biomarker\|, C48189 \|Genomic Instability\|, C136712 \|Mismatch Repair Deficiency\|, C17248 \|Genetic Variation\|; SNOMED CT: descendant of 259672007 \|Biochemical tumor marker (substance)\| |
-| spo:target | Gene; Variant Descriptor; Protein | 0:1 | one Molecular Test per target |
-| result (inherited) | spo:Molecular Test Result | 1:n | |
+| sdpi:biomarker feature code | Code | 0:1 | NCIT: descendant of C16342 \|Biomarker\|, C48189 \|Genomic Instability\|, C136712 \|Mismatch Repair Deficiency\|, C17248 \|Genetic Variation\|; SNOMED CT: descendant of 259672007 \|Biochemical tumor marker (substance)\| |
+| sdpi:target | Gene; Variant Descriptor; Protein | 0:1 | one Molecular Test per target |
+| result (inherited) | sdpi:Molecular Test Result | 1:n | |
 
-`spo:Molecular Test Result` is a subclass of SPHN Lab Result, with quantity, string value, numerical reference, `spo:finding` (Variant Finding) and a code with this value set:
+`sdpi:Molecular Test Result` is a subclass of SPHN Lab Result, with quantity, string value, numerical reference, `sdpi:finding` (Variant Finding, 0:n) and a code with this value set:
 
 * SNOMED CT: 75540009 High, 62482003 Low, 82334004 Indeterminate, 260385009 Negative, 10828004 Positive, 42425007 Equivocal, 52101004 Present, 2667000 Absent, 11896004 Intermediate, 260408008 Weakly positive, 419984006 Inconclusive, 260407003 Weak, 1255665007 Moderate, 260404005 Strong;
 * NCIT: C177696 Wildtype Finding, C44281 Failed, C48661 Not Identified.
@@ -354,7 +356,20 @@ LOINC has many tissue immunostain tests named "… Ag [Presence] in Tissue by Im
 
 The **Lab Test Event** (SPHN) holds the test(s) and points to the sample: the stained Tissue Section. That is the link between the result and the staining.
 
-**Not yet decided:** Molecular Test and Molecular Test Result were *not* copied into SDPI. Options: copy them as `sdpi:` concepts like Antibody, use the SPHN Lab Test / Lab Result until SPHN takes them over, or include them in the [request to SPHN](#sphn-should-add-these-spo-concepts-to-its-core).
+Unlike SPO, the `sdpi:Molecular Test` concept row has no cardinalities to Administrative Case, Subject Pseudo Identifier and Source System. This follows SPHN Lab Test, which has none either: a test is reached through its Lab Test Event. No separate event concept is needed, because the generic SPHN Lab Test Event excludes only the microbiology lab tests, so it accepts a Molecular Test.
+
+#### Variant Finding
+
+`sdpi:Variant Finding` (meaning binding 64195000 |Genetic variation (finding)|) is a variant that a molecular test found and reports with its result:
+
+| Property | Type | Card. | Notes |
+|---|---|---|---|
+| sdpi:variant | Variant Descriptor | 1:1 | the variant, e.g. KRAS c.35G>A p.(Gly12Asp) |
+| sdpi:allele frequency | Quantity (%) | 0:1 | the variant allele fraction (VAF) in the tested sample, not the population allele frequency |
+
+Example: a KRAS test by PCR finds G12D at 35 %. That is a Molecular Test with target KRAS, and a Molecular Test Result with code 52101004 Present and a Variant Finding (G12D, 35 %).
+
+Variants called from **sequencing data** do not use Variant Finding: they use the SPHN concepts Variant Descriptor and Genomic Variation (see [Molecular pathology linkage](#molecular-pathology-linkage)). The additional information of the Variant Finding row says this.
 
 ### Scores: SPHN Assessment
 
@@ -371,7 +386,7 @@ The marker-database proposal also asks whether molecular data and its link to th
 
 | Need | SPHN concept |
 |---|---|
-| KRAS, NRAS, BRAF variants | Genomic Variation, Variant Descriptor (with Gene); SPO Variant Finding |
+| KRAS, NRAS, BRAF variants | Genomic Variation, Variant Descriptor (with Gene) for sequencing; sdpi:Variant Finding for a variant reported by a molecular test |
 | copy number | Copy Number Variation |
 | NGS, RNA sequencing, DNA methylation | Sequencing Assay; its code (EFO / OBI) says which kind |
 | link to the molecular specimen | Sequencing Assay `sample`; Sample Processing input → output (e.g. block → DNA extract); Sample `shared identifier` |
@@ -391,11 +406,14 @@ Flags such as "molecular data available" or "NGS data available" are **not neede
 | sdpi:hasTarget | spo:hasTarget | also used on Probe |
 | sdpi:hasVendorName | spo:hasVendorName | also used on Probe |
 | sdpi:hasReactiveOrganism, sdpi:hasClonalityCode, sdpi:hasLotNumber | spo: properties of the same name | none |
+| sdpi:Molecular Test, sdpi:Molecular Test Result (concepts and all properties) | spo:Molecular Test, spo:Molecular Test Result | no cardinalities to case, subject and source system on Molecular Test (as SPHN Lab Test) |
+| sdpi:Variant Finding (concept and all properties) | spo:Variant Finding | note on when to use it (not for sequencing data) |
+| sdpi:hasBiomarkerFeatureCode, sdpi:hasFinding, sdpi:hasVariant, sdpi:hasAlleleFrequency | spo: properties of the same name | none |
 | sdpi:Probe | modeled after spo:Antibody | new concept |
 
 How the source is marked: every row of a copied concept has in **additional information** "source: SPO 2026.1, spo:… (full SPO IRI)". The concept rows add "to be replaced by an SPHN concept if … is added to the SPHN core".
 
-IRIs: SPO's own properties became `sdpi:` IRIs (`https://biomedit.ch/rdf/sphn-schema/sdpi/2027/2#hasTarget`, …). SPHN properties (type code, product code, identifier, organism, code) keep their SPHN IRIs.
+IRIs: SPO's own properties became `sdpi:` IRIs (`https://biomedit.ch/rdf/sphn-schema/sdpi/2027/2#hasTarget`, …). SPHN properties (type code, product code, identifier, organism, code, description, quantity, result, …) keep their SPHN IRIs, with the SPHN 2027.1 version instead of SPO's 2026.1.
 
 ### Why copies and not the SPO concepts themselves
 
@@ -414,8 +432,8 @@ In SPO, **every row of a concept has the release of the concept**, including reu
 
 Antibody, Marker Panel and Probe are **not oncology-specific**. Antibodies are used in pathology, immunology, hematology, research assays and flow cytometry; probes in cytogenetics and infectious disease. Molecular Test and Molecular Test Result are general biomarker concepts. Today:
 
-* SPO defines Antibody, Marker Panel, Molecular Test and Molecular Test Result;
-* SDPI copies Antibody and Marker Panel, and defines Probe;
+* SPO defines Antibody, Marker Panel, Molecular Test, Molecular Test Result and Variant Finding;
+* SDPI copies all five, and defines Probe;
 * a third project needing antibodies would make a third copy.
 
 The SPHN documentation names the route for this: send a change request to the SPHN FAIR data team; "SPHN can coordinate an extension to the SPHN Dataset if needed".
@@ -427,7 +445,7 @@ What to request:
 | Antibody, including **clone** | reagent of IHC, IF, flow cytometry, imaging mass cytometry; the clone is needed for companion diagnostics |
 | Marker Panel | multiplex panels in pathology and research |
 | Probe | the ISH counterpart of Antibody; FISH is also used in cytogenetics |
-| Molecular Test, Molecular Test Result (or the target and biomarker feature code on SPHN Lab Test) | biomarker results in every disease area |
+| Molecular Test, Molecular Test Result, Variant Finding (or the target and biomarker feature code on SPHN Lab Test) | biomarker results in every disease area |
 | Staining (as a Sample Processing) | general laboratory process; SPHN already has a staining method code in microbiology |
 
 Migration when SPHN adds them:
@@ -606,8 +624,8 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 |---|---|---|
 | 1 | Request a SNOMED CT procedure code for CISH | SNOMED International (via the Swiss NRC) |
 | 2 | Request generic probe-type concepts (break apart, dual fusion, enumeration, …), so the qualitative Probe type can become a type code | SNOMED International, NCI EVS |
-| 3 | Molecular Test / Molecular Test Result: copy into SDPI, use SPHN Lab Test, or wait for SPHN | SDPI, SPHN |
-| 4 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test and Staining in the SPHN core | SPHN FAIR data team |
+| 3 | ~~Molecular Test / Molecular Test Result: copy into SDPI, use SPHN Lab Test, or wait for SPHN~~ Decided: copied into SDPI, together with Variant Finding | done |
+| 4 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test (with Result and Variant Finding) and Staining in the SPHN core | SPHN FAIR data team |
 | 5 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
 | 6 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
 | 7 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
