@@ -276,7 +276,38 @@ Options:
 | B. a small "staining reagent use" concept on the Staining: antibody or probe + label code + channel | the staining step | correct for indirect detection and multiplex | one more concept |
 | C. link from SDPI Optical Path to the target, antibody or label | the image | answers "what is in this channel" directly | the image then depends on the staining model |
 
-A combination of B and C fits best: the staining says which label belongs to which antibody, and the Optical Path refers to the label (or the antibody) it shows. The value set for the label code still has to be chosen (SNOMED CT substances, NCIT, or a DICOM context group); check the codes in the CH release before using them.
+A combination of B and C fits best: the staining says which label belongs to which antibody, and the Optical Path refers to the label (or the antibody) it shows. The value set for the label code still has to be chosen. As shown below, neither DICOM nor SNOMED CT has a usable list.
+
+### What DICOM has
+
+Checked in the current DICOM edition (PS3.3, PS3.16):
+
+* **The stain is one row.** TID 8003 "Specimen Staining" has a single row: *Using substance* (424361007 SCT). Its value is a code from CID 8112 "Specimen Stain" or free text. It has no separate rows for chromogen, fluorophore, antibody or detection system. TID 8001 "Specimen Preparation" includes TID 8003 when the processing type is 127790008 Staining.
+* **CID 8112 "Specimen Stain"** (extensible, about 250 SNOMED CT substances) is almost all classic histology stains. It has:
+  * generic fluorescence entries: 35352008 fluorescent stain, 255800009 immunofluorescent stain, 85596006 fluorescein stain, plus rhodamine, acridine orange, auramine and thioflavine stains;
+  * chromogen-like enzyme-substrate stains: 40718007 Fast red B salt, 76633005 Fast red TR salt, 47486002 Fast red ITR, the Fast blue salts, 406974003 peroxidase stain and 406971006 alkaline phosphatase stain.
+* **Missing from CID 8112:** DAB, AEC, DAPI, Hoechst, FITC, Alexa Fluor and Cy3/Cy5.
+* **CID 4412 "Specimen Stain for Confocal Microscopy"** (10 codes) is only for skin confocal microscopy (TID 8301). It is not useful here.
+* **The channel is described, but not its content.** The Optical Path module (C.8.12.5) has:
+  * the illumination wavelength (0022,0055);
+  * the excitation filters (0022,0017) and emission filters (0022,0018), each with a pass-through wavelength and pass band;
+  * a Channel Description Code Sequence (0022,001A), which gives the light color sensed by each channel.
+
+  TID 8010 "Slide Imaging Parameters" adds the illumination wavelength, the spectral band (CID 8122) and the filter type (CID 8124).
+* **The missing link:** no attribute or template row ties an Optical Path to the fluorophore, antibody or target it shows. A DICOM image can say "excitation 488 nm", but not "CD8 with Alexa Fluor 488". The chain *Optical Path → fluorophore → antibody → target* therefore has to be modeled in SDPI (option C). It cannot be taken from DICOM.
+
+### What SNOMED CT has
+
+Checked in SNOMED CT CH 2025-12-07:
+
+* **Missing:** diaminobenzidine (DAB), aminoethylcarbazole (AEC), DAPI, FITC, and the Alexa and Cy dyes.
+* **Present:**
+  * the Fast red salts (above) and 78869007 Nuclear fast red stain;
+  * 34101007 Phycoerythrin;
+  * 421940009 Bisbenzimide (the Hoechst compound). It is classified under the anthelmintic substances, not under the tissue stains.
+* **Techniques only, as qualifier values:** 708069005 Chromogenic technique, 787997001 Chromogenic in situ hybridization technique and 1303773004 Fluorescence in situ hybridization technique.
+
+So a label code needs another source (for example NCIT or ChEBI), or a request to SNOMED International for the common chromogens and fluorophores. Until then, a code from CID 8112 can be used where one fits.
 
 
 ## Results and scoring: not on the staining step
@@ -579,7 +610,7 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 | 4 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test and Staining in the SPHN core | SPHN FAIR data team |
 | 5 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
 | 6 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
-| 7 | Fluorophore / chromogen and the link to the Optical Path | SDPI |
+| 7 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
 | 8 | Compartment and cell population on results | SDPI |
 | 9 | Build the first version of the marker database from Viktor's list | SDPI, pathologists |
 | 10 | FHIR mapping table once the model is stable | SDPI |
