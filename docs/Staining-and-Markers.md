@@ -88,7 +88,22 @@ The answer in short:
                                                 └─ finding ─► Variant Finding: Variant Descriptor, allele frequency
 
  Assessment (e.g. Allred score, HER2 score, PD-L1 CPS) ── result ─► Assessment Result
+
+
+ Outside the schema (no property points to it, joined on shared codes):
+
+ ┌ Pathology marker database (reference resource, like a terminology) ───────────────────────┐
+ ┆  target codes (HGNC, UniProtKB, Variant Descriptor)                                       ┆
+ ┆    of Antibody, Probe and Molecular Test ─────────────────────────► marker table          ┆
+ ┆  Antibody clone, product code, RRID ──────────────────────────────► reagent table         ┆
+ ┆  Marker Panel identifier ─────────────────────────────────────────► panel definitions     ┆
+ ┆                                                                                           ┆
+ ┆  holds per marker: group (Viktor's A–H), diagnostic category, scoring system,             ┆
+ ┆  clinical relevance, evidence level                                                       ┆
+ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
 ```
+
+See [The pathology marker database](#the-pathology-marker-database) for its tables and how to build it.
 
 A typical immunohistochemistry case in this model:
 
