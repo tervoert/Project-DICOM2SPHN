@@ -581,6 +581,25 @@ The marker HER2 shows why both tables are needed: the marker entry says "predict
    * converted to **SKOS** (RDF) for use with the SPHN RDF data: each marker a `skos:Concept`, the groups as `skos:Collection` or a `skos:broader` hierarchy, and the target code as a mapping (`skos:exactMatch` to the UniProt or HGNC IRI).
 6. **Version it** (date or release number) and keep it in a repository, with a change log. Patient data does not depend on its version, because it only uses the external codes.
 
+### Version 0.1 (draft, 2026-12-19)
+
+Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.1.xlsx`. It is kept with the SDPI documents, outside this repository, together with a CSV of the marker sheet.
+
+* **Markers:** Viktor's 103 entries, merged into 93 markers, plus CD68 from the worked example in his email: 94 markers in total, with ids `SDPI-MK-0001` and up. Each marker has:
+  * its HGNC symbol, HGNC ID, gene name and UniProtKB accession, all checked against the HGNC REST service; all 98 symbols are *Approved*;
+  * its groups A–H and the application text from the email;
+  * HGNC aliases for text mining;
+  * a mapping note.
+* **Filled from the email only:** the primary use is set to *predictive* for group H, as the email asks. All other knowledge columns are empty, for the pathologists.
+* **Other sheets:**
+  * *Groups* (A–H);
+  * *Panels*: the MMR panel, `SDPI-PN-0001`;
+  * *Reagents*: MLH1 clone ES05 and CD68 clone KP1, the two clones named in the email.
+* **Need a decision:**
+  * markers without a single gene: AE1/AE3 and OSCAR (keratin cocktails), H3K27me3 (a histone modification) and EBER (viral RNA, detected by ISH);
+  * isoform-specific markers: p40, Claudin 18.2 and FGFR2b;
+  * the mutation-specific antibodies IDH1 R132H, H3 K27M and BRAF V600E, which map to a Variant Descriptor in SDPI data.
+
 ### How to use it
 
 * **Queries:** "all IHC results for markers of group G" = join the Molecular Test target (UniProt / HGNC code) with the database. The patient data does not need to store the group.
@@ -644,7 +663,7 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 | 5 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
 | 6 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
 | 7 | Compartment and cell population on results | SDPI |
-| 8 | Build the first version of the marker database from Viktor's list | SDPI, pathologists |
+| 8 | Marker database: draft v0.1 built from Viktor's list (94 markers with HGNC and UniProtKB codes, see [Version 0.1](#version-01-draft-2026-12-19)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
 | 9 | FHIR mapping table once the model is stable | SDPI |
 | 10 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
 
