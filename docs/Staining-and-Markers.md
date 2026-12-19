@@ -624,15 +624,14 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 |---|---|---|
 | 1 | Request a SNOMED CT procedure code for CISH | SNOMED International (via the Swiss NRC) |
 | 2 | Request generic probe-type concepts (break apart, dual fusion, enumeration, …), so the qualitative Probe type can become a type code | SNOMED International, NCI EVS |
-| 3 | ~~Molecular Test / Molecular Test Result: copy into SDPI, use SPHN Lab Test, or wait for SPHN~~ Decided: copied into SDPI, together with Variant Finding | done |
-| 4 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test (with Result and Variant Finding) and Staining in the SPHN core | SPHN FAIR data team |
-| 5 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
-| 6 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
-| 7 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
-| 8 | Compartment and cell population on results | SDPI |
-| 9 | Build the first version of the marker database from Viktor's list | SDPI, pathologists |
-| 10 | FHIR mapping table once the model is stable | SDPI |
-| 11 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
+| 3 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test (with Result and Variant Finding) and Staining in the SPHN core | SPHN FAIR data team |
+| 4 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
+| 5 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
+| 6 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
+| 7 | Compartment and cell population on results | SDPI |
+| 8 | Build the first version of the marker database from Viktor's list | SDPI, pathologists |
+| 9 | FHIR mapping table once the model is stable | SDPI |
+| 10 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
 
 
 ## See also
