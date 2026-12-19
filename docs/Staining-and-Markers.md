@@ -83,7 +83,8 @@ The answer in short:
         │
         └─ lab test ─► Molecular Test ── target ─► Protein / Gene / Variant Descriptor
                              │
-                             └─ result ─► Molecular Test Result: quantity (e.g. 90 %), code (Positive, Weak, Absent, ...)
+                             └─ result ─► Molecular Test Result: quantity (e.g. 90 %), code (Positive, Weak, Absent, ...),
+                                                │            compartment (Tumor, Stroma, Immune Infiltrate), cell type (e.g. Macrophage)
                                                 │
                                                 └─ finding ─► Variant Finding: Variant Descriptor, allele frequency
 
@@ -352,7 +353,7 @@ SPO already has concepts for this, and SDPI copies them as `sdpi:Molecular Test`
 | sdpi:target | Gene; Variant Descriptor; Protein | 0:1 | one Molecular Test per target |
 | result (inherited) | sdpi:Molecular Test Result | 1:n | |
 
-`sdpi:Molecular Test Result` is a subclass of SPHN Lab Result, with quantity, string value, numerical reference, `sdpi:finding` (Variant Finding, 0:n) and a code with this value set:
+`sdpi:Molecular Test Result` is a subclass of SPHN Lab Result, with quantity, string value, numerical reference, `sdpi:finding` (Variant Finding, 0:n), `sdpi:compartment` and `sdpi:cell type code` (see [Compartment and cell population](#compartment-and-cell-population)), and a code with this value set:
 
 * SNOMED CT: 75540009 High, 62482003 Low, 82334004 Indeterminate, 260385009 Negative, 10828004 Positive, 42425007 Equivocal, 52101004 Present, 2667000 Absent, 11896004 Intermediate, 260408008 Weakly positive, 419984006 Inconclusive, 260407003 Weak, 1255665007 Moderate, 260404005 Strong;
 * NCIT: C177696 Wildtype Finding, C44281 Failed, C48661 Not Identified.
@@ -392,7 +393,21 @@ Named scoring systems are **assessments** with a defined scale, as SPHN does for
 
 ### Compartment and cell population
 
-"Compartment" (tumor, immune, stromal) and "cell population" (e.g. macrophages) describe *where* a result was measured. They belong to the result, e.g. as a body structure or cell type code on the result, not to the staining. This is not modeled yet.
+"Compartment" (tumor, immune, stromal) and "cell population" (e.g. macrophages) describe *where* a result was measured. They belong to the result, not to the staining: the same slide can give a PD-L1 result for tumor cells and one for immune cells. Neither SPHN 2027.1 nor SPO 2026.1 has a property for this, so SDPI adds two properties to `sdpi:Molecular Test Result`:
+
+| Property | Type | Card. | Value set / notes |
+|---|---|---|---|
+| sdpi:compartment | qualitative | 0:1 | Tumor; Stroma; Immune Infiltrate. One result per compartment. |
+| sdpi:cell type code | Code | 0:n | SNOMED CT, descendant of 362837007 \|Entire cell (cell)\|. Examples: 252987004 \|Tumor cell\|, 58986001 \|Macrophage\|, 56972008 \|Lymphocyte\|. 0:n because one result can count several cell populations together. |
+
+* **Why a qualitative value set for the compartment:** SNOMED CT (CH 2025-12-07) has no generic concepts for the tumor, stroma or immune compartment. It has only organ-specific stroma, such as the stroma of the iris or the prostate, and anatomical compartments, such as muscle compartments.
+* **Why 362837007 for the cell type:** the broader 4421005 \|Cell structure\| also contains parts of cells, such as the cell membrane and cell regions. 362837007 \|Entire cell\| contains only whole cells.
+
+Example: CD68 density in the tumor microenvironment is a Molecular Test with target CD68. Its Molecular Test Result has a quantity (cells/mm²), compartment *Stroma* and cell type 58986001 \|Macrophage\|.
+
+**Not covered:** subcellular localization (nuclear, membranous, cytoplasmic), e.g. membranous HER2 or nuclear β-catenin. Pathologists sometimes also call this "compartment", but `sdpi:compartment` does not mean it. See the open points.
+
+Named scores (TPS, CPS, IC) remain SPHN Assessments. Their scoring system already fixes which cells are counted.
 
 
 ## Molecular pathology linkage
@@ -526,7 +541,7 @@ Most of the proposed fields describe **the marker in general**, not a patient sa
 | marker, target / protein | identity | patient data: Antibody / Probe **target** (UniProtKB, HGNC, Variant Descriptor) |
 | clone, platform | identity of the reagent and assay | patient data: Antibody **clone**, vendor, product code; Staining **medical device** |
 | scoring, interpretation, expression | result of one test | patient data: Molecular Test Result, Assessment |
-| compartment, cell population | where a result was measured | patient data: on the result (not modeled yet) |
+| compartment, cell population | where a result was measured | patient data: Molecular Test Result **compartment** and **cell type code** |
 | diagnostic category, primary use, organ system, tumor entities, clinical relevance, evidence level | **knowledge about the marker** | **marker database** |
 | typical scoring system, interpretation categories | knowledge | marker database (which scoring applies to which marker) |
 
@@ -662,7 +677,7 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 | 4 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
 | 5 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
 | 6 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
-| 7 | Compartment and cell population on results | SDPI |
+| 7 | Subcellular localization on results (nuclear, membranous, cytoplasmic). Compartment and cell type are done, see [Compartment and cell population](#compartment-and-cell-population) | SDPI |
 | 8 | Marker database: draft v0.1 built from Viktor's list (94 markers with HGNC and UniProtKB codes, see [Version 0.1](#version-01-draft-2026-12-19)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
 | 9 | FHIR mapping table once the model is stable | SDPI |
 | 10 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
