@@ -358,6 +358,8 @@ So a label code needs:
 * SNOMED CT where a code exists (CID 8112);
 * plus ChEBI as an extra coding system with a listed value set, or a request to SNOMED International for DAB, AEC, DAPI, FITC, and the Alexa and Cy dyes.
 
+A first label value set, with these codes for 50 labels, is in the marker database (sheet *Labels*, see [Version 0.1](#version-01-draft-2026-12-19)).
+
 
 ## Results and scoring: not on the staining step
 
@@ -647,7 +649,14 @@ Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.1.x
 * **Other sheets:**
   * *Groups* (A–H);
   * *Panels*: the MMR panel, `SDPI-PN-0001`;
-  * *Reagents*: MLH1 clone ES05 and CD68 clone KP1, the two clones named in the email.
+  * *Reagents*: MLH1 clone ES05 and CD68 clone KP1, the two clones named in the email;
+  * *Labels*: a value set of 50 labels, ids `SDPI-LB-0001` and up, for the label of a staining (see [Fluorophore and chromogen](#fluorophore-and-chromogen)):
+    * 8 chromogens, e.g. DAB, AEC, Fast Red TR, BCIP/NBT and silver for SISH;
+    * 6 counterstains, e.g. hematoxylin, DAPI and Hoechst;
+    * 33 fluorophores: FITC, TRITC, Texas Red, PE and APC, the Alexa Fluor and Cy dyes, the Opal dyes for multiplex IF, the Spectrum FISH labels and quantum dots;
+    * 3 haptens for ISH probes: digoxigenin, biotin and DNP.
+
+    Each label has its SNOMED CT, NCIT and ChEBI codes, checked on 2026-12-20, and a recommended code: SNOMED CT if it exists (12 labels), else NCIT (3), else ChEBI (20). 15 labels have no code in any of the three: AEC, Permanent Red, APC, Alexa Fluor 750, and the vendor Opal and Spectrum dyes. The excitation and emission maxima are left empty, to be filled in from vendor data; they are needed to link a label to an Optical Path. The sheet is also saved as a separate CSV.
 * **Need a decision:**
   * markers without a single gene: AE1/AE3 and OSCAR (keratin cocktails), H3K27me3 (a histone modification) and EBER (viral RNA, detected by ISH);
   * isoform-specific markers: p40, Claudin 18.2 and FGFR2b;
