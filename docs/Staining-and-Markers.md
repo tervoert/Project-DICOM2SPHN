@@ -99,6 +99,8 @@ The answer in short:
  ┆    of Antibody, Probe and Molecular Test ─────────────────────────► marker table          ┆
  ┆  Antibody clone, product code, RRID ──────────────────────────────► reagent table         ┆
  ┆  Marker Panel identifier ─────────────────────────────────────────► panel definitions     ┆
+ ┆  label of a staining (chromogen, counterstain, fluorophore,                               ┆
+ ┆    hapten): not yet a schema property (open point 6) ─────────────► label value set       ┆
  ┆                                                                                           ┆
  ┆  holds per marker: group (Viktor's A–H), diagnostic category, scoring system,             ┆
  ┆  clinical relevance, evidence level                                                       ┆
