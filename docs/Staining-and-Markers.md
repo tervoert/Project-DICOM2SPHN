@@ -326,7 +326,37 @@ Checked in SNOMED CT CH 2025-12-07:
   * 421940009 Bisbenzimide (the Hoechst compound). It is classified under the anthelmintic substances, not under the tissue stains.
 * **Techniques only, as qualifier values:** 708069005 Chromogenic technique, 787997001 Chromogenic in situ hybridization technique and 1303773004 Fluorescence in situ hybridization technique.
 
-So a label code needs another source (for example NCIT or ChEBI), or a request to SNOMED International for the common chromogens and fluorophores. Until then, a code from CID 8112 can be used where one fits.
+### What NCIT and ChEBI have
+
+Checked on 2026-12-20, NCIT 26.12b through the NCI EVS API and ChEBI through the EBI OLS:
+
+| Label | SNOMED CT | NCIT | ChEBI |
+|---|---|---|---|
+| DAB (3,3'-diaminobenzidine) | – | – | CHEBI:90994 |
+| AEC (3-amino-9-ethylcarbazole) | – | – | – |
+| Fast Red TR | 76633005 | – | – |
+| Hematoxylin | 12710003 | C75425 | CHEBI:51686 |
+| Nuclear fast red | 78869007 | – | CHEBI:88178 |
+| BCIP (with NBT, for alkaline phosphatase) | – | – | CHEBI:75508 |
+| DAPI | – | C122989 | CHEBI:51231 |
+| Hoechst 33342 | – | – | CHEBI:51232 |
+| FITC | – | – (only conjugates) | CHEBI:37926 |
+| Cy3, Cy5 | – | – | CHEBI:37987, CHEBI:37989 |
+| Alexa Fluor 488 | – | only the family, C96647 \|Alexa Fluor\| | CHEBI:52661 |
+| Texas Red | – | – | CHEBI:51247 |
+| Phycoerythrin | 34101007 | – | – (a protein) |
+| class "fluorophore" | – | C503 \|Fluorochrome Dye\| (children: DAPI, rhodamine and three nucleic acid dyes) | CHEBI:51217 *fluorochrome*, a role |
+| class "chromogen" | – | – | CHEBI:75050 *chromogenic compound*, a role |
+
+* **NCIT** is already imported by SDPI, but it has only a few labels. Its "DAB" (C28954) is a retired concept for 4-dimethylaminoazobenzene, not diaminobenzidine: do not use it.
+* **ChEBI** has almost all of them. However:
+  * it is not one of the SPHN coding systems, so SDPI would have to add it to the Coding System and Version sheet and import it;
+  * fluorochrome and chromogenic compound are *roles* in ChEBI, not parent classes, so a "descendant of" value set does not work. The value set has to list the codes.
+  * AEC, TRITC and the vendor chromogens (Permanent Red, Opal and the like) are missing there too.
+
+So a label code needs:
+* SNOMED CT where a code exists (CID 8112);
+* plus ChEBI as an extra coding system with a listed value set, or a request to SNOMED International for DAB, AEC, DAPI, FITC, and the Alexa and Cy dyes.
 
 
 ## Results and scoring: not on the staining step
@@ -684,7 +714,7 @@ How much of this real scanners and LIS systems fill in is unknown; the project h
 | 3 | Request Antibody (with clone), Marker Panel, Probe, Molecular Test (with Result and Variant Finding) and Staining in the SPHN core | SPHN FAIR data team |
 | 4 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
 | 5 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
-| 6 | Fluorophore / chromogen and the link to the Optical Path. DICOM has no such link, and neither DICOM nor SNOMED CT has codes for DAB, AEC, DAPI, FITC or the Alexa and Cy dyes | SDPI; SNOMED International for the codes |
+| 6 | Fluorophore / chromogen and the link to the Optical Path (options B and C in [Fluorophore and chromogen](#fluorophore-and-chromogen)). DICOM has no such link. For the codes: SNOMED CT and NCIT have only a few; ChEBI has most (DAB, DAPI, FITC, Cy3/Cy5, Alexa Fluor 488) but is no SPHN coding system. Decide: add ChEBI to SDPI, or request the codes from SNOMED International | SDPI; SNOMED International for the codes |
 | 7 | Marker database: draft v0.1 built from Viktor's list (94 markers with HGNC and UniProtKB codes, see [Version 0.1](#version-01-draft-2026-12-19)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
 | 8 | FHIR mapping table once the model is stable | SDPI |
 | 9 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
