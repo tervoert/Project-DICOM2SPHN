@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -82,6 +82,7 @@ Do the steps in order. Each step ends with tests, `python -m pytest` green (and 
 - Image Dimensions from the Total Pixel Matrix; the Imaged Volume check.
 - Focus method and extended depth of field (with the Extended Depth Of Field class).
 - Tests with synthetic WSI datasets in `tests/synthetic.py` (a few instances: base level, one lower level, a thumbnail and a label), no pixel data needed.
+- **Mind the metadata size.** The WADO-RS metadata of a whole-slide series is slow from Orthanc: reading the full metadata of all 310 SM series on the server did not finish in 1 h 40 min. A `TILED_SPARSE` instance has a Per-Frame Functional Groups item for every tile. Ask Orthanc for as little as possible (e.g. the instance list with QIDO-RS first, then the metadata only of the instances that are converted), and measure the time on the large series (patient `PID_666` has series of about 190 instances).
 
 ### 3. Optical paths
 
@@ -97,8 +98,21 @@ Do the steps in order. Each step ends with tests, `python -m pytest` green (and 
 
 ### 5. Check with real data
 
-- Run on the CPTAC-LUAD slides from IDC (the user has the folder; they are not in the repository and not on the PACS, unless the user loads them into Orthanc). Report per attribute of the table in Whole-Slide-Imaging.md whether the files fill it in.
+- Run on the WG-26 data on Orthanc, first `scripts/patient_ids_wsi_subset.txt`, then `scripts/patient_ids_wsi.txt` (see [Test data on Orthanc](#test-data-on-orthanc)). Report per vendor which attributes of the table in Whole-Slide-Imaging.md are filled in, and every case the code cannot handle.
+- Then the CPTAC-LUAD slides from IDC (converted from SVS; the user has the folder, outside the repository and not on Orthanc unless the user loads them).
 - Run the regression comparison on the radiology test patients (see [tests/README.md](../tests/README.md#regression-comparison-on-real-data)) to show that CT, MR, PET and X-ray output did not change.
+
+### Test data on Orthanc
+
+Inventory of 2026-12-21 (QIDO-RS, series level):
+
+- 251 studies with SM series: **310 SM series**, 62 annotation (ANN) and 3 SR series, about 3,700 instances, 140 PatientIDs.
+- Manufacturers (SM series): 3DHISTECH 105, Hamamatsu 54, Leica/Aperio 61 (6 + 8 converted from SVS by PixelMed), Roche Ventana 28, Philips 16, Huron 12, Pramana 10, Objective Imaging 6, Hologic 4, Grundium 3, SYI 3, Motic 2, generic-tiff 2, and one each of PathQA, Google, SamanTree and Nference.
+- `scripts/patient_ids_wsi.txt`: all 140 PatientIDs, each with a comment that lists its SM series, other modalities and scanners. `scripts/patient_ids_wsi_subset.txt`: 13 PatientIDs that together cover all 18 manufacturer names. Both files are git-ignored (`scripts/patient_ids*.txt`).
+- 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. The code should still handle an empty PatientID; ask the user how (skip with a warning is the safe default).
+- Patient `95369d6b1530df5c` collects 47 SM series of many vendors (the WG-26 NOLIS data); one run of it is long.
+- Patient `Aliza-test-0035` of the radiology list `scripts/patient_ids.txt` also has 2 SM series (Aperio converted by PixelMed). After step 2 its output changes, which the regression comparison must expect.
+- The deep attributes (optical paths, focus, specimen) were not read over DICOMweb, because that was too slow. A read-only script that reads only the headers of the files on the Orthanc workstation and writes CSV files is in the session scratchpad of 2026-12-21; ask the user for its output (`wsi_instances.csv`, `wsi_optical_paths.csv`).
 
 ### Later, not in this brief
 
