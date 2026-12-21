@@ -145,8 +145,8 @@ The proposed mapping:
 
 | DICOM | SPHN / SDPI |
 |---|---|
-| Series | SDPI Whole-Slide ImagingSeries |
-| `VOLUME` instance (one pyramid level), per optical path | SDPI Whole-Slide ImagingFrame |
+| Series | SDPI Whole Slide Imaging Series |
+| `VOLUME` instance (one pyramid level), per optical path | SDPI Whole Slide Imaging Frame |
 | Tiles (DICOM frames) | not mapped |
 | `THUMBNAIL`, `LABEL`, `OVERVIEW` instances | not mapped (optionally as a frame with the type of the image; LABEL and OVERVIEW may contain identifiers) |
 
@@ -156,7 +156,7 @@ The SPHN ImagingSeries *has number of frames* then counts these SPHN frames, **n
 
 ### ImageDimensions and PixelDimensions
 
-The SDPI Whole-Slide ImagingFrame inherits *has image dimensions* from the SPHN ImagingFrame, so the existing SPHN classes can be used without a schema change:
+The SDPI Whole Slide Imaging Frame inherits *has image dimensions* from the SPHN ImagingFrame, so the existing SPHN classes can be used without a schema change:
 
 | SPHN property | DICOM source for whole-slide images | Instead of (CT, MR, ...) |
 |---|---|---|
@@ -177,7 +177,7 @@ A separate class (e.g. "ImagedVolume" with the Total Pixel Matrix and Imaged Vol
 
 1. **A series is not one volume.** A whole-slide series holds several pyramid levels with a different number of pixels and Pixel Spacing, possibly several optical paths, and the thumbnail, label and overview images. One volume per series cannot say which of these it describes; several volumes per series need a way to link each to its instance, which is what the ImagingFrame already is.
 2. **The values are at the instance level.** The Total Pixel Matrix and Pixel Spacing differ per pyramid level (instance); only the Imaged Volume is the same for all levels.
-3. **The existing classes fit.** The SPHN ImageDimensions and PixelDimensions have exactly these properties (rows, columns, slices, spacing), and the SDPI Whole-Slide ImagingFrame inherits them. No schema change is needed; a new class would duplicate them.
+3. **The existing classes fit.** The SPHN ImageDimensions and PixelDimensions have exactly these properties (rows, columns, slices, spacing), and the SDPI Whole Slide Imaging Frame inherits them. No schema change is needed; a new class would duplicate them.
 4. **It would only be used for microscopy.** CT, MR and PET describe their volume through the ImageDimensions of the frame (*has number of slices* of the stack). A volume class on the series would be a second way to say the same, used by one modality only.
 5. **The Imaged Volume is derived data**: Total Pixel Matrix × Pixel Spacing. Storing it separately adds a value that can contradict the others.
 
@@ -186,31 +186,38 @@ If the physical size of the imaged area is needed later (e.g. for queries such a
 
 ## Other DICOM attributes for the SDPI extension
 
-Candidate DICOM sources for the planned SDPI classes. Not verified against real data; the vendors fill the optional attributes very differently.
+DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). Not verified against real data; the vendors fill the optional attributes very differently.
 
 | SDPI class / property | DICOM source | Level |
 |---|---|---|
-| Whole-Slide ImagingSeries *has imaging modality code* | Modality (0008,0060) `SM` | Series |
-| Whole-Slide ImagingSeries *has focus method code* | Focus Method (0048,0011): `AUTO` → automated technique, `MANUAL` → manual method | Instance |
-| Whole-Slide ImagingSeries *has optical path* | Optical Path Sequence (0048,0105), one item per path. A series can have several optical paths (one per channel), so this should be 0:n. | Instance |
-| OpticalPath *has description* | Optical Path Description (0048,0107) | Optical path item |
-| OpticalPath *has illumination type code* | Illumination Type Code Sequence (0022,0016) (e.g. DCM 111741 transmission illumination, 111743 epifluorescence illumination) | Optical path item |
+| Whole Slide Imaging Series *has imaging modality code* | Modality (0008,0060) `SM` | Series |
+| Whole Slide Imaging Series *has focus method code* | Focus Method (0048,0011): `AUTO` → automated technique, `MANUAL` → manual method | Instance |
+| Whole Slide Imaging Series *has extended depth of field* | Extended Depth of Field (0048,0012) `YES` | Instance |
+| Extended Depth Of Field *has number of focal planes* | Number of Focal Planes (0048,0013) | Instance |
+| Extended Depth Of Field *has focal plane spacing* | Distance Between Focal Planes (0048,0014), µm | Instance |
+| Whole Slide Imaging Series *has optical path* (0:n) | Optical Path Sequence (0048,0105), one item per path (one per channel) | Instance |
+| Whole Slide Imaging Series *has slide* | the slide of the instance (see Histology Slide) | Instance |
+| Optical Path *has description* | Optical Path Description (0048,0107) | Optical path item |
+| Optical Path *has illumination type code* | Illumination Type Code Sequence (0022,0016) (e.g. DCM 111741 transmission illumination, 111743 epifluorescence illumination) | Optical path item |
 | Illuminator *has type code* | Illuminator Type Code Sequence (0048,0100) | Optical path item |
 | Illuminator *has color code* | Illumination Color Code Sequence (0048,0108) | Optical path item |
-| Illuminator *has wave length* | Illumination Wave Length (0022,0055), nm | Optical path item |
-| OpticalLens *has type code* | Lenses Code Sequence (0022,0019) | Optical path item |
-| OpticalLens *has optical magnification* | Objective Lens Power (0048,0112) | Optical path item |
-| OpticalLens *has numerical aperture* | Objective Lens Numerical Aperture (0048,0113) | Optical path item |
-| OpticalFilter (light path, before the specimen) | Light Path Filter Type Stack Code Sequence (0022,0017), Light Path Filter Pass-Through Wavelength (0022,0001), Light Path Filter Pass Band (0022,0002) | Optical path item |
-| OpticalFilter (image path, after the specimen) | Image Path Filter Type Stack Code Sequence (0022,0018), Image Path Filter Pass-Through Wavelength (0022,0003), Image Path Filter Pass Band (0022,0004) | Optical path item |
-| HistologySlide *has identifier* | Container Identifier (0040,0512) | Instance (Specimen module) |
-| HistologySlide *has type code* | Container Type Code Sequence (0040,0518) | Instance |
-| HistologySlide *has barcode* | Barcode Value (2200,0005) | Instance (Slide Label module) |
-| TissueSection, TissueBlock, SampleProcessing | Specimen Description Sequence (0040,0560): Specimen Identifier (0040,0551), Specimen UID (0040,0554), Specimen Preparation Sequence (0040,0610) with the sampling, processing and staining steps (TID 8001) | Instance |
+| Illuminator *has wavelength* | Illumination Wave Length (0022,0055), nm | Optical path item |
+| Optical Lens *has type code* | Lenses Code Sequence (0022,0019) | Optical path item |
+| Optical Lens *has optical magnification* | Objective Lens Power (0048,0112) | Optical path item |
+| Optical Lens *has numerical aperture* | Objective Lens Numerical Aperture (0048,0113) | Optical path item |
+| Optical Filter *has type* | Light Path Filter Type Stack Code Sequence (0022,0017) or Image Path Filter Type Stack Code Sequence (0022,0018) | Optical path item |
+| Optical Filter *has optical path location* | `Light Path` (before the specimen) for the (0022,0017) group, `Image Path` (after the specimen) for the (0022,0018) group | Optical path item |
+| Optical Filter *has central wavelength* | Light Path Filter Pass-Through Wavelength (0022,0001) or Image Path Filter Pass-Through Wavelength (0022,0003), nm | Optical path item |
+| Optical Filter *has cut on wavelength*, *has cut off wavelength* | Light Path Filter Pass Band (0022,0002) or Image Path Filter Pass Band (0022,0004): the two values, nm | Optical path item |
+| Histology Slide *has identifier* | Container Identifier (0040,0512) | Instance (Specimen module) |
+| Histology Slide *has type code* | Container Type Code Sequence (0040,0518) | Instance |
+| Histology Slide *has barcode* | Barcode Value (2200,0005) | Instance (Slide Label module) |
+| Histology Slide *has sample* | the specimens on the slide: Specimen Description Sequence (0040,0560) | Instance |
+| Tissue Section, Tissue Block, Staining (a Sample Processing) | Specimen Description Sequence (0040,0560): Specimen Identifier (0040,0551), Specimen UID (0040,0554), Specimen Preparation Sequence (0040,0610) with the sampling, processing and staining steps (TID 8001); see [Sample-Processing.md](Sample-Processing.md) and [Staining-and-Markers.md](Staining-and-Markers.md) | Instance |
 
 Notes:
 
-* The filter pass band gives two wavelengths (cut-on, cut-off) and the pass-through wavelength the central one, in nm.
+* The filter pass band gives two wavelengths (cut-on, cut-off) and the pass-through wavelength the central one, in nm. One Optical Path can have filters in both groups; each becomes its own Optical Filter.
 * The Specimen Preparation Sequence can describe the whole chain from the sample to the block to the section, with the parent specimen of each step. How completely it is filled depends very much on the scanner and the laboratory system; it is often empty or only has the stain.
 
 
@@ -227,7 +234,7 @@ Notes:
 3. Select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
 4. Fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
 5. Check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
-6. Read the optical paths, focus method and specimen attributes into the SDPI classes, once the SDPI schema is available.
+6. Read the optical paths, focus method and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2; no Python classes for it yet).
 7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.
 
 ### Configuration

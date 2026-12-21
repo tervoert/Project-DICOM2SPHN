@@ -2,9 +2,9 @@
 
 This is a design note for the SDPI pathology extension of SPHN. It describes how the **staining** of a pathology sample is modeled, how the **antibodies, marker panels and probes** used in a staining are described, where the **results** of a staining (biomarker readouts and scores) go, and how a separate **pathology marker database** fits in.
 
-It was written on 2026-12-17. It is based on:
+It was written on 2026-12-17 and last updated on 2026-12-20. It is based on:
 
-* the SDPI rows (release 2027.2) in the workbook `SPHN-v2027-1-prerelease-and-SDPI-dataset_2026-12-16_v05.xlsx`, Concepts sheet, the block after Tissue Section;
+* the SDPI rows (release 2027.2) in the workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`, Concepts sheet, the block after Tissue Section;
 * the SPHN 2027.1 pre-release dataset in the same workbook;
 * the SPO dataset 2026.1 (Swiss Personalized Oncology), [SPO-2026-1-dataset.xlsx](https://git.dcc.sib.swiss/project-space/spo/rdf-schema/-/blob/main/version-2-release-2026-1/dataset/SPO-2026-1-dataset.xlsx?ref_type=heads), schema documentation at [biomedit.ch/rdf/sphn-schema/spo](https://www.biomedit.ch/rdf/sphn-schema/spo);
 * the marker list and the "recommended structure" in Viktor's email on a pathology marker database;
@@ -640,7 +640,7 @@ The marker HER2 shows why both tables are needed: the marker entry says "predict
 
 ### Version 0.1 (draft, 2026-12-19)
 
-Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.1.xlsx`. It is kept with the SDPI documents, outside this repository, together with a CSV of the marker sheet.
+Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.1.xlsx`. It is kept with the SDPI documents, outside this repository, together with CSV files of the Markers and Labels sheets.
 
 * **Markers:** Viktor's 103 entries, merged into 93 markers, plus CD68 from the worked example in his email: 94 markers in total, with ids `SDPI-MK-0001` and up. Each marker has:
   * its HGNC symbol, HGNC ID, gene name and UniProtKB accession, all checked against the HGNC REST service; all 98 symbols are *Approved*;
