@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Nothing of it is implemented yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Step 1 is done (2026-12-22); the other steps are not implemented yet.
 
 ## Goal
 
@@ -68,7 +68,16 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 
 Do the steps in order. Each step ends with tests, `python -m pytest` green (and `ruff check src tests`, where Ruff is available), the docs updated, and a short report to the user. Commit only when the user asks.
 
-### 1. Load the SDPI schema
+### 1. Load the SDPI schema (done 2026-12-22)
+
+Done:
+
+- `SDPI`, `SDPI_IND` (and `SPHN_ONTOLOGY`, `SDPI_ONTOLOGY`) in `sphn_schema_graph.py`. `SPHNSchemaGraph.add_sdpi_schema(path)` parses the SDPI TTL into the graph of the SPHN schema; `has_sdpi_schema()` and `get_sdpi_version()` tell whether and which version was added. The SDPI file must have an `owl:versionIRI` and import the loaded SPHN version with `owl:imports`, else the program stops at start-up. The SPHN prefixes are kept (the SDPI file binds the empty prefix to `sdpi#`).
+- The configuration key, chosen by the user: `[SDPI] sdpi_rdf_schema_file_path` (optional), in `import_config_settings.py` and `config-example.toml`.
+- Tests: `tests/unit/test_sdpi_schema.py`, the fixtures `sdpi_schema_path` and `sphn_sdpi_schema` (environment variable `DICOM2SPHN_SDPI_SCHEMA`, else `config.toml`), [tests/README.md](../tests/README.md).
+- Folder of the SDPI classes, chosen by the user: `src/dicom2sphn/sdpi_concepts/sdpi_<snake_case>.py`, classes `SDPI<ClassName>`. The folder is created with the first class in step 2.
+
+The plan was:
 
 - Add the namespaces `SDPI` and `SDPI_IND` to `sphn_schema_graph.py` (next to `SPHN`, `SPHN_IND`).
 - Add an optional configuration key for the SDPI TTL file, and parse it into the same graph as the SPHN schema. Without it, the WSI series stay general SPHN ImagingSeries/ImagingFrame as today. Propose the key name to the user (e.g. `[SDPI] sdpi_rdf_schema_file_path`) and add it to `config-example.toml`.

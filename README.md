@@ -92,6 +92,7 @@ The main sections are:
 | Section | Purpose |
 |---|---|
 | `[SPHN]` | Path to the SPHN RDF schema file (`sphn_rdf_schema_file_path`) |
+| `[SDPI]` | Optional path to the SDPI RDF schema file (`sdpi_rdf_schema_file_path`), the pathology extension of SPHN (draft 2027.2). It is added to the SPHN schema and must import the same SPHN version. The SDPI classes for whole-slide imaging are not implemented yet (see [SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md)) |
 | `[SPHN.external_terminologies]` | Optional paths to the SPHN SNOMED CT release (`snomed-ct-CH_file_path`), used to check that the body site codes are SNOMED CT body structures (see [BodySite.md](docs/BodySite.md)), and to the SPHN UCUM release (`ucum_file_path`), used to find and check the units of the imaging metric (see [Imaging-Metric.md](docs/Imaging-Metric.md)) |
 | `[SPHN.data_provider]` | Category, department and institution code of the data provider |
 | `[SPHN.source_system]` | Name, purpose and category of the source system (e.g. the PACS) |
@@ -216,7 +217,7 @@ The unit tests run the readers on synthetic DICOM datasets; they need no Orthanc
 python -m pytest
 ```
 
-Most tests need the SPHN RDF schema, and some the SPHN UCUM or SNOMED CT terminology. The tests take their paths from `config.toml` (or from the environment variables `DICOM2SPHN_SCHEMA`, `DICOM2SPHN_UCUM` and `DICOM2SPHN_SNOMED`), and skip the tests whose file is not found. `tests/regression/compare_outputs.py` compares the output of a run on real data with a baseline. See [tests/README.md](tests/README.md).
+Most tests need the SPHN RDF schema, and some the SPHN UCUM or SNOMED CT terminology. The tests take their paths from `config.toml` (or from the environment variables `DICOM2SPHN_SCHEMA`, `DICOM2SPHN_SDPI_SCHEMA`, `DICOM2SPHN_UCUM` and `DICOM2SPHN_SNOMED`), and skip the tests whose file is not found. `tests/regression/compare_outputs.py` compares the output of a run on real data with a baseline. See [tests/README.md](tests/README.md).
 
 ---
 

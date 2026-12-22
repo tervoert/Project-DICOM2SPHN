@@ -18,6 +18,14 @@ UCUM     = Namespace("https://biomedit.ch/rdf/sphn-resource/ucum/")
 EDAM     = Namespace("http://edamontology.org/")
 SNOMED   = Namespace("http://snomed.info/id/")
 
+# The SDPI pathology extension (Swiss Digital Pathology Initiative), loaded with SPHNSchemaGraph.add_sdpi_schema()
+SDPI     = Namespace("https://biomedit.ch/rdf/sphn-schema/sdpi#")
+SDPI_IND = Namespace("https://biomedit.ch/rdf/sphn-schema/sdpi/individual#")
+
+# The IRIs of the ontologies themselves (without '#'): they carry the owl:versionIRI
+SPHN_ONTOLOGY = URIRef("https://biomedit.ch/rdf/sphn-schema/sphn")
+SDPI_ONTOLOGY = URIRef("https://biomedit.ch/rdf/sphn-schema/sdpi")
+
 # Future project?
 # DMIB     = Namespace("https://biomedit.ch/rdf/sphn-schema/dmib#")
 # DMIB_IND = Namespace("https://biomedit.ch/rdf/sphn-schema/dmib/individual#")
@@ -32,6 +40,8 @@ class SPHNSchemaGraph:
     _file_path: Path
     _graph: Graph
     _version_iri: URIRef
+    _sdpi_file_path: Path|None
+    _sdpi_version_iri: URIRef|None
     _allowed_terminology_codes_cache: dict[tuple[URIRef, URIRef], frozenset[tuple[str, str]]]
 
     def __init__(self, sphn_rdf_schema_file_path: Path):
@@ -53,6 +63,8 @@ class SPHNSchemaGraph:
         self._graph = graph
         self._allowed_terminology_codes_cache = {}
         self._file_path = sphn_rdf_schema_file_path
+        self._sdpi_file_path = None
+        self._sdpi_version_iri = None
 
         # Query for version
         version_iri = self.query_for_version()
@@ -89,6 +101,72 @@ class SPHNSchemaGraph:
         """
 
         return self._version_iri
+
+    #
+    # Edwin 2026-12-22
+    #
+    def add_sdpi_schema(self, sdpi_rdf_schema_file_path: Path) -> None:
+        """
+        Adds the SDPI RDF schema (the pathology extension of SPHN) to the graph of the SPHN schema.
+        The SDPI classes refer to SPHN classes and properties (e.g. sdpi:WholeSlideImagingSeries is a subclass of
+        sphn:ImagingSeries), so both must be in one graph for the value set and code checks.
+        Raises a ValueError when the file is empty, has no SDPI version, or does not import the loaded SPHN schema version,
+        and a RuntimeError when an SDPI schema was already added.
+        """
+        # Checks
+        assert isinstance(sdpi_rdf_schema_file_path, Path)
+        assert sdpi_rdf_schema_file_path.is_file()
+
+        if self._sdpi_version_iri is not None:
+            raise RuntimeError(f"An SDPI RDF schema was already added: '{self._sdpi_file_path}'.")
+
+        # Read the file into its own graph first, to check it before it is merged
+        sdpi_graph = Graph()
+        sdpi_graph.parse(sdpi_rdf_schema_file_path)
+
+        if len(sdpi_graph) == 0:
+            raise ValueError(f"SDPI RDF schema graph is empty after reading the file '{sdpi_rdf_schema_file_path}'. Please check the file path and content.")
+
+        sdpi_version_iri = sdpi_graph.value(subject=SDPI_ONTOLOGY, predicate=OWL.versionIRI, object=None, default=None, any=False)
+
+        if not isinstance(sdpi_version_iri, URIRef):
+            raise ValueError(f"SDPI RDF Schema version could not be found in the file '{sdpi_rdf_schema_file_path}'. Please check the file path and content.")
+
+        # The SDPI schema is made for one SPHN schema version: it imports it with owl:imports
+        if (SDPI_ONTOLOGY, OWL.imports, self._version_iri) not in sdpi_graph:
+            raise ValueError(f"The SDPI RDF schema '{sdpi_rdf_schema_file_path}' (version '{sdpi_version_iri}') does not import the loaded "
+                             f"SPHN RDF schema version '{self._version_iri}'.")
+
+        # Merge: add the triples and the prefixes of the SDPI file. The prefixes of the SPHN schema are kept
+        # (override=False), e.g. the SDPI file binds the empty prefix ':' to 'sdpi#'.
+        for prefix, namespace in sdpi_graph.namespaces():
+            if prefix:
+                self._graph.bind(prefix, namespace, override=False)
+        self._graph += sdpi_graph
+
+        self._sdpi_file_path = sdpi_rdf_schema_file_path
+        self._sdpi_version_iri = sdpi_version_iri
+
+        # The cached allowed codes may change with the new triples
+        self._allowed_terminology_codes_cache.clear()
+
+    #
+    # Edwin 2026-12-22
+    #
+    def has_sdpi_schema(self) -> bool:
+        """
+        Returns True when the SDPI RDF schema was added (add_sdpi_schema)
+        """
+        return self._sdpi_version_iri is not None
+
+    #
+    # Edwin 2026-12-22
+    #
+    def get_sdpi_version(self) -> URIRef|None:
+        """
+        Returns the SDPI schema version as a URIRef, or None when no SDPI schema was added
+        """
+        return self._sdpi_version_iri
 
     # -----------------------------------------------------------------------------------------------------------------
     # Tests if a given value is a member of a SPHN ValueSet
@@ -481,7 +559,7 @@ class SPHNSchemaGraph:
         #   with 'default=None' returning None in case no match was found
         # Note: the 'subject' uses '.../sphn' without a '#' at the end, because the 'versionIRI' is a property of the 'sphn' ontology itself, not of the 'sphn#' namespace
         version = self._graph.value(
-            subject=URIRef("https://biomedit.ch/rdf/sphn-schema/sphn"),
+            subject=SPHN_ONTOLOGY,
             predicate=OWL.versionIRI,
             object=None,
             default=None,

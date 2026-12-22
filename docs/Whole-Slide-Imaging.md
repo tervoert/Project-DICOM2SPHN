@@ -226,6 +226,7 @@ Notes:
 * The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)) and mapped to the general SPHN ImagingSeries and ImagingFrame, with the modality code DCM `SM`.
 * The frame loop treats every DICOM frame as an SPHN ImagingFrame, so a whole-slide instance gives **one SPHN ImagingFrame per tile**, with the tile size as rows and columns. With `add_only_unique_sphn_imaging_frames`, frames with the same values are stored only once.
 * The Total Pixel Matrix, Imaged Volume, Pyramid UID, optical paths and specimen attributes are not read.
+* The SDPI RDF schema can be loaded with the optional setting `[SDPI] sdpi_rdf_schema_file_path` (step 1 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md)). It is added to the graph of the SPHN schema, but no SDPI class uses it yet.
 
 ### Steps for a whole-slide implementation
 

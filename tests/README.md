@@ -23,18 +23,20 @@ python -m pytest -k "PerFrame"                               # Tests whose name 
 python -m pytest -rs                                         # Show why tests were skipped
 ```
 
-### The SPHN schema and terminologies
+### The SPHN schema, the SDPI schema and the terminologies
 
-Most tests need the SPHN RDF schema, and some need the SPHN UCUM or SNOMED CT terminology. These files are not in the repository (the SNOMED CT terminology has license restrictions). The tests find them like this:
+Most tests need the SPHN RDF schema, and some need the SDPI RDF schema (the pathology extension) or the SPHN UCUM or SNOMED CT terminology. These files are not in the repository (the SNOMED CT terminology has license restrictions). The tests find them like this:
 
-1. the environment variables `DICOM2SPHN_SCHEMA`, `DICOM2SPHN_UCUM` and `DICOM2SPHN_SNOMED`, with the path of the file;
-2. else the configuration file: `DICOM2SPHN_CONFIG`, or `config.toml` in the project folder. The tests read only the paths `[SPHN] sphn_rdf_schema_file_path` and `[SPHN.external_terminologies] ucum_file_path` and `snomed-ct-CH_file_path`.
+1. the environment variables `DICOM2SPHN_SCHEMA`, `DICOM2SPHN_SDPI_SCHEMA`, `DICOM2SPHN_UCUM` and `DICOM2SPHN_SNOMED`, with the path of the file;
+2. else the configuration file: `DICOM2SPHN_CONFIG`, or `config.toml` in the project folder. The tests read only the paths `[SPHN] sphn_rdf_schema_file_path`, `[SDPI] sdpi_rdf_schema_file_path` and `[SPHN.external_terminologies] ucum_file_path` and `snomed-ct-CH_file_path`.
+
+The fixture `sphn_schema` is the SPHN schema alone. The fixture `sphn_sdpi_schema` is a separate graph with the SDPI schema added (`SPHNSchemaGraph.add_sdpi_schema`); a test that needs it is skipped when either file is not found.
 
 A test that needs a file that is not found is skipped. Without any of the files, only the tests of the pure text and code logic run (the guesses from the Series Description, the software version split, ...).
 
 The intent and imaging procedure code tests run with SNOMED CT if it is found, else without it. Some imaging procedure codes then have a different expected result, because without SNOMED CT the codes are not checked and more general codes are not removed.
 
-The tests expect the SPHN schema 2027.1 (pre-release), the version that the code supports.
+The tests expect the SPHN schema 2027.1 (pre-release), the version that the code supports, and the SDPI schema 2027.2 (draft, `SDPI_dataset_2027_2_v01.ttl`), which imports it.
 
 ## Structure
 

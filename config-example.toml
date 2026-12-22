@@ -29,6 +29,11 @@ coding_system_and_version = "SNOMED"
 identifier = "702183004" # Meaning: SNOMED CT: 702183004 | Medical image management system (physical object) |
 name = "Medical image management system (physical object)"
 
+[SDPI]
+# Optional: the SDPI RDF schema, the pathology extension of SPHN (whole-slide imaging, slides, tissue, staining).
+# It must import the SPHN schema version above. Without it, whole-slide images give general SPHN ImagingSeries and ImagingFrames.
+sdpi_rdf_schema_file_path = "SDPI_dataset_2027_2_v01.ttl"  # Please change the path to the SDPI RDF schema file for the 2027.2 release
+
 [orthanc_rest_api_user]
 base_url = "http://localhost:8042"      # Orthanc REST API base URL, e.g.: "http://localhost:8042" or "http://1.2.3.4:8042"
 username = "orthanc_user"               # Orthanc REST API username

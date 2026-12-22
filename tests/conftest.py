@@ -1,9 +1,10 @@
 """Shared fixtures for the dicom2sphn tests.
 
 The SPHN RDF schema and the SPHN terminologies are not part of the repository. Their paths come from, in this order:
-1. the environment variables DICOM2SPHN_SCHEMA, DICOM2SPHN_UCUM and DICOM2SPHN_SNOMED;
+1. the environment variables DICOM2SPHN_SCHEMA, DICOM2SPHN_SDPI_SCHEMA, DICOM2SPHN_UCUM and DICOM2SPHN_SNOMED;
 2. the configuration file given by DICOM2SPHN_CONFIG, else config.toml in the project folder:
-   [SPHN] sphn_rdf_schema_file_path, and [SPHN.external_terminologies] ucum_file_path and snomed-ct-CH_file_path.
+   [SPHN] sphn_rdf_schema_file_path, [SDPI] sdpi_rdf_schema_file_path, and [SPHN.external_terminologies]
+   ucum_file_path and snomed-ct-CH_file_path.
    A relative path is relative to the folder of the configuration file.
 A test that needs a file that is not found is skipped.
 """
@@ -78,6 +79,19 @@ def sphn_schema_path() -> Path:
 @pytest.fixture(scope="session")
 def sphn_schema(sphn_schema_path: Path) -> SPHNSchemaGraph:
     return SPHNSchemaGraph(sphn_schema_path)
+
+
+@pytest.fixture(scope="session")
+def sdpi_schema_path() -> Path:
+    return _existing_path_or_skip("DICOM2SPHN_SDPI_SCHEMA", ("SDPI",), "sdpi_rdf_schema_file_path", "SDPI RDF schema")
+
+
+@pytest.fixture(scope="session")
+def sphn_sdpi_schema(sphn_schema_path: Path, sdpi_schema_path: Path) -> SPHNSchemaGraph:
+    """The SPHN schema with the SDPI schema added: a graph of its own, the 'sphn_schema' fixture stays without SDPI"""
+    schema = SPHNSchemaGraph(sphn_schema_path)
+    schema.add_sdpi_schema(sdpi_schema_path)
+    return schema
 
 
 @pytest.fixture(scope="session")

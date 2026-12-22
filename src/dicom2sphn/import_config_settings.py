@@ -99,6 +99,31 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
     context.logger.info(" "*(indent+0) + f"Successfully loaded the SPHN RDF schema file, version: '{sphn_schema_version!s}'.")
 
     # -----------------------------------------------------------------------------------------------------------------
+    # Process the SDPI settings: RDF Schema (optional)
+    # -----------------------------------------------------------------------------------------------------------------
+
+    context.logger.info(" "*(indent+0) + "Trying to process the SDPI RDF schema file path settings.")
+
+    sdpi_rdf_schema_file_path = read_sdpi_rdf_schema_file_path_settings(settings, context, indent=indent+2)
+
+    context.logger.info(" "*(indent+0) + "Successfully processed the SDPI RDF schema file path settings.")
+
+    if sdpi_rdf_schema_file_path is None:
+        context.logger.info(" "*(indent+0) + "No SDPI RDF schema configured: whole-slide images give general SPHN ImagingSeries and ImagingFrames.")
+    else:
+        context.logger.info(" "*(indent+0) + f"Trying to load SDPI RDF schema file '{sdpi_rdf_schema_file_path}'.")
+
+        if not sdpi_rdf_schema_file_path.is_file():
+            raise ImportConfigSettingsError(f"The 'sdpi_rdf_schema_file_path' setting points to a non-existing file: '{sdpi_rdf_schema_file_path}'.")
+
+        try:
+            sphn_schema.add_sdpi_schema(sdpi_rdf_schema_file_path)
+        except ValueError as e:
+            raise ImportConfigSettingsError(f"The SDPI RDF schema file could not be used: {e}") from e
+
+        context.logger.info(" "*(indent+0) + f"Successfully loaded the SDPI RDF schema file, version: '{sphn_schema.get_sdpi_version()!s}'.")
+
+    # -----------------------------------------------------------------------------------------------------------------
     # Process the SPHN settings: External terminologies (SNOMED CT)
     # -----------------------------------------------------------------------------------------------------------------
 
@@ -669,6 +694,44 @@ def read_sphn_source_system_settings(sphn_settings:dict, sphn_data_provider: SPH
         sphn_schema = context.sphn_schema)
 
     return sphn_source_system
+
+
+#
+# Edwin 2026-12-22
+#
+def read_sdpi_rdf_schema_file_path_settings(settings: dict, context: Context, indent: int=0) -> Path|None:
+    """
+    Reads the optional SDPI RDF schema file path from the configuration settings:
+        [SDPI]
+        sdpi_rdf_schema_file_path = "SDPI_dataset_2027_2_v01.ttl"
+    Input: all settings in dictionary format
+    Output: the path, or None when the [SDPI] section or the key is not given
+    """
+
+    # Checks
+    assert isinstance(settings,dict)
+    assert isinstance(context,Context)
+    assert isinstance(indent,int) and indent>=0
+
+    if "SDPI" not in settings:
+        return None
+
+    sdpi_settings = settings["SDPI"]
+
+    if not isinstance(sdpi_settings, dict):
+        raise ImportConfigSettingsError("The 'SDPI' settings have the wrong format.")
+
+    if "sdpi_rdf_schema_file_path" not in sdpi_settings:
+        return None
+
+    sdpi_rdf_schema_file_path_str = sdpi_settings["sdpi_rdf_schema_file_path"]
+
+    if not is_valid_string(sdpi_rdf_schema_file_path_str):
+        raise ImportConfigSettingsError("The 'sdpi_rdf_schema_file_path' setting has an invalid string value.")
+
+    assert isinstance(sdpi_rdf_schema_file_path_str, str)
+
+    return Path(sdpi_rdf_schema_file_path_str)
 
 
 #
