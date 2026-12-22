@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of five collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1` and `HTA7_940`; patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of eight collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1`, `HTA7_940` and three blood and bone marrow smears (see [step 5](#5-sample-retrieval-and-cytology-slides)); patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -64,8 +64,12 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 - **"No filter" gives no Optical Filter** (2026-12-22): a filter type code DCM 111609 |No filter| in the light path or image path group does not create an Optical Filter for that group.
 - **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A **Tissue Block is only created for a specimen whose container is a tissue cassette** (SCT 434464009). The sampling method "Block sectioning" alone is not enough: in the HTAN slides its parent is the whole collected specimen (see [Other IDC collections](#other-idc-collections)). Without a cassette the parent stays a general SPHN Sample.
 - **Samples only with a collection date** (2026-12-22): *has collection datetime* is required (1:1) for every Sample. The Tissue Section and its parent samples are created only when a collection step of the specimen has a DateTime of processing (DCM 111702). All samples of the chain get the earliest of these dates. Without it they are left out with a warning; the Histology Slide and the Stainings are still created, the Stainings without an input sample.
-- **Staining code from the stain substances** (2026-12-22): hematoxylin with water or spirit soluble eosin → 104210008 \|Hematoxylin and eosin stain method\|. One other substance of DICOM CID 8112 "Specimen Stain" → the SNOMED CT staining method of the same name, from a fixed table of 191 substances (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|). Several substances that are not H&E, the 26 substances without a method of the same name, texts and LOINC codes give no code, with a warning.
+- **Staining code from the stain substances** (2026-12-22): hematoxylin with water or spirit soluble eosin → 104210008 \|Hematoxylin and eosin stain method\|. One other substance of DICOM CID 8112 "Specimen Stain" → the SNOMED CT staining method of the same name, from a fixed table of 191 substances (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|). Several substances that are not H&E or Wright-Giemsa, the 26 substances without a method of the same name, texts and LOINC codes give no code, with a warning.
+- **Wright-Giemsa** (2026-12-22): a staining step with exactly the two substances Wright stain (373682001) and Giemsa stain (373646006) → 104215003 \|Wright-Giemsa stain method (procedure)\|. One of the two alone keeps its own method from the table.
 - **Material type of a liquid-based cytology slide** (2026-12-22): it comes from the preparation technique, not from the specimen type in the file. A slide made with a liquid-based technique (SCT 726444000 or a descendant, e.g. ThinPrep) gives an SPHN Sample with 430346005 \|Liquid based cytologic material (specimen)\|, also when the file says "Tissue specimen".
+- **A specimen and its parent with the same identifier are two samples** (2026-12-22): when a sampling step gives its own Specimen Identifier as the Parent Specimen Identifier, the parent and the child are still two samples, linked by the sampling step. Both get the same *has identifier*.
+- **EDTA without an embedding medium is not a Tissue Section** (2026-12-22): a slide with EDTA (SCT 69519002) as fixative, without an embedding medium, a specimen type or a sampling method, gives an SPHN Sample without *has material type code*. With an embedding medium it stays a Tissue Section (EDTA also decalcifies bone).
+- **A collection method makes a step a collection step** (2026-12-22): a preparation step with the content item 17636008 \|Specimen collection\| counts as a collection step, also when the Processing type is missing.
 
 ## Steps
 
@@ -180,7 +184,7 @@ Where the collection method is, in the WG-26 files (109 series have a collection
 | Sampling method (DCM 111704) in the collection step | 10 | Excision |
 
 - The code does not read the first two yet: add the concept name to `parse_specimen_step`, and use the sampling method only as a fallback. The values are SCT or retired SRT codes (`P1-03000` Excision, `P1-03100` Biopsy); the existing SRT → SCT mapping converts them.
-- 16 of the 98 series give the collection method without a Processing type. Ask the user whether such a step counts as a collection step.
+- 16 of the 98 series give the collection method without a Processing type. Such a step counts as a collection step (see [Decisions already made](#decisions-already-made)).
 - One series has the code of Excision with the meaning "Tissue section": use the code value, not the meaning.
 - **Only 18 of the 109 series have a collection date** (17 with Biopsy, among them patient `3f54b6373d0a6e20`; 1 with Excision, `PRAMANAPATIENT2`, the one with the `DCM` concept name). Only these give a retrieval step.
 
@@ -191,21 +195,38 @@ Today the specimen on the slide always becomes a Tissue Section. That is wrong f
 Proposed rules for the specimen on the slide, in this order:
 
 1. A preparation step names a liquid-based technique, SCT 726444000 \|Liquid-based preparation technique\| or a descendant (e.g. 726445004 \|ThinPrep cytology technique\|): an SPHN Sample with *has material type code* 430346005 \|Liquid based cytologic material\|, whatever the specimen type says.
-2. The Specimen Type Code Sequence (0040,059A) of the specimen is cytologic material (SCT 48469005), a smear (258433009), a fluid (258442002) or blood (119297000), or a descendant of these: an SPHN Sample with this code as *has material type code*.
-3. Everything else, also a missing specimen type: a Tissue Section, as today.
+2. The sampling method (DCM 111704) of the slide is SCT 448895004 \|Sampling for smear (procedure)\| or a descendant: an SPHN Sample with *has material type code* 258433009 \|Smear specimen (specimen)\|.
+3. The Specimen Type Code Sequence (0040,059A) of the specimen is cytologic material (SCT 48469005), a smear (258433009), a fluid (258442002) or blood (119297000), or a descendant of these: an SPHN Sample with this code as *has material type code*.
+4. EDTA (SCT 69519002) as fixative, and no embedding medium, specimen type or sampling method: an SPHN Sample without *has material type code*.
+5. Everything else, also a missing specimen type: a Tissue Section, as today.
 
 - Rule 1 comes first because the files can contradict themselves: the Hologic slide that was read has the specimen type `SCT:119376003 Tissue specimen`, but is a ThinPrep Pap slide. The material type therefore follows from the technique (see [Decisions already made](#decisions-already-made)). Log a warning, once per series, when the specimen type in the file is another one.
 - Do not decide on texts such as the Study Description ("Papanicolaou smear") or the Specimen Short Description; log them at most.
-- The code does not read the Specimen Type Code Sequence yet. Many files leave it out, and some fill it with something else (`Excision`, a procedure; `SRT:G-8439`, tissue section). Seen in one instance of each of 60 slide series on Orthanc on 2026-12-22; the other series were not read.
+- The code does not read the Specimen Type Code Sequence yet. Read on 2026-12-22 for one instance of each of the 340 slide series on Orthanc that are not CPTAC-LUAD (before the IDC smears were added): 253 have none, 51 say `Excision` (a procedure; 6 of them with the code value `658101` instead of `65801008`), 27 `SRT:G-8439` tissue section, 8 tissue specimen (4 of them the Hologic slides) and 1 `Slide`. **No file on Orthanc states a cytology type.**
 - Hologic does not write the content items as the standard says: the technique and the stains are the concept *names* (e.g. name `SCT:726445004 ThinPrep`, text value `ThinPrep`), and there is no Processing type. So rule 1 must look at the names and the values, and no Staining is created from these steps today.
 - The retrieval, the sampling steps and the Stainings link to this sample in the same way as to a Tissue Section.
-- Real data: only the 4 Hologic series (`HOL202501` to `HOL202504`) are known as cytology. They have no collection date, so **no sample is created for them** and this rule changes nothing in their output. Test it with synthetic data.
+- Real data on Orthanc: the 4 Hologic series (`HOL202501` to `HOL202504`) and the three IDC smears below. None of the headers that were read has a collection date, so **no sample is created for these slides**, and the rules cannot be seen in their output. Log which rule applied (debug level), so a run on them still shows it, and test the output with synthetic data.
+
+Cytology slides in IDC (release v26, checked on 2026-12-22; the header of one slide per row was read, all CC BY 4.0):
+
+| Collection | Slides | What the header says |
+|---|---|---|
+| `bonemarrowwsi_pediatricleukemia` | 246 bone marrow aspirate smears | The full chain: collection by aspiration (14766002), sampling method smear (448895004), May-Grunwald Giemsa stain (255803006). Specimen type `SCT:1179252003 Slide`, parent type `SCT:119295008 Aspirate` |
+| `cmb_mml` | 368 slides "EDTA  WG" | Only the stains Wright (373682001) and Giemsa (373646006), and EDTA (69519002) as fixative; anatomic structure bone marrow; no specimen type |
+| `cmb_aml` | 29 slides "EDTA  WG" | The same, with the anatomic structure whole blood |
+
+What these slides add:
+
+- **The specimen and its parent have the same identifier** in the bone marrow smears: the vial and the slide are both called by the patient's identifier. The code matches samples by Specimen Identifier, so the aspirate and the smear become one sample. Create two samples (see [Decisions already made](#decisions-already-made)): the parent (the aspirate, with the material type from the parent specimen type) and the specimen on the slide. The Specimen Identifier alone is then not enough as a key: the collection step belongs to the parent, the staining to the specimen on the slide. Two samples with otherwise the same content must not be merged as duplicates.
+- **The "EDTA  WG" slides are the reason for rule 4**: without it they would become a Tissue Section, which is wrong. EDTA is an anticoagulant for blood and marrow, but it is also used to decalcify bone: `cmb_mml` has one slide that is EDTA and paraffin embedded, so EDTA alone is not proof and rule 4 also looks at the embedding medium.
+- **Wright + Giemsa are two substances**, so the Staining gets no code today. Give it 104215003 \|Wright-Giemsa stain method (procedure)\|, with a rule like the one for H&E (see [Decisions already made](#decisions-already-made)). This covers the 397 slides of `cmb_mml` and `cmb_aml`. Add it to `data_converter.py`, with a test for both orders of the two substances.
+- **One slide per row of the table is on Orthanc** since 2026-12-22, with only the lower pyramid levels (7 instances, 143 MB; the full slides are 2.5 to 4.9 GB each): `A1D0C6E83F027327D8461063F4AC58A6` (bone marrow smear), `MSB-07473` (`cmb_mml`) and `MSB-05702` (`cmb_aml`). They are in `scripts/patient_ids_wsi_idc.txt`. As for `HTA7_940`, the real base level is missing, so do not use them to test the size of the slide.
 
 **Tests and docs**
 
-- Synthetic, cytology: a ThinPrep step with the specimen type "Tissue specimen", each specimen type of rule 2, no specimen type, and a collection date in each. The Tissue Section cases of step 4 must not change.
-- Synthetic, retrieval: the method in each of the three places, no method, no date, a specimen with a parent chain, and a collected specimen that is the slide itself. `he_slide_specimen` in `tests/synthetic.py` has the method only as Sampling method; add the usual place.
-- Run `3f54b6373d0a6e20`, `PRAMANAPATIENT2` and `HOL202503` on Orthanc.
+- Synthetic, cytology: a ThinPrep step with the specimen type "Tissue specimen", a smear as sampling method, each specimen type of rule 3, EDTA with and without an embedding medium, a parent with the same identifier, no specimen type, and a collection date in each. The Tissue Section cases of step 4 must not change.
+- Synthetic, retrieval: the method in each of the three places, no method, a method without a Processing type, no date, a specimen with a parent chain, and a collected specimen that is the slide itself. `he_slide_specimen` in `tests/synthetic.py` has the method only as Sampling method; add the usual place.
+- Run `3f54b6373d0a6e20`, `PRAMANAPATIENT2`, `HOL202503` and the three IDC smears on Orthanc.
 - Update the rules in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), and the sentence in [Sample-Processing.md](Sample-Processing.md) that says the conversion does not write the sample retrieval yet.
 
 ### 6. Check with real data
