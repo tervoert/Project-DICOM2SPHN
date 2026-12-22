@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 4 are done (2026-12-22); step 5 (sample retrieval) and step 6 (check with real data) are open.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 4 are done (2026-12-22); step 5 (sample retrieval and cytology slides) and step 6 (check with real data) are open.
 
 ## Goal
 
@@ -65,6 +65,7 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 - **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A **Tissue Block is only created for a specimen whose container is a tissue cassette** (SCT 434464009). The sampling method "Block sectioning" alone is not enough: in the HTAN slides its parent is the whole collected specimen (see [Other IDC collections](#other-idc-collections)). Without a cassette the parent stays a general SPHN Sample.
 - **Samples only with a collection date** (2026-12-22): *has collection datetime* is required (1:1) for every Sample. The Tissue Section and its parent samples are created only when a collection step of the specimen has a DateTime of processing (DCM 111702). All samples of the chain get the earliest of these dates. Without it they are left out with a warning; the Histology Slide and the Stainings are still created, the Stainings without an input sample.
 - **Staining code from the stain substances** (2026-12-22): hematoxylin with water or spirit soluble eosin → 104210008 \|Hematoxylin and eosin stain method\|. One other substance of DICOM CID 8112 "Specimen Stain" → the SNOMED CT staining method of the same name, from a fixed table of 191 substances (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|). Several substances that are not H&E, the 26 substances without a method of the same name, texts and LOINC codes give no code, with a warning.
+- **Material type of a liquid-based cytology slide** (2026-12-22): it comes from the preparation technique, not from the specimen type in the file. A slide made with a liquid-based technique (SCT 726444000 or a descendant, e.g. ThinPrep) gives an SPHN Sample with 430346005 \|Liquid based cytologic material (specimen)\|, also when the file says "Tissue specimen".
 
 ## Steps
 
@@ -153,7 +154,9 @@ The plan was:
 - Tissue Section, Tissue Block and Staining from the Specimen Description Sequence (0040,0560) and its Specimen Preparation Sequence (0040,0610) (DICOM TID 8001): one Sample per specimen, Sample Processing steps with predecessors, the staining step as Staining with the stain codes. Real data often has only the stain, or nothing; handle every attribute as optional.
 - A routine stain in DICOM is a substance code (e.g. hematoxylin, eosin). Map it to the Staining *has code* only if the value set allows it. The same "Using substance" item can also hold an immunostain, an antibody or a probe (see [Other IDC collections](#other-idc-collections)): recognize these and log them, but leave Antibody and Probe empty until the user decides to implement those classes. Ask the user when the mapping is not clear.
 
-### 5. Sample retrieval
+### 5. Sample retrieval and cytology slides
+
+**Sample retrieval**
 
 The first step of the chain is missing: how the tissue was taken from the patient. In the SDPI relationships diagram this is an SPHN Sample Processing **without an input**, with the first SPHN Sample as output and the retrieval procedure as code, e.g. 86273004 \|Biopsy (procedure)\| or 38102005 \|Cholecystectomy (procedure)\| (see [Sample-Processing.md](Sample-Processing.md#has_predecessor_list-the-order-of-the-processing-steps)). Today `dicom_specimen_reader.py` only takes the date from the collection step.
 
@@ -162,7 +165,7 @@ What to build:
 - One `SPHNSampleProcessing` per collection step (Processing type SCT 17636008 \|Specimen collection\|) of a specimen in the chain:
   - *has output*: the sample of the specimen that the step names (Specimen Identifier); normally the first sample of the chain. *has input* stays empty.
   - *has start datetime*: the DateTime of processing (DCM 111702) of the step.
-  - *has code*: the collection method, if it is a SNOMED CT code; else no code, with a warning.
+  - *has code*: the collection method, if it is 118292001 \|Removal (procedure)\| or a descendant (the rule of the SDPI diagram, checked with the SNOMED CT terminology); else no code, with a warning.
   - patient and source system as for the sampling steps.
 - *has predecessor*: the step that uses this sample next gets the retrieval as predecessor. This is the sampling step that has the sample as input, or the Staining when the collected specimen is the one on the slide (no sampling step).
 - Only when the samples are created, so only with a collection date (see [Decisions already made](#decisions-already-made)). Without a date there is no sample to link to: no retrieval step.
@@ -181,10 +184,28 @@ Where the collection method is, in the WG-26 files (109 series have a collection
 - One series has the code of Excision with the meaning "Tissue section": use the code value, not the meaning.
 - **Only 18 of the 109 series have a collection date** (17 with Biopsy, among them patient `3f54b6373d0a6e20`; 1 with Excision, `PRAMANAPATIENT2`, the one with the `DCM` concept name). Only these give a retrieval step.
 
-Tests and docs:
+**Cytology slides**
 
-- Synthetic: the method in each of the three places, no method, no date, a specimen with a parent chain, and a collected specimen that is the slide itself. `he_slide_specimen` in `tests/synthetic.py` has the method only as Sampling method; add the usual place.
-- Run `3f54b6373d0a6e20` and `PRAMANAPATIENT2` on Orthanc.
+Today the specimen on the slide always becomes a Tissue Section. That is wrong for a smear or another cytology slide: it is not cut from a block. It must become a general SPHN Sample. The Histology Slide can point to it, because *has sample* allows every SPHN Sample (see [Sample-Processing.md](Sample-Processing.md#has_predecessor_list-the-order-of-the-processing-steps)).
+
+Proposed rules for the specimen on the slide, in this order:
+
+1. A preparation step names a liquid-based technique, SCT 726444000 \|Liquid-based preparation technique\| or a descendant (e.g. 726445004 \|ThinPrep cytology technique\|): an SPHN Sample with *has material type code* 430346005 \|Liquid based cytologic material\|, whatever the specimen type says.
+2. The Specimen Type Code Sequence (0040,059A) of the specimen is cytologic material (SCT 48469005), a smear (258433009), a fluid (258442002) or blood (119297000), or a descendant of these: an SPHN Sample with this code as *has material type code*.
+3. Everything else, also a missing specimen type: a Tissue Section, as today.
+
+- Rule 1 comes first because the files can contradict themselves: the Hologic slide that was read has the specimen type `SCT:119376003 Tissue specimen`, but is a ThinPrep Pap slide. The material type therefore follows from the technique (see [Decisions already made](#decisions-already-made)). Log a warning, once per series, when the specimen type in the file is another one.
+- Do not decide on texts such as the Study Description ("Papanicolaou smear") or the Specimen Short Description; log them at most.
+- The code does not read the Specimen Type Code Sequence yet. Many files leave it out, and some fill it with something else (`Excision`, a procedure; `SRT:G-8439`, tissue section). Seen in one instance of each of 60 slide series on Orthanc on 2026-12-22; the other series were not read.
+- Hologic does not write the content items as the standard says: the technique and the stains are the concept *names* (e.g. name `SCT:726445004 ThinPrep`, text value `ThinPrep`), and there is no Processing type. So rule 1 must look at the names and the values, and no Staining is created from these steps today.
+- The retrieval, the sampling steps and the Stainings link to this sample in the same way as to a Tissue Section.
+- Real data: only the 4 Hologic series (`HOL202501` to `HOL202504`) are known as cytology. They have no collection date, so **no sample is created for them** and this rule changes nothing in their output. Test it with synthetic data.
+
+**Tests and docs**
+
+- Synthetic, cytology: a ThinPrep step with the specimen type "Tissue specimen", each specimen type of rule 2, no specimen type, and a collection date in each. The Tissue Section cases of step 4 must not change.
+- Synthetic, retrieval: the method in each of the three places, no method, no date, a specimen with a parent chain, and a collected specimen that is the slide itself. `he_slide_specimen` in `tests/synthetic.py` has the method only as Sampling method; add the usual place.
+- Run `3f54b6373d0a6e20`, `PRAMANAPATIENT2` and `HOL202503` on Orthanc.
 - Update the rules in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), and the sentence in [Sample-Processing.md](Sample-Processing.md) that says the conversion does not write the sample retrieval yet.
 
 ### 6. Check with real data
