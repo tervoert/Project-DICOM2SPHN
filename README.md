@@ -13,6 +13,7 @@ The aim is to make imaging metadata available for secondary use in research, in 
 - **DICOMweb input**: queries a DICOMweb server (e.g. Orthanc) for one patient and walks through all their studies, series, instances and frames.
 - **SPHN concepts**: maps DICOM metadata to more than 60 SPHN concepts, among others:
   - `ImagingProcedure`, `ImagingSeries` and `ImagingFrame`, plus the modality-specific variants for **CT**, **MR**, **PET** and **X-ray**;
+  - with the optional SDPI pathology extension: `WholeSlideImagingSeries`, `WholeSlideImagingFrame` and `ExtendedDepthOfField` for **whole-slide microscopy**;
   - `ContrastAgentAdministrationEvent`, `ContrastAgent`, `ContrastAgentActiveIngredient` and `FlowProfileInterval`;
   - `RadiopharmaceuticalAdministrationEvent`, `Radiopharmaceutical` and `Radionuclide`;
   - `CardiacSynchronization` and `RespiratorySynchronization`, `ImagingDevice`, `DataFile`, `BodySite`, `Laterality`, `BodyPosition`, `AnatomicalProjection`;
@@ -20,6 +21,7 @@ The aim is to make imaging metadata available for secondary use in research, in 
 - **Coded terminologies**: maps DICOM coded values (DCM, SNOMED CT, including the retired SNOMED-RT/SRT codes found in older data) to SNOMED CT and UCUM codes. Examples are contrast agents and ingredients (DICOM Tables CID 12/13), administration routes (DICOM Table CID 11), and radiopharmaceuticals and radionuclides (DICOM Tables CID 25/18, 4020/4021).
 - **Legacy and enhanced DICOM**: reads both the legacy and the enhanced Contrast/Bolus module, the PET Isotope module, and per-frame functional groups of enhanced multi-frame objects.
 - **Timezones**: DICOM local dates and times become ISO 8601 date-times, using `TimezoneOffsetFromUTC` when it is present and a configurable IANA timezone otherwise.
+- **Whole-slide images**: one SPHN ImagingFrame per selected instance (pyramid level), not per tile, with the image size from the Total Pixel Matrix. By default only the base level of the `VOLUME` images (see [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md)).
 - **Optional de-duplication**: can store only unique imaging procedures, series and/or frames, to reduce redundant metadata.
 - **Validated models**: every SPHN concept is a [pydantic](https://docs.pydantic.dev/) model that checks its values against the SPHN RDF schema (value sets, cardinalities, units).
 
@@ -92,13 +94,14 @@ The main sections are:
 | Section | Purpose |
 |---|---|
 | `[SPHN]` | Path to the SPHN RDF schema file (`sphn_rdf_schema_file_path`) |
-| `[SDPI]` | Optional path to the SDPI RDF schema file (`sdpi_rdf_schema_file_path`), the pathology extension of SPHN (draft 2027.2). It is added to the SPHN schema and must import the same SPHN version. The SDPI classes for whole-slide imaging are not implemented yet (see [SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md)) |
+| `[SDPI]` | Optional path to the SDPI RDF schema file (`sdpi_rdf_schema_file_path`), the pathology extension of SPHN (draft 2027.2). It is added to the SPHN schema and must import the same SPHN version. With it, whole-slide series become SDPI `WholeSlideImagingSeries` (see [SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md)) |
 | `[SPHN.external_terminologies]` | Optional paths to the SPHN SNOMED CT release (`snomed-ct-CH_file_path`), used to check that the body site codes are SNOMED CT body structures (see [BodySite.md](docs/BodySite.md)), and to the SPHN UCUM release (`ucum_file_path`), used to find and check the units of the imaging metric (see [Imaging-Metric.md](docs/Imaging-Metric.md)) |
 | `[SPHN.data_provider]` | Category, department and institution code of the data provider |
 | `[SPHN.source_system]` | Name, purpose and category of the source system (e.g. the PACS) |
 | `[dicomweb_api_user]` | DICOMweb base URL, username, password and request timeout |
 | `[dicom_options]` | Allowed SOP classes (by default all image SOP classes, see [Supported DICOM SOP Classes](docs/Supported_DICOM_SOP_Classes.md)), local timezone, and fallback dates and times for studies and contrast administrations |
 | `[data_processing]` | Store only unique imaging procedures, series and/or frames (the frame start and end datetimes are only added when frames are not de-duplicated, see [Frame-DateTime.md](docs/Frame-DateTime.md)); optionally guess the contrast agent phase (see [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md)) and the cardiac and respiratory synchronization (see [Synchronization.md](docs/Synchronization.md)) from the Series Description |
+| `[whole_slide_imaging]` | Optional. The whole-slide instances to convert: `include_image_types` (Image Type value 3, default `["VOLUME"]`) and `volume_pyramid_levels` (`"base"`, the default, or `"all"`); see [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md#configuration) |
 
 > **Note:** `config.toml` contains credentials. Do not commit it to version control.
 
@@ -119,10 +122,16 @@ python -m dicom2sphn -p <DICOM PatientID> -c config.toml
 | Option | Short | Default | Description |
 |---|---|---|---|
 | `--patient_id` | `-p` | `C3L-00422` | The DICOM PatientID to export |
-| `--output_file_path_specification` | `-o` | `output/output_patient_{patient_id}_{file_id}.json` | Output file path. It must contain `{patient_id}` and `{file_id}` |
+| `--output_file_path_specification` | `-o` | `output/output_patient_{patient_id}_{file_id}.json` | Output file path. It must contain `{patient_id}` and `{file_id}`. The folder is created if it does not exist |
 | `--config_file` | `-c` | `config.toml` | The configuration file |
 
 The default patient comes from the CPTAC-LUAD collection of [The Cancer Imaging Archive (TCIA)](https://www.cancerimagingarchive.net/).
+
+### The PatientID
+
+- The PatientID must not be empty and must not contain the DICOM query characters `*`, `?` or `\`. The studies are found with a DICOMweb search on the PatientID, and the server reads these characters as wildcards or as several values. Such a PatientID gives exit code `1`.
+- The SPHN SubjectPseudoIdentifier is made from the PatientID. A study that the server returns without a PatientID, with an empty PatientID or with another PatientID is skipped with a warning, and counted at the end of the run ("Skipped DICOM Study because of its PatientID").
+- A study without a PatientID is never found by a search on a PatientID. To find such studies on the server, use [`scripts/find_studies_without_patient_id.py`](#finding-studies-without-a-usable-patientid).
 
 **Exit codes**
 
@@ -195,6 +204,23 @@ You can edit the file afterwards, for example to remove patients or to add `#` c
 
 > **Note:** a DICOMweb server can limit the number of results of one QIDO-RS query. If the list seems too short, check the server settings, or use the Orthanc REST API example.
 
+### Finding studies without a usable PatientID
+
+The script `scripts/find_studies_without_patient_id.py` lists the studies on the DICOMweb server that DICOM2SPHN cannot process because of their PatientID: no PatientID, an empty PatientID, several values, or a PatientID with `*`, `?` or `\`. It reads all studies with QIDO-RS, page by page, and changes nothing on the server. The URL, user and timeout come from the `[dicomweb_api_user]` section of the configuration file.
+
+```bash
+python scripts/find_studies_without_patient_id.py -c config.toml
+python scripts/find_studies_without_patient_id.py -c config.toml --csv D:/checks/studies_without_patient_id.csv
+```
+
+| Option | Short | Default | Description |
+|---|---|---|---|
+| `--config_file` | `-c` | `config.toml` | The configuration file |
+| `--page_size` | | `1000` | Number of studies per QIDO-RS request |
+| `--csv` | | (none) | Also write the studies found to this CSV file |
+
+The script prints one line per study found, with the reason, StudyInstanceUID, StudyDate, modalities and the number of series and instances. It returns exit code `0` if every study can be processed, `2` if at least one study was found, and `1` on an error. The output can identify studies: keep it outside the repository. On the test Orthanc server (21,548 studies) one run took about 1.5 minutes and found no study (2026-12-22).
+
 ---
 
 ## Output
@@ -253,7 +279,9 @@ Project-DICOM2SPHN/
 │   └── dicom_vendors_scanners_tag_mappings.md
 │                                     DICOM tags of vendors and scanners for the imaging device and software
 ├── scripts/
-│   └── run_patient_list.py           Runs DICOM2SPHN for every PatientID in a text file
+│   ├── run_patient_list.py           Runs DICOM2SPHN for every PatientID in a text file
+│   └── find_studies_without_patient_id.py
+│                                     Lists the studies on the server without a PatientID that DICOM2SPHN can process
 ├── tests/                            Unit tests (pytest, synthetic DICOM data) and the regression comparison; see tests/README.md
 └── src/dicom2sphn/
     ├── cli.py, main.py               Command line interface and main program
@@ -291,7 +319,7 @@ Project-DICOM2SPHN/
 - [Image-and-Frame-Type.md](docs/Image-and-Frame-Type.md): how the DICOM Image Type and Frame Type are converted to the SPHN ImagingFrame type value set.
 - [Imaging-Metric.md](docs/Imaging-Metric.md): how the SPHN ImagingMetric of every frame (the physical quantity of the pixel values, with its unit) is derived from the DICOM Real World Value Mapping, the PET Units and SUV Type, and the Rescale Type, including enhanced multi-frame instances.
 - [Pixel-and-Image-Dimensions.md](docs/Pixel-and-Image-Dimensions.md): how the SPHN ImageDimensions and PixelDimensions of every frame are extracted (Rows, Columns, Pixel Spacing, Slice Thickness and Spacing Between Slices), including enhanced multi-frame instances.
-- [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md): design note (not implemented) on whole-slide microscopy in DICOM: the images of a series (volume, thumbnail, label, overview, optical paths), the resolution pyramid with one multi-frame instance per level and tiles as frames, the Total Pixel Matrix, Imaged Volume and Pixel Spacing attributes and their levels, and the proposed mapping to the SPHN ImageDimensions and the SDPI pathology extension.
+- [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md): design note on whole-slide microscopy in DICOM: the images of a series (volume, thumbnail, label, overview, optical paths), the resolution pyramid with one multi-frame instance per level and tiles as frames, the Total Pixel Matrix, Imaged Volume and Pixel Spacing attributes and their levels, the mapping to the SPHN ImageDimensions and the SDPI pathology extension, and the `[whole_slide_imaging]` configuration. The series and frames, the Focus Method and the Extended Depth of Field are implemented; the optical paths and the slide are not yet.
 - [Sample-Processing.md](docs/Sample-Processing.md): how the SPHN SampleProcessing links its processing steps with `has_predecessor_list` (order of the steps, cycles, JSON output), how the class refers to itself (`from __future__ import annotations`, forward references) and what `model_rebuild()` does.
 - [Supported_DICOM_SOP_Classes.md](docs/Supported_DICOM_SOP_Classes.md): the DICOM SOP Classes that can be processed, with their modality, IOD and SPHN ImagingSeries and ImagingFrame.
 

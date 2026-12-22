@@ -112,6 +112,22 @@ class DWPatientProcessor:
             # Create a StudyProcessor instance to process the DICOM Study
             dw_study_processor = DWStudyProcessor()
 
+            # Check the PatientID that the DICOMweb server returned for the study (Edwin 2026-12-22).
+            # The study is found with a search on the requested PatientID, but the SPHN SubjectPseudoIdentifier is made
+            # from that PatientID: a study without a PatientID or with another PatientID is skipped with a warning.
+            skip_reason = self.get_study_patient_id_skip_reason(
+                study_search_response_item_ds, dw_study_processor, current_study_number, context, indent=indent+4)
+            if skip_reason is not None:
+                data_store.increment_dicom_studies_skipped_counter()
+                data_store.add_skipped_study_patient_id_reason_to_dict(skip_reason)
+                data_store.reset_imaging_study_level()
+                logger.info(" "*(indent+2) + f"Skipped DICOM Study number: '{current_study_number}'" +
+                            f" of '{number_of_studies_in_current_patient_dataset}'" +
+                            f" for patient with PatientID: '{data_store.patient_id}' ({skip_reason})"
+                )
+                logger.info("")
+                continue
+
             # Start processing the next level
             dw_study_processor.process(study_search_response_item_ds, current_study_number, context, indent=indent+4)
 
@@ -208,3 +224,52 @@ class DWPatientProcessor:
     # -----------------------------------------------------------------------------------------------------------------
     # Private functions
     # -----------------------------------------------------------------------------------------------------------------
+
+    #
+    # Edwin 2026-12-22
+    #
+    def get_study_patient_id_skip_reason(self, study_ds: Dataset, dw_study_processor: DWStudyProcessor,
+                                         current_study_number: int, context: Context, indent: int=0) -> str|None:
+        """
+        Returns why the study must be skipped because of its PatientID, or None if the study can be processed.
+        Parameters:
+            - study_ds: one item of the DICOMweb API "Study Resource Search Response Payload" as a DICOM dataset
+            - dw_study_processor: the DWStudyProcessor that reads the PatientID from the dataset
+            - current_study_number: the number of the study, for the log
+            - context: The Context object that holds the data_store, logger and other relevant information
+            - indent: The indentation level for logging (default is 0)
+
+        A study is skipped when the server returned no PatientID, an empty PatientID, or another PatientID than the
+        requested one. Without the PatientID no SPHN SubjectPseudoIdentifier can be made for the study.
+        """
+
+        # Checks
+        assert isinstance(study_ds, Dataset)
+        assert isinstance(dw_study_processor, DWStudyProcessor)
+        assert isinstance(current_study_number, int) and current_study_number>0
+        assert isinstance(context, Context)
+        assert isinstance(indent,int) and indent>=0
+
+        logger = context.logger
+        data_store = context.data_store
+
+        study_instance_uid = study_ds.get("StudyInstanceUID", "")
+
+        # Logs a warning if the PatientID is missing, empty or has an unknown format
+        study_patient_id = dw_study_processor.get_patient_id_from_dicomweb_response(study_ds, context, indent=indent)
+
+        if study_patient_id is None:
+            logger.warning(" "*(indent+0) + f"DICOM Study number: '{current_study_number}'" +
+                           f" with StudyInstanceUID: '{study_instance_uid}' has no PatientID and is skipped" +
+                           f" (requested PatientID: '{data_store.patient_id}')"
+            )
+            return "PatientID missing or empty"
+
+        if study_patient_id != data_store.patient_id:
+            logger.warning(" "*(indent+0) + f"DICOM Study number: '{current_study_number}'" +
+                           f" with StudyInstanceUID: '{study_instance_uid}' has the PatientID: '{study_patient_id}'" +
+                           f" instead of the requested PatientID: '{data_store.patient_id}' and is skipped"
+            )
+            return "PatientID differs from the requested PatientID"
+
+        return None

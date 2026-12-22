@@ -7,6 +7,7 @@ import time
 from datetime import timedelta
 
 import pydicom
+import requests
 from pydicom import Dataset
 from pydicom.uid import UID
 
@@ -19,7 +20,12 @@ from .dicom_imaging_procedure_code_reader import (
 from .dicom_instance_reader import get_instance_metadata_from_dicom
 from .dicom_series_reader import get_series_metadata_from_dicom
 from .dicom_study_reader import get_study_metadata_from_dicom
+from .dicom_whole_slide_imaging_reader import (
+    WSI_SOP_CLASS_UID,
+    get_whole_slide_imaging_metadata_from_dicom,
+)
 from .dw_frame_processor import DWFrameProcessor
+from .sdpi_concepts.sdpi_whole_slide_imaging_series import SDPIWholeSlideImagingSeries
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_computed_tomography_imaging_series import (
     SPHNComputedTomographyImagingSeries,
@@ -172,11 +178,18 @@ class DWInstanceProcessor:
 
         # Run Query
         # Get all SOP Instance metadata (Entire DICOM Header)
-        instance_metadata_json = dw_client.retrieve_instance_metadata(
-            study_instance_uid=data_store.study_instance_uid,
-            series_instance_uid=data_store.series_instance_uid,
-            sop_instance_uid=data_store.sop_instance_uid
-        )
+        # Some servers list an instance whose metadata they cannot return (e.g. HTTP 404): the instance is skipped
+        try:
+            instance_metadata_json = dw_client.retrieve_instance_metadata(
+                study_instance_uid=data_store.study_instance_uid,
+                series_instance_uid=data_store.series_instance_uid,
+                sop_instance_uid=data_store.sop_instance_uid
+            )
+        except requests.exceptions.HTTPError as error:
+            logger.warning(" "*(indent+2) + "The DICOMweb server did not return the metadata of this DICOM Instance" +
+                           f" (SOPInstanceUID: '{data_store.sop_instance_uid}'): '{error}'; the instance is skipped")
+            data_store.increment_dicom_instances_skipped_counter()
+            return
 
         stop_time_t99 = time.perf_counter()
         logger.debug(" "*(indent+2) + "Done  querying DICOMweb server for the metadata of this DICOM Instance" +
@@ -373,6 +386,15 @@ class DWInstanceProcessor:
                     has_source_system_list = [data_store.sphn_source_system],
                     has_imaging_modality_code = imaging_modality_code
                 )
+            elif sop_class_uid == WSI_SOP_CLASS_UID and data_store.sphn_schema.has_sdpi_schema():
+                # Create a specific SDPI WholeSlideImagingSeries (needs the SDPI schema, else a general SPHN ImagingSeries)
+                logger.debug(" "*(indent+4) + "Creating an SDPI WholeSlideImagingSeries")
+                sphn_imaging_series = SDPIWholeSlideImagingSeries(
+                    sphn_schema = data_store.sphn_schema,
+                    has_subject_pseudo_identifier = data_store.sphn_subject_pseudo_identifier,
+                    has_source_system_list = [data_store.sphn_source_system],
+                    has_imaging_modality_code = imaging_modality_code
+                )
             else:
                 # Create a general SPHN ImagingSeries
                 logger.debug(" "*(indent+4) + "Creating a general SPHN ImagingSeries")
@@ -471,6 +493,14 @@ class DWInstanceProcessor:
 
         assert data_store.number_of_frames_in_instance > 0
 
+        # Whole-slide images: a DICOM frame is a tile. One SPHN ImagingFrame is created per instance (pyramid level),
+        # so the SPHN ImagingSeries has_number_of_frames counts these, not the tiles (see docs/Whole-Slide-Imaging.md)
+        if sop_class_uid == WSI_SOP_CLASS_UID:
+            data_store.is_whole_slide_instance = True
+            data_store.whole_slide_number_of_tiles = data_store.number_of_frames_in_instance
+            data_store.number_of_frames_in_instance = 1
+            logger.debug(" "*(indent+2) + f"Whole-slide instance with '{data_store.whole_slide_number_of_tiles}' tile(s): one SPHN ImagingFrame")
+
         # -------------------------------------------------------------------------------------------------------------
         # Start collecting metadata from the entire DICOM Instance dataset for the current ImagingStudy and ImagingSeries
         # -------------------------------------------------------------------------------------------------------------
@@ -485,6 +515,10 @@ class DWInstanceProcessor:
 
         # Get SPHN ImagingFrame metadata that applies to the whole instance (only read once per instance)
         get_instance_metadata_from_dicom(instance_ds, context, indent=indent+4)
+
+        # Whole-slide images: the Total Pixel Matrix, the Imaged Volume check, the Focus Method and Extended Depth of Field
+        if data_store.is_whole_slide_instance:
+            get_whole_slide_imaging_metadata_from_dicom(instance_ds, context, indent=indent+4)
 
         logger.debug(" "*(indent+2) + "Done  collecting more DICOM metadata from instance_ds for the current ImagingStudy and ImagingSeries")
 

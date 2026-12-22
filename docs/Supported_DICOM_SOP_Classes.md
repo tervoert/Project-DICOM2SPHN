@@ -14,7 +14,7 @@ SOP Classes without image data are not listed, for example structured reports, p
 | Modality | Value of the DICOM Modality (0008,0060) attribute, as required by the IOD in DICOM PS3.3. `any` means that the IOD allows any modality |
 | IOD | The Information Object Definition (DICOM PS3.3) |
 | pydicom | The [pydicom UID](https://pydicom.github.io/pydicom/stable/reference/uid.html) constant. Empty if pydicom has no constant for this UID |
-| SPHN ImagingSeries / ImagingFrame | The SPHN concepts that DICOM2SPHN creates: for example *X-Ray* creates an `XRayImagingSeries` and an `XRayImagingFrame`. *General* creates an `ImagingSeries` and an `ImagingFrame` |
+| SPHN ImagingSeries / ImagingFrame | The SPHN concepts that DICOM2SPHN creates: for example *X-Ray* creates an `XRayImagingSeries` and an `XRayImagingFrame`. *General* creates an `ImagingSeries` and an `ImagingFrame`. *Whole Slide* creates an SDPI `WholeSlideImagingSeries` and `WholeSlideImagingFrame` when the SDPI schema is loaded, else a general `ImagingSeries` and `ImagingFrame`; one frame per instance, not per tile (see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md)) |
 
 ## Table
 
@@ -77,7 +77,7 @@ SOP Classes without image data are not listed, for example structured reports, p
 | Yes | Wide Field Ophthalmic Photography 3D Coordinates Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.5.6` | OP | Wide Field Ophthalmic Photography 3D Coordinates Image IOD | `pydicom.uid.WideFieldOphthalmicPhotography3DCoordinatesImageStorage` | General |
 | Yes | Ophthalmic Optical Coherence Tomography En Face Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.5.7` | OPTENF | Ophthalmic Optical Coherence Tomography En Face Image IOD | `pydicom.uid.OphthalmicOpticalCoherenceTomographyEnFaceImageStorage` | General |
 | Yes | Ophthalmic Optical Coherence Tomography B-scan Volume Analysis Storage | `1.2.840.10008.5.1.4.1.1.77.1.5.8` | OPTBSV | Ophthalmic Optical Coherence Tomography B-scan Volume Analysis IOD | `pydicom.uid.OphthalmicOpticalCoherenceTomographyBscanVolumeAnalysisStorage` | General |
-| Yes | VL Whole Slide Microscopy Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.6` | SM | VL Whole Slide Microscopy Image IOD | `pydicom.uid.VLWholeSlideMicroscopyImageStorage` | General |
+| Yes | VL Whole Slide Microscopy Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.6` | SM | VL Whole Slide Microscopy Image IOD | `pydicom.uid.VLWholeSlideMicroscopyImageStorage` | Whole Slide |
 | Yes | Dermoscopic Photography Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.7` | DMS | Dermoscopic Photography Image IOD | `pydicom.uid.DermoscopicPhotographyImageStorage` | General |
 | Yes | Confocal Microscopy Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.8` | CFM | Confocal Microscopy Image IOD | `pydicom.uid.ConfocalMicroscopyImageStorage` | General |
 | Yes | Confocal Microscopy Tiled Pyramidal Image Storage | `1.2.840.10008.5.1.4.1.1.77.1.9` | CFM | Confocal Microscopy Tiled Pyramidal Image IOD | `pydicom.uid.ConfocalMicroscopyTiledPyramidalImageStorage` | General |

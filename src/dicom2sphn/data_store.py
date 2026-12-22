@@ -97,6 +97,12 @@ class DataStore:
     skipped_sop_class_uid_dict: dict[str, tuple[int, str]]  # Key: SOPClassUID, Value: (Count, SOPClassUIDName)
     skipped_frame_type_dict: dict[str, int] # Key: FrameType, Value: Count
 
+    # Dictionary to keep track of the skipped whole-slide instances (see docs/Whole-Slide-Imaging.md)
+    skipped_whole_slide_image_type_dict: dict[str, int] # Key: Image Type value 3 (e.g. 'LABEL', 'VOLUME (not the base level)'), Value: Count
+
+    # Dictionary to keep track of the studies skipped because of their PatientID
+    skipped_study_patient_id_dict: dict[str, int] # Key: reason (e.g. 'PatientID missing or empty'), Value: Count
+
 
     # Dictionary to keep track of DICOM contrast bolus agent
     contrast_bolus_agent_dict: dict[str, int] # Key: ContrastBolusAgent, Value: Count
@@ -155,6 +161,12 @@ class DataStore:
 
     number_of_frames_in_series: int=0
 
+    # Whole-slide imaging: values of the instances of the series, set on the series after the last instance
+    whole_slide_focus_method_list: list[str]                                        # DICOM Focus Method (0048,0011) per instance
+    whole_slide_extended_depth_of_field_list: list[tuple[int|None, float|None]]     # (Number of Focal Planes, Distance Between Focal Planes in um) per instance with Extended Depth of Field YES
+    whole_slide_extended_depth_of_field_no_count: int=0                             # Instances with Extended Depth of Field NO or not given
+    whole_slide_imaged_volume_warning_logged: bool=False                            # The Imaged Volume check warns once per series
+
 
     #
     # Imaging Device related
@@ -174,6 +186,8 @@ class DataStore:
     sop_class_uid: str|None=None
     sop_class_uid_name: str|None=None
     number_of_frames_in_instance: int=0
+    is_whole_slide_instance: bool=False             # VL Whole Slide Microscopy Image: one SPHN ImagingFrame per instance
+    whole_slide_number_of_tiles: int|None=None      # DICOM Number of Frames (0028,0008) of a whole-slide instance (the tiles)
 
     instance_ds: Dataset|None=None
 
@@ -366,6 +380,11 @@ class DataStore:
 
         self.skipped_sop_class_uid_dict = {}
         self.skipped_frame_type_dict = {}
+        self.skipped_whole_slide_image_type_dict = {}
+        self.skipped_study_patient_id_dict = {}
+
+        self.whole_slide_focus_method_list = []
+        self.whole_slide_extended_depth_of_field_list = []
 
         self.contrast_bolus_agent_dict = {}
 
@@ -444,7 +463,7 @@ class DataStore:
 
 
     #
-    # Edwin 2026-07-16
+    # Edwin 2026-07-16, 2026-12-22
     #
     def write_json_string_to_file(self, json_string: str, output_file_path_specification: str="output_patient_{patient_id}-file_{file_id}.json", indent: int=0) -> None:
         """
@@ -471,6 +490,9 @@ class DataStore:
 
         if file_path.is_file():
             raise FileExistsError(f"Output file path:'{file_path}' already exists.")
+
+        # Create the output folder if it does not exist (Edwin 2026-12-22)
+        file_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Writing
         with open(file_path, "w", encoding="utf-8") as outfile:
@@ -553,6 +575,11 @@ class DataStore:
 
         self.number_of_frames_in_series = 0
 
+        self.whole_slide_focus_method_list = []
+        self.whole_slide_extended_depth_of_field_list = []
+        self.whole_slide_extended_depth_of_field_no_count = 0
+        self.whole_slide_imaged_volume_warning_logged = False
+
         self.number_of_dicom_instances_processed = 0
         self.number_of_dicom_instances_skipped = 0
         self.number_of_sphn_imaging_frames_stored = 0
@@ -580,6 +607,8 @@ class DataStore:
         self.sop_class_uid = None
         self.sop_class_uid_name =None
         self.number_of_frames_in_instance = 0
+        self.is_whole_slide_instance = False
+        self.whole_slide_number_of_tiles = None
         self.instance_ds = None
 
         self.number_of_dicom_frames_processed = 0
@@ -853,6 +882,36 @@ class DataStore:
             self.skipped_frame_type_dict[frame_type] = 1
         else:
             self.skipped_frame_type_dict[frame_type] += 1
+
+
+    #
+    # Edwin 2026-12-22
+    #
+    def add_skipped_whole_slide_image_type_to_dict(self, image_type: str) -> None:
+        """
+        Adds a skipped whole-slide image type (Image Type value 3, or a reason) to the dictionary for statistics.
+        """
+
+        # Checks
+        assert is_valid_string(image_type)
+        assert self.skipped_whole_slide_image_type_dict is not None and isinstance(self.skipped_whole_slide_image_type_dict, dict)
+
+        self.skipped_whole_slide_image_type_dict[image_type] = self.skipped_whole_slide_image_type_dict.get(image_type, 0) + 1
+
+
+    #
+    # Edwin 2026-12-22
+    #
+    def add_skipped_study_patient_id_reason_to_dict(self, reason: str) -> None:
+        """
+        Adds the reason why a study was skipped because of its PatientID to the dictionary for statistics.
+        """
+
+        # Checks
+        assert is_valid_string(reason)
+        assert self.skipped_study_patient_id_dict is not None and isinstance(self.skipped_study_patient_id_dict, dict)
+
+        self.skipped_study_patient_id_dict[reason] = self.skipped_study_patient_id_dict.get(reason, 0) + 1
 
 
     #

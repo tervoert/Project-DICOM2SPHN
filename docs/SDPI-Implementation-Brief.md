@@ -54,7 +54,7 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 
 ## Decisions already made
 
-- **One frame per pyramid level**, not per tile. By default only the base level of the `VOLUME` images; see the proposed `[whole_slide_imaging]` configuration in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#configuration). `LABEL` and `OVERVIEW` images are off by default, because the slide label can show patient identifiers.
+- **One frame per pyramid level**, not per tile. By default only the base level of the `VOLUME` images; see the `[whole_slide_imaging]` configuration in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#configuration). `LABEL` and `OVERVIEW` images are off by default, because the slide label can show patient identifiers.
 - **Image dimensions** come from the Total Pixel Matrix (Columns, Rows, Focal Planes), not from the tile Rows and Columns. Pixel dimensions from the Pixel Measures as today. The Imaged Volume is only checked, with a warning when it does not match Total Pixel Matrix × Pixel Spacing; it is not stored.
 - **Focus method and optical paths are on the series**, although DICOM has them per instance. Collect them over the instances of the series; when instances disagree, log a warning.
 - **Optical paths may be deduplicated by their content**; the Optical Path Identifier (0048,0106) is only used internally to match items.
@@ -84,7 +84,20 @@ The plan was:
 - Tests: find the SDPI TTL like the other files (environment variable, e.g. `DICOM2SPHN_SDPI_SCHEMA`, else `config.toml`) and skip when it is not found. Update [tests/README.md](../tests/README.md).
 - Decide with the user where the SDPI classes go. Proposal: `src/dicom2sphn/sdpi_concepts/sdpi_<snake_case>.py`, class names `SDPI<ClassName>`, so they are apart from the SPHN classes.
 
-### 2. Whole Slide Imaging Series and Frame
+### 2. Whole Slide Imaging Series and Frame (done 2026-12-22)
+
+Done:
+
+- `sdpi_concepts/`: `SDPIConcept` (base class), `SDPIWholeSlideImagingSeries(SPHNImagingSeries)` with *has focus method code* and *has extended depth of field*, `SDPIWholeSlideImagingFrame(SPHNImagingFrame)` and `SDPIExtendedDepthOfField`. They need the SDPI schema. The focus method code is checked against the codes the SDPI schema allows.
+- `dicom_whole_slide_imaging_reader.py`: the selection of the instances, the Total Pixel Matrix, the Imaged Volume check, the focus method and the extended depth of field. Wired into the series, instance and frame processors. Without the SDPI schema the same selection applies, with general SPHN ImagingSeries and ImagingFrames (decided by the user).
+- The `[whole_slide_imaging]` options in `import_config_settings.py`, `Context` and `config-example.toml`, with all seven image types (decided by the user). The base level is the largest Total Pixel Matrix per pyramid, not Image Type value 4.
+- Metadata requests: a second QIDO-RS with `includefield` for the whole-slide series, then WADO-RS metadata only for the selected instances. An instance that the server lists but whose metadata gives an error (HTTP 404, seen on Orthanc for patient `PX7832548325932`) is skipped with a warning.
+- Concatenations: some scanners split one pyramid level into several instances (Concatenation UID (0020,9161)). Only the first part (In-concatenation Number (0020,9162)) is converted.
+- Measured on 2026-12-22 for patient `PID_666` (6 series; three with 46 instances, three with 189 to 198): the instances are concatenations, 11 per series at full size. Before the concatenation rule every part of the base level was converted: 407 instances in 4 min 3 s. With it: 66 instances (11 per series) in 1 min 19 s; the QIDO-RS of a series took 0.4 to 3.7 s. What separates the 11 full-size concatenations of a series (e.g. focal planes) was not checked. Patient `PX7832548325932` (Aperio): 4 series, one frame each, in 10 s.
+- Tests: `tests/unit/test_whole_slide_imaging.py` and `whole_slide_instance` / `whole_slide_series` in `tests/synthetic.py`.
+- Docs: [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md), [README.md](../README.md), [tests/README.md](../tests/README.md).
+
+The plan was:
 
 - `SDPIWholeSlideImagingSeries(SPHNImagingSeries)` and `SDPIWholeSlideImagingFrame(SPHNImagingFrame)`, like the CT/MR/PET/X-ray subclasses. In this step without the optical paths and the slide (fields can come in step 3 and 4).
 - Recognize whole-slide instances by the SOP Class UID 1.2.840.10008.5.1.4.1.1.77.1.6 and read Image Type value 3 (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`).
@@ -121,7 +134,7 @@ Inventory of 2026-12-21 (QIDO-RS, series level):
 - 251 studies with SM series: **310 SM series**, 62 annotation (ANN) and 3 SR series, about 3,700 instances, 140 PatientIDs.
 - Manufacturers (SM series): 3DHISTECH 105, Hamamatsu 54, Leica/Aperio 61 (6 + 8 converted from SVS by PixelMed), Roche Ventana 28, Philips 16, Huron 12, Pramana 10, Objective Imaging 6, Hologic 4, Grundium 3, SYI 3, Motic 2, generic-tiff 2, and one each of PathQA, Google, SamanTree and Nference.
 - `scripts/patient_ids_wsi.txt`: all 140 PatientIDs, each with a comment that lists its SM series, other modalities and scanners. `scripts/patient_ids_wsi_subset.txt`: 13 PatientIDs that together cover all 18 manufacturer names. Both files are git-ignored (`scripts/patient_ids*.txt`).
-- 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. The code should still handle an empty PatientID; ask the user how (skip with a warning is the safe default).
+- 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. Decision (2026-12-22): empty PatientIDs are not expected, but the code handles them. A study that the server returns without the requested PatientID (missing, empty or another one) is skipped with a warning, because no SPHN SubjectPseudoIdentifier can be made without it. A PatientID with `*`, `?` or `\` is rejected with exit code 1. `scripts/find_studies_without_patient_id.py` lists the studies on the server that cannot be processed; on 2026-12-22 it found none among 21,548 studies. See [README.md](../README.md#the-patientid).
 - Patient `95369d6b1530df5c` collects 47 SM series of many vendors (the WG-26 NOLIS data); one run of it is long.
 - Patient `Aliza-test-0035` of the radiology list `scripts/patient_ids.txt` also has 2 SM series (Aperio converted by PixelMed). After step 2 its output changes, which the regression comparison must expect.
 - **CPTAC-LUAD slides and the radiology list**: 38 of the 244 CPTAC-LUAD patients with slides in IDC are also in `scripts/patient_ids.txt`, among them `C3L-00422`, the default patient of the command line. Once their slides are on Orthanc, a run of these patients also finds SM series, so the regression comparison must expect new output for them. This holds for the current code too: it already accepts whole-slide images and loops over every tile, so such a run can also take much longer until step 2 is done. Make the regression baseline before the upload, or compare only the other series.

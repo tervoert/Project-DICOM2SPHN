@@ -18,7 +18,7 @@ from .context import Context
 from .dw_patient_processor import DWPatientProcessor
 from .import_config_settings import ImportConfigSettingsError, import_config_settings
 from .protocols import LoggerProtocol
-from .tools import is_valid_string
+from .tools import get_dicom_query_special_characters, is_valid_string
 
 # For type hints, see: https://docs.python.org/3/library/typing.html
 # https://mypy.readthedocs.io/en/stable/cheat_sheet_py3.html
@@ -59,6 +59,15 @@ def main(patient_id: str, output_file_path_specification: str, config_file: str)
     # Check if patient ID is a valid string
     if not is_valid_string(patient_id):
         logger.error(" "*(indent+4) + f"Patient ID '{patient_id}' is not a valid string.")
+        return 1 # Return 1 to indicate an error
+
+    # Check that the patient ID has no DICOM query wildcard ('*', '?') or value separator ('\').
+    # The studies are found with a DICOMweb search on the PatientID, so a wildcard would match studies of other patients
+    # (Edwin 2026-12-22)
+    special_characters = get_dicom_query_special_characters(patient_id)
+    if len(special_characters) > 0:
+        logger.error(" "*(indent+4) + f"Patient ID '{patient_id}' contains the DICOM query special character(s)" +
+                     f" {', '.join(repr(c) for c in special_characters)}. Wildcards and multiple values are not allowed.")
         return 1 # Return 1 to indicate an error
 
     # Check if "{patient_id}" is in the output_file_path_specification
@@ -190,6 +199,16 @@ def main(patient_id: str, output_file_path_specification: str, config_file: str)
     if len(data_store.skipped_frame_type_dict) > 0:
         for item,count in data_store.skipped_frame_type_dict.items():
             logger.info(" "*(indent+2) + f"Skipped Frame Type term: '{item}' with count: '{count}'.")
+        logger.info("")
+
+    if len(data_store.skipped_whole_slide_image_type_dict) > 0:
+        for item,count in data_store.skipped_whole_slide_image_type_dict.items():
+            logger.info(" "*(indent+2) + f"Skipped whole-slide image type: '{item}' with count: '{count}'.")
+        logger.info("")
+
+    if len(data_store.skipped_study_patient_id_dict) > 0:
+        for item,count in data_store.skipped_study_patient_id_dict.items():
+            logger.warning(" "*(indent+2) + f"Skipped DICOM Study because of its PatientID: '{item}' with count: '{count}'.")
         logger.info("")
 
     if len(data_store.contrast_bolus_agent_dict) > 0:

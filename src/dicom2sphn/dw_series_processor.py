@@ -11,6 +11,12 @@ from pydicom import Dataset
 
 from .context import Context
 from .data_converter import DataConverter
+from .dicom_whole_slide_imaging_reader import (
+    WSI_QIDO_INCLUDE_FIELDS,
+    is_whole_slide_instance,
+    select_whole_slide_instances,
+    set_whole_slide_imaging_series_metadata,
+)
 from .dw_instance_processor import DWInstanceProcessor
 from .tools import is_valid_string
 
@@ -161,11 +167,41 @@ class DWSeriesProcessor:
             data_store.increment_dicom_series_skipped_counter()
             return
 
+        # Converting JSON to DICOM Datasets
+        instance_search_response_ds_list = [Dataset.from_json(item_json) for item_json in instance_search_response_json]
+
+        # -------------------------------------------------------------------------------------------------------------
+        # Whole-slide images: select the instances to convert (image type, pyramid level), see docs/Whole-Slide-Imaging.md
+        # -------------------------------------------------------------------------------------------------------------
+
+        if any(is_whole_slide_instance(item_ds) for item_ds in instance_search_response_ds_list):
+
+            logger.debug(" "*(indent+2) + "Whole-slide instances found: querying the DICOMweb server for the image type and Total Pixel Matrix")
+
+            # The default QIDO-RS response has no Image Type, Total Pixel Matrix or Optical Path Sequence
+            instance_search_response_json = dw_client.search_for_instances(
+                study_instance_uid = data_store.study_instance_uid,
+                series_instance_uid = data_store.series_instance_uid,
+                fields = list(WSI_QIDO_INCLUDE_FIELDS),
+                get_remaining = False
+            )
+            instance_search_response_ds_list = [Dataset.from_json(item_json) for item_json in instance_search_response_json]
+
+            instance_search_response_ds_list = select_whole_slide_instances(instance_search_response_ds_list, context, indent=indent+4)
+            number_of_instances_in_current_series = len(instance_search_response_ds_list)
+
+            if number_of_instances_in_current_series == 0:
+                logger.info(" "*(indent+2) + "No whole-slide instances selected" +
+                            f" in series number : '{data_store.current_series_number}'" +
+                            f" with DICOM SeriesInstanceUID: '{data_store.series_instance_uid}'")
+                data_store.increment_dicom_series_skipped_counter()
+                return
+
         # -------------------------------------------------------------------------------------------------------------
         # For every DICOM Instance
         # -------------------------------------------------------------------------------------------------------------
 
-        for current_instance_number, instance_search_response_item_json in enumerate(instance_search_response_json, start=1):
+        for current_instance_number, instance_search_response_item_ds in enumerate(instance_search_response_ds_list, start=1):
 
             logger.debug(" "*(indent+2) + f"Start processing DICOM Instance number: '{current_instance_number}'" +
                         f" of '{number_of_instances_in_current_series}'" +
@@ -177,9 +213,6 @@ class DWSeriesProcessor:
 
             # Reset any previous DICOM Instance level information in the data_store
             data_store.reset_imaging_instance_level()
-
-            # Converting JSON to DICOM Dataset
-            instance_search_response_item_ds = Dataset.from_json(instance_search_response_item_json)
 
             # Create an InstanceProcessor instance to process the DICOM Instance
             dw_instance_processor = DWInstanceProcessor()
@@ -243,6 +276,9 @@ class DWSeriesProcessor:
             #break  # ToDo: Edwin - 2026-08-06 - Remove this break after testing the first DICOM Instance
         # -------------------------------------------------------------------------------------------------------------
         # Done processing all DICOM Instances in the current DICOM Series
+
+        # Whole-slide images: the Focus Method and Extended Depth of Field of the instances on the series
+        set_whole_slide_imaging_series_metadata(context, indent=indent+2)
 
         stop_time_t1 = time.perf_counter()
         logger.debug(" "*(indent+0) + "SeriesProcessor: Done processing..." +

@@ -171,3 +171,17 @@ guess_contrast_agent_phase_from_series_description = true
 # Series Description (0008,103E), or else the Protocol Name (0018,1030), e.g. 'BH', 'breath hold', 'NAV', 'resp trig',
 # 'ECG gated', 'BestDiast' (see docs/Synchronization.md).
 guess_synchronization_from_text = true
+
+[whole_slide_imaging]
+# VL Whole Slide Microscopy images (SOP Class 1.2.840.10008.5.1.4.1.1.77.1.6) store each pyramid level as one instance
+# cut into tiles. One SPHN ImagingFrame is created per instance, not per tile (see docs/Whole-Slide-Imaging.md).
+# With the SDPI schema ([SDPI] above) the SDPI WholeSlideImagingSeries and WholeSlideImagingFrame are used.
+#
+# The Image Type value 3 of the instances to convert: "VOLUME", "THUMBNAIL", "LABEL", "OVERVIEW" (DICOM), and
+# "LOCALIZER", "REGIONLOCALIZER", "MACRO" (not standard, written by some scanners). LABEL, OVERVIEW and MACRO images
+# can show the slide label with patient identifiers. Default: ["VOLUME"].
+include_image_types = ["VOLUME"]
+
+# The pyramid levels of the VOLUME images: "base" (only the full resolution level, the largest Total Pixel Matrix)
+# or "all". Default: "base".
+volume_pyramid_levels = "base"

@@ -43,7 +43,8 @@ The tests expect the SPHN schema 2027.1 (pre-release), the version that the code
 ```
 tests/
 ├── conftest.py              Fixtures: the schema and terminologies, and make_context / context (a Context with a new DataStore)
-├── synthetic.py             Builders for synthetic DICOM datasets, and read_instance / read_frames / read_first_frame
+├── synthetic.py             Builders for synthetic DICOM datasets (also whole_slide_instance / whole_slide_series),
+│                            and read_instance / read_frames / read_first_frame
 ├── unit/
 │   ├── test_contrast_agent_context.py   ContrastAgentContext: events and phases linked by the Contrast/Bolus Agent Number
 │   ├── test_contrast_agent_phase.py     ContrastAgentPhase: DICOM phase, Series Description guess, no contrast in the study
@@ -55,6 +56,16 @@ tests/
 │   ├── test_intent.py                   Intent of the imaging procedure
 │   ├── test_imaging_procedure_code.py   Codes of the imaging procedure
 │   ├── test_physiologic_state.py        Physiologic state and cardiac procedural state of PET frames
+│   ├── test_whole_slide_imaging.py      Whole-slide images: [whole_slide_imaging] settings, instance selection, Total Pixel Matrix,
+│   │                                    Imaged Volume check, Focus Method, Extended Depth of Field, the SDPI classes, and a series
+│   │                                    through the processors with a fake DICOMweb client
+│   ├── test_sample.py                   SPHN Sample, SampleProcessing (predecessors), StandardOperatingProcedure, QualityControlMetric
+│   ├── test_medical_device.py           SPHN MedicalDevice and ImagingDevice
+│   ├── test_schema_2027_conformance.py  Properties and cardinalities changed for the SPHN schema 2027.1
+│   ├── test_sdpi_schema.py              Loading the SDPI schema ([SDPI] sdpi_rdf_schema_file_path)
+│   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
+│   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
+│   │                                    and scripts/find_studies_without_patient_id.py (without a server)
 │   └── test_software_version.py         Software name and version
 └── regression/
     └── compare_outputs.py   Semantic comparison of two output folders

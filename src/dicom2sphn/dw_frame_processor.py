@@ -11,6 +11,8 @@ from pydicom import Dataset
 
 from .context import Context
 from .dicom_frame_reader import get_frame_metadata_from_dicom
+from .dicom_whole_slide_imaging_reader import WSI_SOP_CLASS_UID
+from .sdpi_concepts.sdpi_whole_slide_imaging_frame import SDPIWholeSlideImagingFrame
 from .sphn_concepts.sphn_computed_tomography_imaging_frame import (
     SPHNComputedTomographyImagingFrame,
 )
@@ -188,6 +190,21 @@ class DWFrameProcessor:
                 has_anatomical_projection = data_store.sphn_anatomical_projection,
                 has_contrast_agent_context_list = data_store.sphn_contrast_agent_context_list,
                 has_synchronization_list = data_store.sphn_synchronization_list
+            )
+        elif sop_class_uid == WSI_SOP_CLASS_UID and data_store.sphn_schema.has_sdpi_schema():
+            # Create a specific SDPI WholeSlideImagingFrame (needs the SDPI schema, else a general SPHN ImagingFrame)
+            logger.debug(" "*(indent+4) + "Creating an SDPI WholeSlideImagingFrame")
+            sphn_imaging_frame = SDPIWholeSlideImagingFrame(
+                sphn_schema = data_store.sphn_schema,
+                has_start_datetime = data_store.frame_start_datetime,
+                has_end_datetime = data_store.frame_end_datetime,
+                has_type_list = data_store.sphn_imagingframe_type_valueset_member_list,
+                has_image_dimensions = data_store.sphn_image_dimensions,
+                has_body_site_list = data_store.sphn_body_site_list_frame,
+                has_algorithm_list = data_store.sphn_data_compression_algorithm_list,
+                has_content_qualification = data_store.sphn_imagingframe_content_qualification_valueset_member,
+                has_imaging_metric = data_store.sphn_imaging_metric,
+                has_anatomical_projection = data_store.sphn_anatomical_projection
             )
         else:
             # Create a general SPHN ImagingFrame

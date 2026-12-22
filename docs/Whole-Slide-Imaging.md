@@ -2,7 +2,7 @@
 
 Whole-slide imaging is digital pathology: a glass slide with a tissue section is scanned by a slide scanner at microscope resolution. In DICOM such a scan is stored with the **VL Whole Slide Microscopy Image** IOD (SOP Class `1.2.840.10008.5.1.4.1.1.77.1.6`, modality `SM`).
 
-This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It is a design note: **nothing of it is implemented yet**. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
+This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It started as a design note. The series and frames, the selection of the instances, the image dimensions, the focus method and the extended depth of field are implemented now (see [Current state](#current-state-in-dicom2sphn)); the optical paths and the specimen attributes are not. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
 
 Main DICOM references:
 
@@ -141,16 +141,16 @@ The relation is approximate: scanners round the Imaged Volume, and the padding o
 
 An SPHN ImagingFrame is "a medical image slice or frame". For whole-slide images the DICOM frame is a tile: making an SPHN ImagingFrame per tile would give tens of thousands of frames per slide, all with the same values, which describe nothing clinically meaningful.
 
-The proposed mapping:
+The mapping (implemented, see [Current state](#current-state-in-dicom2sphn)):
 
 | DICOM | SPHN / SDPI |
 |---|---|
 | Series | SDPI Whole Slide Imaging Series |
-| `VOLUME` instance (one pyramid level), per optical path | SDPI Whole Slide Imaging Frame |
+| `VOLUME` instance (one pyramid level, with all its optical paths) | SDPI Whole Slide Imaging Frame |
 | Tiles (DICOM frames) | not mapped |
-| `THUMBNAIL`, `LABEL`, `OVERVIEW` instances | not mapped (optionally as a frame with the type of the image; LABEL and OVERVIEW may contain identifiers) |
+| `THUMBNAIL`, `LABEL`, `OVERVIEW` instances | not mapped by default; optionally a frame with the type of the image (`LABEL` and `OVERVIEW` may contain identifiers) |
 
-Optionally only the **base level** (Image Type value 4 `NONE`, the smallest Pixel Spacing) is mapped: the other levels are copies at a lower resolution and add no information about the acquisition. Whether to map all levels is a design decision for the SDPI extension; mapping only the base level gives one frame per slide and optical path.
+By default only the **base level** (the largest Total Pixel Matrix) is mapped: the other levels are copies at a lower resolution and add no information about the acquisition. This gives one frame per slide (per optical path when each optical path has its own instances). All levels can be mapped with `volume_pyramid_levels = "all"`.
 
 The SPHN ImagingSeries *has number of frames* then counts these SPHN frames, **not** the DICOM Number of Frames (the tiles).
 
@@ -223,46 +223,54 @@ Notes:
 
 ## Current state in DICOM2SPHN
 
-* The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)) and mapped to the general SPHN ImagingSeries and ImagingFrame, with the modality code DCM `SM`.
-* The frame loop treats every DICOM frame as an SPHN ImagingFrame, so a whole-slide instance gives **one SPHN ImagingFrame per tile**, with the tile size as rows and columns. With `add_only_unique_sphn_imaging_frames`, frames with the same values are stored only once.
-* The Total Pixel Matrix, Imaged Volume, Pyramid UID, optical paths and specimen attributes are not read.
-* The SDPI RDF schema can be loaded with the optional setting `[SDPI] sdpi_rdf_schema_file_path` (step 1 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md)). It is added to the graph of the SPHN schema, but no SDPI class uses it yet.
+Implemented (step 2 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22):
+
+* The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)). When the SDPI schema is loaded (`[SDPI] sdpi_rdf_schema_file_path`), a whole-slide series becomes an SDPI WholeSlideImagingSeries with SDPI WholeSlideImagingFrames; without it, a general SPHN ImagingSeries and ImagingFrame. The modality code is DCM `SM`.
+* **One SPHN ImagingFrame per instance**, not per tile. The SPHN ImagingSeries *has number of frames* counts these frames.
+* **Selection of the instances** with the [configuration](#configuration). When the instance list of a series (QIDO-RS) shows a whole-slide instance, the series is queried again with the Image Type, Pyramid UID, Number of Frames, Total Pixel Matrix and Optical Path Sequence (`includefield`). The metadata (WADO-RS) is then read only for the selected instances. An instance listed twice by the server is converted once, and a concatenation once (see [Rules](#configuration)). The skipped instances are counted per image type in the statistics at the end of the run.
+* **Image dimensions** from the Total Pixel Matrix Columns, Rows and Focal Planes (number of slices). Without a Total Pixel Matrix, the Rows and Columns are used only when the instance has one frame; else the number of rows and columns is left out, with a warning. The Pixel Spacing and Slice Thickness are read as for the other images.
+* **Imaged Volume check**: a warning, once per series, when the Imaged Volume Width or Height differs by more than 5 % from Total Pixel Matrix × Pixel Spacing. It is not checked when a value is missing or 0 (Aperio writes a Pixel Spacing of 0). The Imaged Volume is not stored.
+* **Focus Method** (`AUTO` → SNOMED CT 570101010000100, `MANUAL` → 362943005) and **Extended Depth of Field** (an SDPI ExtendedDepthOfField with the Number of Focal Planes and the Distance Between Focal Planes in µm) are collected over the converted instances and set on the SDPI series. When the instances do not agree, the value is not set and a warning is logged. Without the SDPI schema they are not stored.
+* An instance whose metadata the server does not return (e.g. HTTP 404) is skipped with a warning; this applies to all SOP classes.
+* Not done yet: the optical paths (step 3) and the slide, tissue and staining (step 4).
 
 ### Steps for a whole-slide implementation
 
-1. Recognize whole-slide instances by the SOP Class UID (or modality `SM` with Image Type value 3 `VOLUME`).
-2. Skip the tile loop: create one SPHN frame per instance (per optical path), or only for the base level of each pyramid.
-3. Select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
-4. Fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
-5. Check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
-6. Read the optical paths, focus method and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2; no Python classes for it yet).
+1. Done: recognize whole-slide instances by the SOP Class UID.
+2. Done: skip the tile loop: one SPHN frame per selected instance.
+3. Done: select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
+4. Done: fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
+5. Done: check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
+6. Read the optical paths and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2). The focus method and extended depth of field are done.
 7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.
 
 ### Configuration
 
-Proposed (not implemented): a new section in the configuration file.
+An optional section in the configuration file (implemented). Without it, the defaults apply.
 
 ```toml
 [whole_slide_imaging]
 # Image Type value 3 of the whole-slide instances to convert to SPHN ImagingFrames:
-# "VOLUME", "THUMBNAIL", "LABEL", "OVERVIEW"
+# "VOLUME", "THUMBNAIL", "LABEL", "OVERVIEW", "LOCALIZER", "REGIONLOCALIZER", "MACRO"
 include_image_types = ["VOLUME"]
 
 # Which pyramid levels of the VOLUME images: "base" (full resolution only) or "all"
 volume_pyramid_levels = "base"
 ```
 
+`VOLUME`, `THUMBNAIL`, `LABEL` and `OVERVIEW` are the values of DICOM. `LOCALIZER`, `REGIONLOCALIZER` and `MACRO` are not standard, but some scanners write them; they can be selected too. The values are not case sensitive.
+
 Two options, not one list such as `[VOLUME_BASE_LEVEL_ONLY, VOLUME_ALL_LEVELS, THUMBNAIL, ...]`: with one list, both or neither of the two volume values could be given, which is contradictory or ambiguous.
 
 Defaults:
 
-* `include_image_types = ["VOLUME"]`: `LABEL` and `OVERVIEW` images can show patient identifiers (the slide label), so they are only converted when this is chosen on purpose.
+* `include_image_types = ["VOLUME"]`: `LABEL`, `OVERVIEW` and `MACRO` images can show patient identifiers (the slide label), so they are only converted when this is chosen on purpose.
 * `volume_pyramid_levels = "base"`: one frame per slide (and optical path). The other levels are downsampled copies of the base level and add no information about the acquisition.
 
 Rules:
 
-* **Base level**: the `VOLUME` instance with Image Type value 4 `NONE`; the downsampled levels have `RESAMPLED`. This is known per instance, so it fits the instance-by-instance processing. Older data without value 4: the base level is the level with the smallest Pixel Spacing (or the largest Total Pixel Matrix), which needs all instances of the pyramid first. At first, such instances are only logged with a warning.
+* **Base level**: per pyramid, the `VOLUME` instance with the largest Total Pixel Matrix (Columns × Rows). A pyramid is the instances with the same Pyramid UID (0008,0019), or, without it (most files), the same Optical Path Identifiers and Total Pixel Matrix Focal Planes. Image Type value 4 (`NONE` / `RESAMPLED`) is not used: the largest Total Pixel Matrix also works for files without it, as the [implementation brief](SDPI-Implementation-Brief.md#2-whole-slide-imaging-series-and-frame-done-2026-12-22) decided. A **concatenation** (one image split into several instances with the same Concatenation UID (0020,9161)) counts as one instance: only the part with the lowest In-concatenation Number (0020,9162) is converted. Several instances (or concatenations) of the largest size are all kept. A `VOLUME` instance without a Total Pixel Matrix is skipped with a warning; when no instance of the pyramid has one, all are kept, with a warning.
 * **Unknown or missing Image Type value 3**: the instance is skipped, with a warning.
 * **Thumbnail as the lowest level**: some scanners store the thumbnail as the lowest `VOLUME` level instead of a `THUMBNAIL` image. With `"base"` this does not matter; with `"all"` it is converted as a level.
-* **Validation**: an unknown value in `include_image_types` or `volume_pyramid_levels` stops the program at start-up with an error.
+* **Validation**: an unknown value in `include_image_types` or `volume_pyramid_levels`, or an empty list, stops the program at start-up with an error.
 * **Statistics**: the skipped whole-slide instances are counted per image type, like the skipped SOP classes, so the log shows what was left out.

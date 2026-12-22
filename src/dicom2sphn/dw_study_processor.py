@@ -400,9 +400,9 @@ class DWStudyProcessor:
     # -----------------------------------------------------------------------------------------------------------------
 
     #
-    # Edwin 2026-07-24
+    # Edwin 2026-07-24, 2026-12-22
     #
-    # Not Used as PatientID is already provided
+    # Used by DWPatientProcessor to check the PatientID that the server returned for each study
     #
     def get_patient_id_from_dicomweb_response(self, dataset: Dataset, context: Context, indent: int=0) -> str|None:
         """

@@ -125,6 +125,8 @@ def make_context(request: pytest.FixtureRequest, sphn_schema: SPHNSchemaGraph) -
                           local_timezone=local_timezone,
                           ucum=request.getfixturevalue("ucum_terminology") if ucum else None, snomed_ct=snomed)
         store.skipped_frame_type_dict = {}
+        store.skipped_whole_slide_image_type_dict = {}
+        store.skipped_study_patient_id_dict = {}
         for name in CONTRAST_AGENT_COUNTING_DICTS:
             setattr(store, name, {})
         store.fallback_contrast_agent_datetime = None

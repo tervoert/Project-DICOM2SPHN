@@ -61,3 +61,41 @@ def read_first_frame(ds: Dataset, context: Context) -> DataStore:
     store.reset_imaging_frame_level()
     get_frame_metadata_from_dicom(ds, 1, context)
     return store
+
+
+def whole_slide_instance(sop_instance_uid: str, image_type: str = "VOLUME", resampled: bool = False,
+                         total_pixel_matrix: tuple[int, int] | None = (40000, 30000), pixel_spacing: float = 0.00025,
+                         tile_size: int = 512, focal_planes: int | None = 1, optical_path_identifier: str = "1",
+                         imaged_volume: tuple[float, float] | None = (10.0, 7.5), **attributes: Any) -> Dataset:
+    """A VL Whole Slide Microscopy Image instance (metadata only, no pixel data) of one pyramid level, or a thumbnail,
+    label or overview image. The Total Pixel Matrix is (columns, rows); the Imaged Volume (width, height) is in mm."""
+    d = dataset(SOPClassUID="1.2.840.10008.5.1.4.1.1.77.1.6", SOPInstanceUID=sop_instance_uid, Modality="SM",
+                ImageType=["ORIGINAL" if not resampled else "DERIVED", "PRIMARY", image_type, "RESAMPLED" if resampled else "NONE"],
+                Rows=tile_size, Columns=tile_size, SamplesPerPixel=3, DimensionOrganizationType="TILED_FULL",
+                Manufacturer="Synthetic Scanner", **attributes)
+    if total_pixel_matrix is not None:
+        columns, rows = total_pixel_matrix
+        d.TotalPixelMatrixColumns = columns
+        d.TotalPixelMatrixRows = rows
+        d.NumberOfFrames = -(-columns // tile_size) * -(-rows // tile_size)
+    else:
+        d.NumberOfFrames = 1
+    if focal_planes is not None:
+        d.TotalPixelMatrixFocalPlanes = focal_planes
+    if imaged_volume is not None:
+        d.ImagedVolumeWidth, d.ImagedVolumeHeight = imaged_volume
+    d.SharedFunctionalGroupsSequence = Sequence([dataset(PixelMeasuresSequence=Sequence([
+        dataset(PixelSpacing=[pixel_spacing, pixel_spacing], SliceThickness=0.001)]))])
+    d.OpticalPathSequence = Sequence([dataset(OpticalPathIdentifier=optical_path_identifier)])
+    return d
+
+
+def whole_slide_series(pyramid_uid: str | None = None) -> list[Dataset]:
+    """A whole-slide series: the base level, one lower pyramid level, a thumbnail and a label"""
+    extra = {"PyramidUID": pyramid_uid} if pyramid_uid else {}
+    return [
+        whole_slide_instance("1.2.3.4.2", resampled=True, total_pixel_matrix=(10000, 7500), pixel_spacing=0.001, **extra),
+        whole_slide_instance("1.2.3.4.1", **extra),
+        whole_slide_instance("1.2.3.4.3", image_type="THUMBNAIL", resampled=True, total_pixel_matrix=(1000, 750), pixel_spacing=0.01),
+        whole_slide_instance("1.2.3.4.4", image_type="LABEL", total_pixel_matrix=None, imaged_volume=None),
+    ]

@@ -40,6 +40,7 @@ dependencies = [
   "pydicom",
   "pynetdicom",
   "dicomweb-client",
+  "requests",  # imported directly for the HTTP errors of dicomweb-client
   "numpy",
   "rdflib",
   "pydantic",

@@ -16,6 +16,12 @@ from pynetdicom.service_class import StorageServiceClass
 from .api_users import DicomwebAPIUser, OrthancRestAPIUser
 from .context import Context
 from .data_store import DataStore
+from .dicom_whole_slide_imaging_reader import (
+    WSI_ALLOWED_IMAGE_TYPES,
+    WSI_ALLOWED_VOLUME_PYRAMID_LEVELS,
+    WSI_DEFAULT_INCLUDE_IMAGE_TYPES,
+    WSI_DEFAULT_VOLUME_PYRAMID_LEVELS,
+)
 from .snomed_ct_terminology import SNOMEDCTTerminology
 from .sphn_concepts.sphn_code import CodingSystemList, SPHNCode
 from .sphn_concepts.sphn_data_provider import SPHNDataProvider
@@ -348,6 +354,16 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
     context.guess_synchronization_from_text = result_5_bool
 
     context.logger.info(" "*(indent+0) + "Successfully processed the data processing settings.")
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Process the optional whole-slide imaging settings (see docs/Whole-Slide-Imaging.md)
+    # -----------------------------------------------------------------------------------------------------------------
+
+    include_image_types, volume_pyramid_levels = read_whole_slide_imaging_settings(settings, context, indent=indent+2)
+    context.wsi_include_image_types = include_image_types
+    context.wsi_volume_pyramid_levels = volume_pyramid_levels
+
+    context.logger.info(" "*(indent+0) + f"Whole-slide imaging: include_image_types = {include_image_types}, volume_pyramid_levels = '{volume_pyramid_levels}'.")
 
     # -----------------------------------------------------------------------------------------------------------------
 
@@ -907,6 +923,59 @@ def get_data_processing_options_from_settings(settings:dict, context: Context, i
         raise ImportConfigSettingsError("The 'data_processing' settings have the wrong format.")
 
     return data_processing_settings
+
+
+#
+# Edwin 2026-12-22
+#
+def read_whole_slide_imaging_settings(settings: dict, context: Context, indent: int=0) -> tuple[list[str], str]:
+    """
+    Reads the optional whole-slide imaging settings from the configuration settings:
+        [whole_slide_imaging]
+        include_image_types = ["VOLUME"]
+        volume_pyramid_levels = "base"
+    Input: all settings in dictionary format
+    Output: the image types to include (Image Type value 3, upper case) and the pyramid levels ("base" or "all").
+    A missing section or key gives the default. An unknown value raises an ImportConfigSettingsError.
+    """
+
+    # Checks
+    assert isinstance(settings,dict)
+    assert isinstance(context,Context)
+    assert isinstance(indent,int) and indent>=0
+
+    include_image_types = list(WSI_DEFAULT_INCLUDE_IMAGE_TYPES)
+    volume_pyramid_levels = WSI_DEFAULT_VOLUME_PYRAMID_LEVELS
+
+    if "whole_slide_imaging" not in settings:
+        return include_image_types, volume_pyramid_levels
+
+    wsi_settings = settings["whole_slide_imaging"]
+
+    if not isinstance(wsi_settings, dict):
+        raise ImportConfigSettingsError("The 'whole_slide_imaging' settings have the wrong format.")
+
+    if "include_image_types" in wsi_settings:
+        values = wsi_settings["include_image_types"]
+        if not isinstance(values, list) or len(values) == 0:
+            raise ImportConfigSettingsError(f"The setting 'include_image_types' must be a non-empty list of strings, got: '{values}'.")
+        include_image_types = []
+        for value in values:
+            if not is_valid_string(value):
+                raise ImportConfigSettingsError(f"The setting 'include_image_types' has an invalid value: '{value}'.")
+            value_upper = value.strip().upper()
+            if value_upper not in WSI_ALLOWED_IMAGE_TYPES:
+                raise ImportConfigSettingsError(f"The setting 'include_image_types' has an unknown value: '{value}'. Allowed: {', '.join(WSI_ALLOWED_IMAGE_TYPES)}.")
+            if value_upper not in include_image_types:
+                include_image_types.append(value_upper)
+
+    if "volume_pyramid_levels" in wsi_settings:
+        value = wsi_settings["volume_pyramid_levels"]
+        if not is_valid_string(value) or value.strip().lower() not in WSI_ALLOWED_VOLUME_PYRAMID_LEVELS:
+            raise ImportConfigSettingsError(f"The setting 'volume_pyramid_levels' must be one of {', '.join(WSI_ALLOWED_VOLUME_PYRAMID_LEVELS)}, got: '{value}'.")
+        volume_pyramid_levels = value.strip().lower()
+
+    return include_image_types, volume_pyramid_levels
 
 
 #

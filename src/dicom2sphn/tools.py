@@ -26,6 +26,23 @@ def is_valid_string(string: str) -> bool:
     return (isinstance(string,str) and len(string) > 0 and len(string) == len(string.strip()))
 
 
+# Characters with a special meaning in a DICOM query value (QIDO-RS, C-FIND): '*' and '?' are wildcards, '\' separates values
+DICOM_QUERY_SPECIAL_CHARACTERS = ("*", "?", "\\")
+
+#
+# Edwin 2026-12-22
+#
+def get_dicom_query_special_characters(string: str) -> list[str]:
+    """
+    Returns the DICOM query special characters ('*', '?', '\\') found in the string, in the order of
+    DICOM_QUERY_SPECIAL_CHARACTERS. An empty list means the string can be used as an exact DICOM query value.
+    """
+
+    assert isinstance(string, str)
+
+    return [character for character in DICOM_QUERY_SPECIAL_CHARACTERS if character in string]
+
+
 def get_lookup_coding_scheme_designator(coding_scheme_designator: str) -> str:
     """
     Returns the coding scheme designator to use for looking up a DICOM code in the DataConverter mapping dictionaries.
