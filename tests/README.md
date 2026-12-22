@@ -42,8 +42,10 @@ The tests expect the SPHN schema 2027.1 (pre-release), the version that the code
 
 ```
 tests/
-├── conftest.py              Fixtures: the schema and terminologies, and make_context / context (a Context with a new DataStore)
-├── synthetic.py             Builders for synthetic DICOM datasets (also whole_slide_instance / whole_slide_series),
+├── conftest.py              Fixtures: the schema and terminologies, and make_context / context (a Context with a new DataStore),
+│                            sdpi_context / sdpi_snomed_context (with the SDPI schema, without and with SNOMED CT)
+├── synthetic.py             Builders for synthetic DICOM datasets (also whole_slide_instance / whole_slide_series,
+│                            brightfield_optical_path / fluorescence_optical_path),
 │                            and read_instance / read_frames / read_first_frame
 ├── unit/
 │   ├── test_contrast_agent_context.py   ContrastAgentContext: events and phases linked by the Contrast/Bolus Agent Number
@@ -63,6 +65,8 @@ tests/
 │   ├── test_medical_device.py           SPHN MedicalDevice and ImagingDevice
 │   ├── test_schema_2027_conformance.py  Properties and cardinalities changed for the SPHN schema 2027.1
 │   ├── test_sdpi_schema.py              Loading the SDPI schema ([SDPI] sdpi_rdf_schema_file_path)
+│   ├── test_optical_path.py             Optical paths: SDPI OpticalPath, Illuminator, OpticalLens, OpticalFilter, the codes
+│   │                                    the schema allows, filters of both groups, channels, deduplication, JSON
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
 │   │                                    and scripts/find_studies_without_patient_id.py (without a server)

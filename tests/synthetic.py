@@ -86,7 +86,8 @@ def whole_slide_instance(sop_instance_uid: str, image_type: str = "VOLUME", resa
         d.ImagedVolumeWidth, d.ImagedVolumeHeight = imaged_volume
     d.SharedFunctionalGroupsSequence = Sequence([dataset(PixelMeasuresSequence=Sequence([
         dataset(PixelSpacing=[pixel_spacing, pixel_spacing], SliceThickness=0.001)]))])
-    d.OpticalPathSequence = Sequence([dataset(OpticalPathIdentifier=optical_path_identifier)])
+    if "OpticalPathSequence" not in attributes:
+        d.OpticalPathSequence = Sequence([dataset(OpticalPathIdentifier=optical_path_identifier)])
     return d
 
 
@@ -99,3 +100,37 @@ def whole_slide_series(pyramid_uid: str | None = None) -> list[Dataset]:
         whole_slide_instance("1.2.3.4.3", image_type="THUMBNAIL", resampled=True, total_pixel_matrix=(1000, 750), pixel_spacing=0.01),
         whole_slide_instance("1.2.3.4.4", image_type="LABEL", total_pixel_matrix=None, imaged_volume=None),
     ]
+
+
+def brightfield_optical_path(identifier: str = "1", **attributes: Any) -> Dataset:
+    """An Optical Path Sequence item of a brightfield scanner, as in the WG-26 files: transmission, full spectrum,
+    an LED illuminator (retired SRT code), a 20x objective, 'No filter' in both groups and the wavelength 0.0"""
+    item = dataset(
+        OpticalPathIdentifier=identifier,
+        OpticalPathDescription="Brightfield",
+        IlluminationTypeCodeSequence=Sequence([code_item("DCM", "111744", "Brightfield illumination")]),
+        IlluminationColorCodeSequence=Sequence([code_item("SCT", "414298005", "Full Spectrum")]),
+        IlluminatorTypeCodeSequence=Sequence([code_item("SRT", "A-00126", "Light emitting diode")]),
+        LensesCodeSequence=Sequence([code_item("SCT", "445621001", "High power non-immersion lens")]),
+        ObjectiveLensPower="20.000000",
+        ObjectiveLensNumericalAperture="0.75",
+        IlluminationWaveLength=0.0,
+        LightPathFilterTypeStackCodeSequence=Sequence([code_item("DCM", "111609", "No filter")]),
+        ImagePathFilterTypeStackCodeSequence=Sequence([code_item("DCM", "111609", "No filter")]),
+    )
+    for keyword, value in attributes.items():
+        setattr(item, keyword, value)
+    return item
+
+
+def fluorescence_optical_path(identifier: str, description: str, wavelength: float, **attributes: Any) -> Dataset:
+    """An Optical Path Sequence item of one fluorescence channel: epifluorescence and an illumination wavelength"""
+    item = dataset(
+        OpticalPathIdentifier=identifier,
+        OpticalPathDescription=description,
+        IlluminationTypeCodeSequence=Sequence([code_item("DCM", "111743", "Epifluorescence illumination")]),
+        IlluminationWaveLength=wavelength,
+    )
+    for keyword, value in attributes.items():
+        setattr(item, keyword, value)
+    return item

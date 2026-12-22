@@ -168,6 +168,19 @@ class SPHNSchemaGraph:
         """
         return self._sdpi_version_iri
 
+    #
+    # Edwin 2026-12-22
+    #
+    def is_sdpi_optical_filter_optical_path_location_value_set_member(self, optical_path_location: str) -> bool:
+        """
+        Checks if optical_path_location is a valid sdpi:OpticalFilter_opticalPathLocation value set member
+            (e.g. 'LightPath', 'ImagePath'). False when no SDPI schema was added.
+        """
+        # Checks
+        assert is_clean_string(optical_path_location)
+
+        return bool((URIRef(SDPI_IND+optical_path_location), RDF.type, SDPI.OpticalFilter_opticalPathLocation) in self._graph)
+
     # -----------------------------------------------------------------------------------------------------------------
     # Tests if a given value is a member of a SPHN ValueSet
     # -----------------------------------------------------------------------------------------------------------------

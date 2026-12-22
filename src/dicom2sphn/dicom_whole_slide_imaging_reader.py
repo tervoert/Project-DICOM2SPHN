@@ -6,19 +6,30 @@ dicom_whole_slide_imaging_reader.py:
           (configuration section [whole_slide_imaging])
         - reads the Total Pixel Matrix into the image dimensions of the SPHN ImagingFrame (one per instance)
         - checks the Imaged Volume against the Total Pixel Matrix x Pixel Spacing (a warning, not stored)
-        - collects the Focus Method and the Extended Depth of Field of the instances, and sets them on the
-          SDPI WholeSlideImagingSeries after the last instance
+        - collects the Focus Method, the Extended Depth of Field and the optical paths of the instances, and sets them
+          on the SDPI WholeSlideImagingSeries after the last instance
 """
 import pydicom
 from pydicom import Dataset
 
 from .context import Context
+from .data_converter import DataConverter
+from .dicom_code_sequence_tags_reader import (
+    get_code_meaning_from_dicom,
+    get_code_value_from_dicom,
+    get_coding_scheme_designator_from_dicom,
+)
 from .sdpi_concepts.sdpi_extended_depth_of_field import SDPIExtendedDepthOfField
+from .sdpi_concepts.sdpi_illuminator import SDPIIlluminator
+from .sdpi_concepts.sdpi_optical_filter import SDPIOpticalFilter
+from .sdpi_concepts.sdpi_optical_lens import SDPIOpticalLens
+from .sdpi_concepts.sdpi_optical_path import SDPIOpticalPath
 from .sdpi_concepts.sdpi_whole_slide_imaging_series import SDPIWholeSlideImagingSeries
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_quantity import SPHNQuantity
 from .sphn_concepts.sphn_unit import SPHNUnit
-from .tools import is_valid_string
+from .sphn_schema_graph import SDPI, SPHN
+from .tools import get_lookup_coding_scheme_designator, is_valid_string
 
 # The SOP Class of the whole-slide images
 WSI_SOP_CLASS_UID = pydicom.uid.VLWholeSlideMicroscopyImageStorage
@@ -56,6 +67,17 @@ WSI_FOCUS_METHOD_CODES = {
     "AUTO": "570101010000100",      # SNOMED CT | Automated technique |
     "MANUAL": "362943005",          # SNOMED CT | Manual method |
 }
+
+# The filter type DCM 111609 |No filter|: a filter group with only this type gives no SDPI OpticalFilter
+WSI_NO_FILTER_CODE = ("DCM", "111609")
+
+# The largest plausible Objective Lens Numerical Aperture. The aperture cannot exceed the refractive index of the immersion
+# medium: about 1.52 for immersion oil, up to about 1.7 for special objectives with high-index media (Edwin 2026-12-22)
+WSI_NUMERICAL_APERTURE_MAXIMUM = 1.7
+
+# The SPHN UCUM units (coding system, SPHN identifier, UCUM code) of the optical path quantities
+WSI_UNIT_NANOMETER = ("UCUM", "nm", "nm")
+WSI_UNIT_DIMENSIONLESS = ("UCUM", "cblnbcbr", "{#}")
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -293,7 +315,7 @@ def get_whole_slide_imaging_metadata_from_dicom(instance_ds: Dataset, context: C
         - the image dimensions come from the Total Pixel Matrix, not from the tile Rows and Columns: the instance level
           rows, columns and number of slices are replaced (one SPHN ImagingFrame per instance)
         - the Imaged Volume is checked against Total Pixel Matrix x Pixel Spacing (a warning once per series)
-        - the Focus Method and the Extended Depth of Field are collected for the series
+        - the Focus Method, the Extended Depth of Field and the optical paths are collected for the series
     Parameters:
         - instance_ds: The entire DICOM header of the instance
         - context: The Context object that holds the data_store, logger and other relevant information
@@ -355,6 +377,12 @@ def get_whole_slide_imaging_metadata_from_dicom(instance_ds: Dataset, context: C
                      f" Distance Between Focal Planes: '{distance_between_focal_planes}' um")
     else:
         data_store.whole_slide_extended_depth_of_field_no_count += 1
+
+    #
+    # Optical Path Sequence (0048,0105): the SDPI OpticalPaths (with the SDPI schema only)
+    #
+
+    collect_whole_slide_optical_paths(instance_ds, context, indent=indent)
 
 
 #
@@ -438,6 +466,354 @@ def get_whole_slide_pixel_spacing(instance_ds: Dataset) -> tuple[float, float]|N
 
 
 # -----------------------------------------------------------------------------------------------------------------
+# Optical paths (Optical Path Sequence (0048,0105))
+# -----------------------------------------------------------------------------------------------------------------
+
+#
+# Edwin 2026-12-22
+#
+def log_whole_slide_warning_once(message: str, context: Context, indent: int=0) -> None:
+    """
+    Logs the message as a warning the first time in the series, and as a debug message after that
+        (data_store.whole_slide_logged_message_set). Many instances of a series repeat the same optical path.
+    """
+    assert is_valid_string(message)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    data_store = context.data_store
+    if message in data_store.whole_slide_logged_message_set:
+        context.logger.debug(" "*(indent+0) + message)
+    else:
+        data_store.whole_slide_logged_message_set.add(message)
+        context.logger.warning(" "*(indent+0) + message)
+
+
+#
+# Edwin 2026-12-22
+#
+def convert_whole_slide_code_item(code_item: Dataset, source_name: str, context: Context, indent: int=0) -> tuple[str, str, str|None]|None:
+    """
+    Returns (coding system, identifier, code meaning) of a DICOM code item, or None with a warning:
+        - SNOMED CT ("SCT"): ("SNOMED", code value)
+        - SNOMED-RT ("SRT", "SNM3"): converted to SNOMED CT with DataConverter.snomed_rt_to_snomed_ct_dict
+        - DCM: ("DCM", code value)
+        - other coding schemes, or a SNOMED-RT code without a SNOMED CT code: None
+    The code meaning is only used in the log; the code is matched on the code value, never on the meaning.
+    """
+    assert isinstance(code_item, Dataset)
+    assert is_valid_string(source_name)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    coding_scheme_designator = get_coding_scheme_designator_from_dicom(code_item, context, indent=indent+2)
+    code_value = get_code_value_from_dicom(code_item, context, indent=indent+2)
+    code_meaning = get_code_meaning_from_dicom(code_item, context, indent=indent+2)
+
+    if coding_scheme_designator is None or code_value is None:
+        log_whole_slide_warning_once(f"Whole-slide {source_name} item has no coding scheme designator or code value; not stored", context, indent)
+        return None
+
+    lookup_coding_scheme_designator = get_lookup_coding_scheme_designator(coding_scheme_designator)
+
+    if lookup_coding_scheme_designator == "SCT":
+        return ("SNOMED", code_value, code_meaning)
+    if lookup_coding_scheme_designator == "SRT":
+        snomed_ct_code_value = DataConverter.snomed_rt_to_snomed_ct_dict.get(code_value, None)
+        if snomed_ct_code_value is None:
+            log_whole_slide_warning_once(f"Whole-slide {source_name} SNOMED-RT code"
+                                         f" '{(coding_scheme_designator, code_value, code_meaning)}' has no known SNOMED CT code; not stored", context, indent)
+            return None
+        return ("SNOMED", snomed_ct_code_value, code_meaning)
+    if lookup_coding_scheme_designator == "DCM":
+        return ("DCM", code_value, code_meaning)
+
+    log_whole_slide_warning_once(f"Whole-slide {source_name} code '{(coding_scheme_designator, code_value, code_meaning)}'"
+                                 " is not a SNOMED CT or DCM code; not stored", context, indent)
+    return None
+
+
+#
+# Edwin 2026-12-22
+#
+def get_allowed_whole_slide_codes(code_item_list, source_name: str, allowed: frozenset[tuple[str, str]], allow_descendants: bool,
+                                  context: Context, indent: int=0) -> list[SPHNCode]:
+    """
+    Returns the codes of a DICOM code sequence that the SDPI schema allows, as SPHN Codes (no duplicates, in DICOM order).
+    The others are left out with a warning (once per series).
+        - allowed: the (coding system, identifier) pairs of the schema restriction (SPHNSchemaGraph.get_allowed_terminology_codes)
+        - allow_descendants: True when the schema allows the SNOMED CT descendants of the allowed codes (no "no subclasses
+          allowed" scope note). The descendants are checked with the SNOMED CT terminology (context.snomed_ct); without
+          it only the allowed codes themselves are accepted.
+    """
+    assert is_valid_string(source_name)
+    assert isinstance(allowed, frozenset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    sphn_schema = context.data_store.sphn_schema
+    snomed_ct = context.snomed_ct
+
+    codes: list[SPHNCode] = []
+    for code_item in code_item_list or []:
+        converted = convert_whole_slide_code_item(code_item, source_name, context, indent)
+        if converted is None:
+            continue
+        coding_system, identifier, code_meaning = converted
+
+        is_allowed = (coding_system, identifier) in allowed
+        if not is_allowed and allow_descendants and coding_system == "SNOMED":
+            if snomed_ct is not None:
+                is_allowed = any(snomed_ct.is_descendant_of(identifier, ancestor, include_self=True)
+                                 for (system, ancestor) in allowed if system == "SNOMED")
+            else:
+                log_whole_slide_warning_once(f"Whole-slide {source_name} code '{(coding_system, identifier, code_meaning)}'"
+                                             " cannot be checked without the SNOMED CT terminology; not stored", context, indent)
+                continue
+
+        if not is_allowed:
+            log_whole_slide_warning_once(f"Whole-slide {source_name} code '{(coding_system, identifier, code_meaning)}'"
+                                         f" is not allowed by the SDPI schema (allowed: {sorted(allowed)}" +
+                                         (" and their SNOMED CT descendants" if allow_descendants else "") + "); not stored", context, indent)
+            continue
+
+        code = SPHNCode(sphn_schema=sphn_schema, has_coding_system_and_version=coding_system, has_identifier=identifier)
+        if code not in codes:
+            codes.append(code)
+
+    return codes
+
+
+#
+# Edwin 2026-12-22
+#
+def get_whole_slide_illuminator_from_dicom(optical_path_item: Dataset, context: Context, indent: int=0) -> SDPIIlluminator|None:
+    """
+    Returns the SDPI Illuminator of an Optical Path Sequence item, or None if the item describes none:
+        - has type code: Illuminator Type Code Sequence (0048,0100)
+        - has color code: Illumination Color Code Sequence (0048,0108)
+        - has wavelength: Illumination Wave Length (0022,0055) in nm; 0 means no value (written by many scanners)
+    """
+    assert isinstance(optical_path_item, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    sphn_schema = context.data_store.sphn_schema
+
+    type_codes = get_allowed_whole_slide_codes(
+        optical_path_item.get("IlluminatorTypeCodeSequence", None), "Illuminator Type",
+        sphn_schema.get_allowed_terminology_codes(SDPI.Illuminator, SPHN.hasTypeCode), True, context, indent)
+    if len(type_codes) > 1:
+        log_whole_slide_warning_once(f"Whole-slide Illuminator Type has {len(type_codes)} codes; only the first is stored", context, indent)
+
+    color_codes = get_allowed_whole_slide_codes(
+        optical_path_item.get("IlluminationColorCodeSequence", None), "Illumination Color",
+        sphn_schema.get_allowed_terminology_codes(SDPI.Illuminator, SDPI.hasColorCode), True, context, indent)
+
+    wavelength = _get_positive_float(optical_path_item.get("IlluminationWaveLength", None))
+
+    if len(type_codes) == 0 and len(color_codes) == 0 and wavelength is None:
+        return None
+
+    return SDPIIlluminator(
+        sphn_schema = sphn_schema,
+        has_type_code = type_codes[0] if len(type_codes) > 0 else None,
+        has_color_code_list = color_codes if len(color_codes) > 0 else None,
+        has_wavelength = _create_quantity(wavelength, WSI_UNIT_NANOMETER, context) if wavelength is not None else None
+    )
+
+
+#
+# Edwin 2026-12-22
+#
+def get_whole_slide_optical_lenses_from_dicom(optical_path_item: Dataset, context: Context, indent: int=0) -> list[SDPIOpticalLens]:
+    """
+    Returns the SDPI OpticalLenses of an Optical Path Sequence item (an empty list if it describes none):
+        - has type code: Lenses Code Sequence (0022,0019), only the codes of the schema (no subclasses allowed)
+        - has optical magnification: Objective Lens Power (0048,0112), unit {#}
+        - has numerical aperture: Objective Lens Numerical Aperture (0048,0113), unit {#}. A value above
+          WSI_NUMERICAL_APERTURE_MAXIMUM is not plausible (e.g. '075' for 0.75): it is not stored, with a warning.
+    DICOM gives the objective power and aperture per optical path, not per lens. With one lens code (or none) they
+        describe that lens; with more lens codes each code gives a lens, and the power and aperture a lens of their own.
+    """
+    assert isinstance(optical_path_item, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    sphn_schema = context.data_store.sphn_schema
+
+    type_codes = get_allowed_whole_slide_codes(
+        optical_path_item.get("LensesCodeSequence", None), "Lenses",
+        sphn_schema.get_allowed_terminology_codes(SDPI.OpticalLens, SPHN.hasTypeCode), False, context, indent)
+
+    magnification = _get_positive_float(optical_path_item.get("ObjectiveLensPower", None))
+
+    numerical_aperture = _get_positive_float(optical_path_item.get("ObjectiveLensNumericalAperture", None))
+    if numerical_aperture is not None and numerical_aperture > WSI_NUMERICAL_APERTURE_MAXIMUM:
+        log_whole_slide_warning_once(f"Whole-slide Objective Lens Numerical Aperture '{numerical_aperture}' is above"
+                                     f" {WSI_NUMERICAL_APERTURE_MAXIMUM} and not plausible; not stored", context, indent)
+        numerical_aperture = None
+
+    objective = None
+    if magnification is not None or numerical_aperture is not None:
+        objective = {
+            "has_optical_magnification": _create_quantity(magnification, WSI_UNIT_DIMENSIONLESS, context) if magnification is not None else None,
+            "has_numerical_aperture": _create_quantity(numerical_aperture, WSI_UNIT_DIMENSIONLESS, context) if numerical_aperture is not None else None,
+        }
+
+    if len(type_codes) <= 1:
+        if len(type_codes) == 0 and objective is None:
+            return []
+        return [SDPIOpticalLens(sphn_schema=sphn_schema, has_type_code=type_codes[0] if len(type_codes) == 1 else None, **(objective or {}))]
+
+    lenses = [SDPIOpticalLens(sphn_schema=sphn_schema, has_type_code=code) for code in type_codes]
+    if objective is not None:
+        lenses.append(SDPIOpticalLens(sphn_schema=sphn_schema, **objective))
+    return lenses
+
+
+#
+# Edwin 2026-12-22
+#
+def get_whole_slide_optical_filter_from_dicom(optical_path_item: Dataset, location: str, illumination_wavelength: float|None,
+                                              context: Context, indent: int=0) -> SDPIOpticalFilter|None:
+    """
+    Returns the SDPI OpticalFilter of the light path or the image path group of an Optical Path Sequence item, or None:
+        - location 'LightPath': Light Path Filter Type Stack Code Sequence (0022,0017),
+          Light Path Filter Pass-Through Wavelength (0022,0001), Light Path Filter Pass Band (0022,0002)
+        - location 'ImagePath': Image Path Filter Type Stack Code Sequence (0022,0018),
+          Image Path Filter Pass-Through Wavelength (0022,0003), Image Path Filter Pass Band (0022,0004)
+    The pass-through wavelength is the central wavelength; the two values of the pass band are cut-on and cut-off (nm).
+    A group with only the type DCM 111609 |No filter| gives no filter. The filter type is not stored (has type is left
+        out, see sdpi_optical_filter.py); another type code gives a filter with a warning that the type is not stored.
+    """
+    assert isinstance(optical_path_item, Dataset)
+    assert location in ("LightPath", "ImagePath")
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    prefix = "LightPath" if location == "LightPath" else "ImagePath"
+    group_name = "Light Path" if location == "LightPath" else "Image Path"
+
+    type_codes = []
+    for code_item in optical_path_item.get(f"{prefix}FilterTypeStackCodeSequence", None) or []:
+        converted = convert_whole_slide_code_item(code_item, f"{group_name} Filter Type", context, indent)
+        if converted is not None:
+            type_codes.append(converted)
+
+    central = _get_positive_float(optical_path_item.get(f"{prefix}FilterPassThroughWavelength", None))
+
+    cut_on, cut_off = None, None
+    pass_band = optical_path_item.get(f"{prefix}FilterPassBand", None)
+    if pass_band is not None:
+        values = list(pass_band) if isinstance(pass_band, (list, tuple, pydicom.multival.MultiValue)) else [pass_band]
+        if len(values) == 2:
+            cut_on, cut_off = _get_positive_float(values[0]), _get_positive_float(values[1])
+        elif len(values) > 0:
+            log_whole_slide_warning_once(f"Whole-slide {group_name} Filter Pass Band has {len(values)} values instead of 2; not stored", context, indent)
+
+    has_wavelengths = central is not None or cut_on is not None or cut_off is not None
+    other_types = [code for code in type_codes if (code[0], code[1]) != WSI_NO_FILTER_CODE]
+
+    if not has_wavelengths and len(other_types) == 0:
+        # No filter group, or only "No filter"
+        return None
+
+    if len(other_types) > 0:
+        log_whole_slide_warning_once(f"Whole-slide {group_name} Filter Type {[(c[0], c[1], c[2]) for c in other_types]}"
+                                     " is not stored: the SPHN value set of the Optical Filter type is missing from the SPHN schema", context, indent)
+    elif len(type_codes) > 0:
+        log_whole_slide_warning_once(f"Whole-slide {group_name} Filter Type is 'No filter', but filter wavelengths are given;"
+                                     " the filter is stored", context, indent)
+
+    if location == "LightPath" and central is not None and illumination_wavelength is not None and central > illumination_wavelength:
+        log_whole_slide_warning_once(f"Whole-slide Light Path Filter Pass-Through Wavelength '{central}' nm is longer than the"
+                                     f" Illumination Wave Length '{illumination_wavelength}' nm: it is probably an emission filter"
+                                     " of the image path; stored as the file says (Light Path)", context, indent)
+
+    sphn_schema = context.data_store.sphn_schema
+    return SDPIOpticalFilter(
+        sphn_schema = sphn_schema,
+        has_optical_path_location = location,
+        has_central_wavelength = _create_quantity(central, WSI_UNIT_NANOMETER, context) if central is not None else None,
+        has_cut_on_wavelength = _create_quantity(cut_on, WSI_UNIT_NANOMETER, context) if cut_on is not None else None,
+        has_cut_off_wavelength = _create_quantity(cut_off, WSI_UNIT_NANOMETER, context) if cut_off is not None else None
+    )
+
+
+#
+# Edwin 2026-12-22
+#
+def get_whole_slide_optical_path_from_dicom(optical_path_item: Dataset, context: Context, indent: int=0) -> SDPIOpticalPath|None:
+    """
+    Returns the SDPI OpticalPath of an Optical Path Sequence (0048,0105) item, or None if the item describes nothing:
+        - has description: Optical Path Description (0048,0107)
+        - has illumination type code: Illumination Type Code Sequence (0022,0016), only the DCM codes of the schema
+        - has illuminator, has optical lens, has optical filter: see the functions above
+    The Optical Path Identifier (0048,0106) is not stored. Needs the SDPI schema.
+    """
+    assert isinstance(optical_path_item, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    sphn_schema = context.data_store.sphn_schema
+
+    description = optical_path_item.get("OpticalPathDescription", None)
+    description = str(description).strip() if description is not None and str(description).strip() != "" else None
+
+    illumination_type_codes = get_allowed_whole_slide_codes(
+        optical_path_item.get("IlluminationTypeCodeSequence", None), "Illumination Type",
+        sphn_schema.get_allowed_terminology_codes(SDPI.OpticalPath, SDPI.hasIlluminationTypeCode), False, context, indent)
+
+    illuminator = get_whole_slide_illuminator_from_dicom(optical_path_item, context, indent)
+    lenses = get_whole_slide_optical_lenses_from_dicom(optical_path_item, context, indent)
+
+    illumination_wavelength = _get_positive_float(optical_path_item.get("IlluminationWaveLength", None))
+    filters = [optical_filter for optical_filter in (
+        get_whole_slide_optical_filter_from_dicom(optical_path_item, location, illumination_wavelength, context, indent)
+        for location in ("LightPath", "ImagePath")) if optical_filter is not None]
+
+    if description is None and len(illumination_type_codes) == 0 and illuminator is None and len(lenses) == 0 and len(filters) == 0:
+        return None
+
+    return SDPIOpticalPath(
+        sphn_schema = sphn_schema,
+        has_description = description,
+        has_illumination_type_code_list = illumination_type_codes if len(illumination_type_codes) > 0 else None,
+        has_illuminator = illuminator,
+        has_optical_lens_list = lenses if len(lenses) > 0 else None,
+        has_optical_filter_list = filters if len(filters) > 0 else None
+    )
+
+
+#
+# Edwin 2026-12-22
+#
+def collect_whole_slide_optical_paths(instance_ds: Dataset, context: Context, indent: int=0) -> None:
+    """
+    Adds the SDPI OpticalPaths of the Optical Path Sequence (0048,0105) of an instance to
+        data_store.whole_slide_optical_path_list, without duplicates (compared by content). Only with the SDPI schema.
+    """
+    assert isinstance(instance_ds, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    data_store = context.data_store
+
+    if not isinstance(data_store.sphn_imaging_series, SDPIWholeSlideImagingSeries):
+        return
+
+    for optical_path_item in instance_ds.get("OpticalPathSequence", None) or []:
+        optical_path = get_whole_slide_optical_path_from_dicom(optical_path_item, context, indent)
+        if optical_path is None:
+            continue
+        if optical_path not in data_store.whole_slide_optical_path_list:
+            data_store.whole_slide_optical_path_list.append(optical_path)
+            context.logger.debug(" "*(indent+0) + f"Added whole-slide optical path '{optical_path.has_description}'" +
+                                 f" (number {len(data_store.whole_slide_optical_path_list)} of the series)")
+
+
+# -----------------------------------------------------------------------------------------------------------------
 # Series level
 # -----------------------------------------------------------------------------------------------------------------
 
@@ -446,9 +822,10 @@ def get_whole_slide_pixel_spacing(instance_ds: Dataset) -> tuple[float, float]|N
 #
 def set_whole_slide_imaging_series_metadata(context: Context, indent: int=0) -> None:
     """
-    Sets the Focus Method code and the Extended Depth of Field on the SDPI WholeSlideImagingSeries, from the values of
-        its instances (collected by get_whole_slide_imaging_metadata_from_dicom). Call it after the last instance.
-    When the instances do not agree, the value is not set and a warning is logged.
+    Sets the optical paths, the Focus Method code and the Extended Depth of Field on the SDPI WholeSlideImagingSeries, from
+        the values of its instances (collected by get_whole_slide_imaging_metadata_from_dicom). Call it after the last instance.
+    The optical paths of all instances are set (without duplicates). For the Focus Method and the Extended Depth of Field,
+        when the instances do not agree, the value is not set and a warning is logged.
     For a general SPHN ImagingSeries (no SDPI schema) nothing is set.
     """
     assert isinstance(context, Context)
@@ -460,10 +837,18 @@ def set_whole_slide_imaging_series_metadata(context: Context, indent: int=0) -> 
 
     if not isinstance(series, SDPIWholeSlideImagingSeries):
         if len(data_store.whole_slide_focus_method_list) > 0 or len(data_store.whole_slide_extended_depth_of_field_list) > 0:
-            logger.debug(" "*(indent+0) + "Whole-slide Focus Method and Extended Depth of Field not stored: no SDPI schema")
+            logger.debug(" "*(indent+0) + "Whole-slide Focus Method, Extended Depth of Field and optical paths not stored: no SDPI schema")
         return
 
     sphn_schema = data_store.sphn_schema
+
+    #
+    # Optical paths: all different optical paths of the instances (e.g. one per channel)
+    #
+
+    if len(data_store.whole_slide_optical_path_list) > 0:
+        series.has_optical_path_list = list(data_store.whole_slide_optical_path_list)
+        logger.debug(" "*(indent+0) + f"Added {len(series.has_optical_path_list)} SDPI OpticalPath(s) to the SDPI WholeSlideImagingSeries")
 
     #
     # Focus Method
@@ -548,6 +933,14 @@ def _get_positive_int(value) -> int|None:
     except (TypeError, ValueError):
         return None
     return number if number > 0 else None
+
+
+#
+# Edwin 2026-12-22
+#
+def _get_positive_float(value) -> float|None:
+    number = _get_non_negative_float(value)
+    return number if number is not None and number > 0.0 else None
 
 
 #

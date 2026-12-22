@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Step 1 is done (2026-12-22); the other steps are not implemented yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 3 are done (2026-12-22); steps 4 and 5 are not implemented yet.
 
 ## Goal
 
@@ -50,7 +50,7 @@ From `SDPI_dataset_2027_2_v01.ttl` (namespace `sdpi:` = `https://biomedit.ch/rdf
 
 Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Image Path) and `sdpi:MolecularTestResult_compartment` (Tumor, Stroma, Immune Infiltrate).
 
-**Known schema issue.** Optical Filter *has type* and Probe *has type* point to `sphn:OpticalFilter_type` and `sphn:Probe_type`. Because of a Dataset2RDF bug (reported to SPHN on 2026-12-19), these value sets are only in the regenerated SPHN file, not in the official SPHN schema that the code loads. With the official schema plus the SDPI TTL the value set check for these two properties finds no members. Do not load the regenerated SPHN file to get around it. Ask the user how to handle it (e.g. skip the member check for these two properties with a comment that names the issue) before you implement Optical Filter *has type*.
+**Known schema issue.** Optical Filter *has type* and Probe *has type* point to `sphn:OpticalFilter_type` and `sphn:Probe_type`. Because of a Dataset2RDF bug (reported to SPHN on 2026-12-19), these value sets are only in the regenerated SPHN file, not in the official SPHN schema that the code loads. With the official schema plus the SDPI TTL the value set check for these two properties finds no members. Do not load the regenerated SPHN file to get around it. Decision (2026-12-22): Optical Filter *has type* is left out until SPHN fixes the schema; a filter type other than "No filter" gives a warning. Ask the user again before you implement Probe *has type*.
 
 ## Decisions already made
 
@@ -108,7 +108,20 @@ The plan was:
 - Tests with synthetic WSI datasets in `tests/synthetic.py` (a few instances: base level, one lower level, a thumbnail and a label), no pixel data needed.
 - **Mind the metadata size.** The WADO-RS metadata of a whole-slide series is slow from Orthanc: reading the full metadata of all 310 SM series on the server did not finish in 1 h 40 min. A `TILED_SPARSE` instance has a Per-Frame Functional Groups item for every tile. Ask Orthanc for as little as possible (e.g. the instance list with QIDO-RS first, then the metadata only of the instances that are converted), and measure the time on the large series (patient `PID_666` has series of about 190 instances).
 
-### 3. Optical paths
+### 3. Optical paths (done 2026-12-22)
+
+Done:
+
+- `sdpi_concepts/`: `SDPIOpticalPath`, `SDPIIlluminator`, `SDPIOpticalLens` and `SDPIOpticalFilter`, and *has optical path* (0:n) on `SDPIWholeSlideImagingSeries`. They need the SDPI schema. The classes check the codes that the schema lists without subclasses (illumination type, lens type), the filter location value set and the units.
+- `dicom_whole_slide_imaging_reader.py`: the Optical Path Sequence of each converted instance, collected for the series without duplicates. The rules are in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
+- Optical Filter *has type* is not stored (decided by the user, see [Known schema issue](#the-sdpi-classes)).
+- Tests: `tests/unit/test_optical_path.py`, and `brightfield_optical_path` / `fluorescence_optical_path` in `tests/synthetic.py`.
+- Run on Orthanc on 2026-12-22 (brightfield slides only):
+  - `PX7832548325932` (Aperio, 4 series, 7 s), `3f54b6373d0a6e20` (8 series of several vendors, 42 s) and `95369d6b1530df5c` (21 series with a base level, 132 s): one optical path per series. Illumination type DCM 111744 or 111741, color full spectrum (also from the SRT code R-102C0), the LED illuminator SCT 445683001 and lenses with 40x where the files give them.
+  - `2581674` (4 series): the illumination type `SRT R-102C0` (SNOMED CT 414298005, a color) and the color `DCM 11744` are left out, one warning per series. `100000` (1 series): the illumination type `DCM T0001` is left out.
+  - Not run on real data: fluorescence slides with several channels (3DHISTECH, HTAN), filters with wavelengths and the numerical aperture `075`. They are tested with synthetic data only. The HTAN slide `HTA7_940` can test them once it is on Orthanc.
+
+The plan was:
 
 - Optical Path, Illuminator, Optical Lens, Optical Filter from the Optical Path Sequence (0048,0105), following the table in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#other-dicom-attributes-for-the-sdpi-extension). One Optical Path can have filters in both the light path group (0022,0017/0001/0002) and the image path group (0022,0018/0003/0004); each group gives its own Optical Filter with *has optical path location* `Light Path` or `Image Path`.
 - Wavelengths in nm (UCUM `nm`), the two values of the pass band are cut-on and cut-off.
@@ -203,7 +216,7 @@ What the headers show:
 Points to watch:
 
 - That 692 nm is in the **Light Path** Filter attribute (0022,0001), but it is longer than the illumination wavelength, so it is probably the emission filter, which belongs in the image path. Map it as the file says and log a warning; ask the user before correcting it.
-- The Numerical Aperture in the same file is `075`, probably meant as 0.75. Do not correct it silently: an aperture above about 1.5 is not plausible and gives a warning.
+- The Numerical Aperture in the same file is `075`, probably meant as 0.75. Do not correct it silently: an aperture above 1.7 is not plausible and gives a warning (immersion oil allows up to about 1.52, special objectives up to about 1.7; limit raised from 1.5 on 2026-12-22).
 - In HTAN the slide is made by Block sectioning, but its parent is the collected specimen itself (type "Gross specimen", no cassette). That parent is not a Tissue Block but a general SPHN Sample, because there is no cassette (see [Decisions already made](#decisions-already-made)).
 
 ### Later, not in this brief

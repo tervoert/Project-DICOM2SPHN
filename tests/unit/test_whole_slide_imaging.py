@@ -43,15 +43,6 @@ from dicom2sphn.sphn_concepts.sphn_imaging_series import SPHNImagingSeries
 # -----------------------------------------------------------------------------------------------------------------
 
 
-@pytest.fixture
-def sdpi_context(make_context, sphn_sdpi_schema) -> Context:
-    """A Context whose schema graph has the SDPI schema"""
-    context = make_context()
-    context.sphn_schema = sphn_sdpi_schema
-    context.data_store.sphn_schema = sphn_sdpi_schema
-    return context
-
-
 def uids(datasets: list[Dataset]) -> list[str]:
     return [str(d.SOPInstanceUID) for d in datasets]
 

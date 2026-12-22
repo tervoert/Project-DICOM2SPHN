@@ -13,6 +13,7 @@ from pydicom import Dataset
 
 from dicom2sphn.protocols import LoggerProtocol
 
+from .sdpi_concepts.sdpi_optical_path import SDPIOpticalPath
 from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_concepts.sphn_body_site import SPHNBodySite
 from .sphn_concepts.sphn_code import SPHNCode
@@ -166,6 +167,8 @@ class DataStore:
     whole_slide_extended_depth_of_field_list: list[tuple[int|None, float|None]]     # (Number of Focal Planes, Distance Between Focal Planes in um) per instance with Extended Depth of Field YES
     whole_slide_extended_depth_of_field_no_count: int=0                             # Instances with Extended Depth of Field NO or not given
     whole_slide_imaged_volume_warning_logged: bool=False                            # The Imaged Volume check warns once per series
+    whole_slide_optical_path_list: list[SDPIOpticalPath]                            # The SDPI OpticalPaths of the instances (with SDPI schema only)
+    whole_slide_logged_message_set: set[str]                                        # Messages already logged as a warning in this series
 
 
     #
@@ -385,6 +388,8 @@ class DataStore:
 
         self.whole_slide_focus_method_list = []
         self.whole_slide_extended_depth_of_field_list = []
+        self.whole_slide_optical_path_list = []
+        self.whole_slide_logged_message_set = set()
 
         self.contrast_bolus_agent_dict = {}
 
@@ -579,6 +584,8 @@ class DataStore:
         self.whole_slide_extended_depth_of_field_list = []
         self.whole_slide_extended_depth_of_field_no_count = 0
         self.whole_slide_imaged_volume_warning_logged = False
+        self.whole_slide_optical_path_list = []
+        self.whole_slide_logged_message_set = set()
 
         self.number_of_dicom_instances_processed = 0
         self.number_of_dicom_instances_skipped = 0

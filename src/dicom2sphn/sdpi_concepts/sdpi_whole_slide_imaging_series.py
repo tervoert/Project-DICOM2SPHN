@@ -22,6 +22,7 @@ from ..sphn_concepts.sphn_subject_pseudo_identifier import SPHNSubjectPseudoIden
 from ..sphn_schema_graph import SDPI, SPHN, SPHNSchemaGraph
 from ..tools import generate_id, is_valid_string
 from .sdpi_extended_depth_of_field import SDPIExtendedDepthOfField
+from .sdpi_optical_path import SDPIOpticalPath
 from .sdpi_whole_slide_imaging_frame import SDPIWholeSlideImagingFrame
 
 
@@ -30,8 +31,7 @@ from .sdpi_whole_slide_imaging_frame import SDPIWholeSlideImagingFrame
 #   "a set of medical image slices or frames obtained by a single whole slide imaging modality using a single protocol
 #    step with predetermined acquisition parameters"
 #
-# Not implemented yet (steps 3 and 4 of docs/SDPI-Implementation-Brief.md):
-#   sdpi:hasOpticalPath (0:n) SDPI OpticalPath
+# Not implemented yet (step 4 of docs/SDPI-Implementation-Brief.md):
 #   sdpi:hasSlide (0:1) SDPI HistologySlide
 #
 class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
@@ -49,6 +49,7 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
 
     has_focus_method_code: SPHNCode|None=None                                   # (0:1) SNOMED CT 570101010000100 |Automated technique| or 362943005 |Manual method|
     has_extended_depth_of_field: SDPIExtendedDepthOfField|None=None             # (0:1) SDPI ExtendedDepthOfField
+    has_optical_path_list: list[SDPIOpticalPath]|None=None                      # (0:n) SDPI OpticalPath (list)
 
     has_subject_pseudo_identifier: SPHNSubjectPseudoIdentifier                  # (1:1) SPHN Subject Pseudo Identifier
     has_source_system_list: list[SPHNSourceSystem]                              # (1:n) SPHN SourceSystem (list)
@@ -72,6 +73,16 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
                 raise ValueError("SDPI 'has_imaging_frame' list must be a non-empty list or None")
             if not all(isinstance(item, SDPIWholeSlideImagingFrame) for item in value):
                 raise TypeError("One or more items in the SDPI 'has_imaging_frame' list are not SDPI WholeSlideImagingFrame instances.")
+        return value
+
+    @field_validator('has_optical_path_list', mode='after')
+    @classmethod
+    def validate_optical_path_list(cls, value: list[SDPIOpticalPath]|None) -> list[SDPIOpticalPath]|None:
+        if value is not None:
+            if not isinstance(value, list) or len(value) == 0:
+                raise ValueError("SDPI 'has_optical_path' list must be a non-empty list or None")
+            if not all(isinstance(item, SDPIOpticalPath) for item in value):
+                raise TypeError("One or more items in the SDPI 'has_optical_path' list are not SDPI OpticalPath instances.")
         return value
 
     @field_validator('has_data_file_list', mode='after')
@@ -129,6 +140,7 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
                     self.has_administrative_case,
                     self.has_focus_method_code,
                     self.has_extended_depth_of_field,
+                    UnorderedList(self.has_optical_path_list),
                     UnorderedList(self.has_imaging_frame_list),
                     UnorderedList(self.has_data_file_list),
                     UnorderedList(self.has_source_system_list)
@@ -144,6 +156,7 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
                     other.has_administrative_case,
                     other.has_focus_method_code,
                     other.has_extended_depth_of_field,
+                    UnorderedList(other.has_optical_path_list),
                     UnorderedList(other.has_imaging_frame_list),
                     UnorderedList(other.has_data_file_list),
                     UnorderedList(other.has_source_system_list)
@@ -212,6 +225,9 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
 
         if self.has_number_of_frames is not None:
             json_dict_content[f"{SPHN.hasNumberOfFrames.n3(nm)}"] = self.has_number_of_frames.get_json_dict(content, self.id)
+
+        if self.has_optical_path_list is not None and len(self.has_optical_path_list)>0:
+            json_dict_content[f"{SDPI.hasOpticalPath.n3(nm)}"] = [optical_path.get_json_dict(content, self.id) for optical_path in self.has_optical_path_list]
 
         if self.has_protocol_name is not None:
             json_dict_content[f"{SPHN.hasProtocolName.n3(nm)}"] = self.has_protocol_name

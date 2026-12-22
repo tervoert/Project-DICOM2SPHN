@@ -2,7 +2,7 @@
 
 Whole-slide imaging is digital pathology: a glass slide with a tissue section is scanned by a slide scanner at microscope resolution. In DICOM such a scan is stored with the **VL Whole Slide Microscopy Image** IOD (SOP Class `1.2.840.10008.5.1.4.1.1.77.1.6`, modality `SM`).
 
-This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It started as a design note. The series and frames, the selection of the instances, the image dimensions, the focus method and the extended depth of field are implemented now (see [Current state](#current-state-in-dicom2sphn)); the optical paths and the specimen attributes are not. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
+This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It started as a design note. The series and frames, the selection of the instances, the image dimensions, the focus method, the extended depth of field and the optical paths are implemented now (see [Current state](#current-state-in-dicom2sphn)); the specimen attributes (slide, tissue, staining) are not. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
 
 Main DICOM references:
 
@@ -186,7 +186,7 @@ If the physical size of the imaged area is needed later (e.g. for queries such a
 
 ## Other DICOM attributes for the SDPI extension
 
-DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). The mapping has not been run on real data yet. The vendors fill the optional attributes very differently; see [What the files fill in](SDPI-Implementation-Brief.md#what-the-files-fill-in).
+DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). The optical path rows were run on real brightfield slides on 2026-12-22 (see [step 3](SDPI-Implementation-Brief.md#3-optical-paths-done-2026-12-22)); the slide and specimen rows are not implemented yet. The vendors fill the optional attributes very differently; see [What the files fill in](SDPI-Implementation-Brief.md#what-the-files-fill-in).
 
 | SDPI class / property | DICOM source | Level |
 |---|---|---|
@@ -205,7 +205,7 @@ DICOM sources for the SDPI classes and properties in the draft SDPI dataset (rel
 | Optical Lens *has type code* | Lenses Code Sequence (0022,0019) | Optical path item |
 | Optical Lens *has optical magnification* | Objective Lens Power (0048,0112) | Optical path item |
 | Optical Lens *has numerical aperture* | Objective Lens Numerical Aperture (0048,0113) | Optical path item |
-| Optical Filter *has type* | Light Path Filter Type Stack Code Sequence (0022,0017) or Image Path Filter Type Stack Code Sequence (0022,0018) | Optical path item |
+| Optical Filter *has type* | Light Path Filter Type Stack Code Sequence (0022,0017) or Image Path Filter Type Stack Code Sequence (0022,0018). Not stored: the value set is missing from the official SPHN schema | Optical path item |
 | Optical Filter *has optical path location* | `Light Path` (before the specimen) for the (0022,0017) group, `Image Path` (after the specimen) for the (0022,0018) group | Optical path item |
 | Optical Filter *has central wavelength* | Light Path Filter Pass-Through Wavelength (0022,0001) or Image Path Filter Pass-Through Wavelength (0022,0003), nm | Optical path item |
 | Optical Filter *has cut on wavelength*, *has cut off wavelength* | Light Path Filter Pass Band (0022,0002) or Image Path Filter Pass Band (0022,0004): the two values, nm | Optical path item |
@@ -223,7 +223,7 @@ Notes:
 
 ## Current state in DICOM2SPHN
 
-Implemented (step 2 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22):
+Implemented (steps 2 and 3 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22):
 
 * The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)). When the SDPI schema is loaded (`[SDPI] sdpi_rdf_schema_file_path`), a whole-slide series becomes an SDPI WholeSlideImagingSeries with SDPI WholeSlideImagingFrames; without it, a general SPHN ImagingSeries and ImagingFrame. The modality code is DCM `SM`.
 * **One SPHN ImagingFrame per instance**, not per tile. The SPHN ImagingSeries *has number of frames* counts these frames.
@@ -231,8 +231,14 @@ Implemented (step 2 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.
 * **Image dimensions** from the Total Pixel Matrix Columns, Rows and Focal Planes (number of slices). Without a Total Pixel Matrix, the Rows and Columns are used only when the instance has one frame; else the number of rows and columns is left out, with a warning. The Pixel Spacing and Slice Thickness are read as for the other images.
 * **Imaged Volume check**: a warning, once per series, when the Imaged Volume Width or Height differs by more than 5 % from Total Pixel Matrix × Pixel Spacing. It is not checked when a value is missing or 0 (Aperio writes a Pixel Spacing of 0). The Imaged Volume is not stored.
 * **Focus Method** (`AUTO` → SNOMED CT 570101010000100, `MANUAL` → 362943005) and **Extended Depth of Field** (an SDPI ExtendedDepthOfField with the Number of Focal Planes and the Distance Between Focal Planes in µm) are collected over the converted instances and set on the SDPI series. When the instances do not agree, the value is not set and a warning is logged. Without the SDPI schema they are not stored.
+* **Optical paths**: each item of the Optical Path Sequence becomes an SDPI OpticalPath with its Illuminator, OpticalLenses and OpticalFilters, following the [table](#other-dicom-attributes-for-the-sdpi-extension). The series gets the different optical paths of all its converted instances: one for a brightfield slide, one per channel for a fluorescence slide (3DHISTECH writes three in one instance, HTAN one instance per channel). Two optical paths with the same content are stored once; the Optical Path Identifier is not stored. Without the SDPI schema they are not stored. The rules:
+  * Codes are matched on the code value; retired SNOMED-RT (SRT) codes are converted to SNOMED CT. A code that the SDPI schema does not allow is left out with a warning, once per series (e.g. `SRT R-102C0 FULL Spectrum` as illumination type, `DCM 11744` as illumination color).
+  * Illumination type: only the DCM codes 111741 to 111749 of the schema. Lens type: only the four SNOMED CT codes of the schema. Illuminator type and illumination color: the SNOMED CT codes of the schema and their descendants, checked with the SNOMED CT terminology; without the terminology these codes are left out with a warning.
+  * Wavelengths in nm; a wavelength of 0 means no value. Magnification and numerical aperture with the unit `{#}`. A numerical aperture above 1.7 is not plausible (e.g. `075` for 0.75) and is left out with a warning. The aperture cannot exceed the refractive index of the immersion medium: about 1.52 for immersion oil, up to about 1.7 for special objectives.
+  * One lens code (or none): one OpticalLens with the code, the Objective Lens Power and the Numerical Aperture. Several lens codes: one OpticalLens per code, and one more for the power and the aperture.
+  * Each filter group (light path, image path) gives its own OpticalFilter with *has optical path location* Light Path or Image Path. A group with only the type DCM 111609 |No filter| gives none. The filter type (*has type*) is not stored: its value set is missing from the official SPHN schema (decision of 2026-12-22). A light path pass-through wavelength longer than the illumination wavelength is probably an emission filter: it gives a warning and is stored as the file says.
 * An instance whose metadata the server does not return (e.g. HTTP 404) is skipped with a warning; this applies to all SOP classes.
-* Not done yet: the optical paths (step 3) and the slide, tissue and staining (step 4).
+* Not done yet: the slide, tissue and staining (step 4).
 
 ### Steps for a whole-slide implementation
 
@@ -241,7 +247,7 @@ Implemented (step 2 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.
 3. Done: select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
 4. Done: fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
 5. Done: check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
-6. Read the optical paths and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2). The focus method and extended depth of field are done.
+6. Read the optical paths and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2). Done: the focus method, the extended depth of field and the optical paths. Not done: the specimen attributes.
 7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.
 
 ### Configuration

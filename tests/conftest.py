@@ -153,3 +153,22 @@ def make_context(request: pytest.FixtureRequest, sphn_schema: SPHNSchemaGraph) -
 def context(make_context: Callable[..., Context]) -> Context:
     """A Context with the UCUM terminology, without SNOMED CT, in UTC"""
     return make_context()
+
+
+@pytest.fixture
+def sdpi_context(make_context: Callable[..., Context], sphn_sdpi_schema: SPHNSchemaGraph) -> Context:
+    """A Context whose schema graph has the SDPI schema, without SNOMED CT"""
+    context = make_context()
+    context.sphn_schema = sphn_sdpi_schema
+    context.data_store.sphn_schema = sphn_sdpi_schema
+    return context
+
+
+@pytest.fixture
+def sdpi_snomed_context(make_context: Callable[..., Context], sphn_sdpi_schema: SPHNSchemaGraph,
+                        snomed_terminology: SNOMEDCTTerminology) -> Context:
+    """A Context whose schema graph has the SDPI schema, with the SNOMED CT terminology"""
+    context = make_context(snomed=snomed_terminology)
+    context.sphn_schema = sphn_sdpi_schema
+    context.data_store.sphn_schema = sphn_sdpi_schema
+    return context
