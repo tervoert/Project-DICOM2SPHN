@@ -9,13 +9,14 @@ from typing import Self
 from urllib.parse import urlparse
 
 from pydantic import Field, field_validator, model_validator
+from rdflib import URIRef
 
 from ..sphn_schema_graph import SPHN, SPHN_IND, SPHNSchemaGraph
 from ..tools import generate_id, is_clean_string, is_valid_string
 from .sphn_administrative_case import SPHNAdministrativeCase
 from .sphn_body_site import SPHNBodySite
 from .sphn_code import SPHNCode
-from .sphn_concept import SPHNConcept, UnorderedList
+from .sphn_concept import SPHNConcept, UnorderedList, get_local_name
 from .sphn_imaging_device import SPHNImagingDevice
 from .sphn_medical_device import SPHNMedicalDevice
 from .sphn_source_system import SPHNSourceSystem
@@ -127,7 +128,8 @@ class SPHNSample(SPHNConcept):
     # Edwin 2026-12-16
     #
     def __eq__(self, other):
-        if not isinstance(other, type(self)):
+        # The same class: an SPHN Sample never equals an SDPI TissueSection with the same Sample properties
+        if type(other) is not type(self):
             return NotImplemented
         return (
                     self.has_collection_datetime,
@@ -173,6 +175,63 @@ class SPHNSample(SPHNConcept):
             self.has_source_system_list.append(source_system)
 
     #
+    # Edwin 2026-12-22
+    #
+    def get_rdf_class(self) -> URIRef:
+        """
+        Returns the RDF class of the instance: sphn:Sample. A subclass (e.g. sdpi:TissueSection) returns its own class.
+        """
+        return SPHN.Sample
+
+    #
+    # Edwin 2026-12-22
+    #
+    def get_json_property_dict(self, content: dict) -> dict[URIRef, object]:
+        """
+        Returns the JSON values of the properties that are set, by property IRI. get_json_dict writes them in alphabetical
+            order of the local name. A subclass adds its own properties to the dict of super().get_json_property_dict().
+        """
+        assert isinstance(content, dict)
+
+        property_dict: dict[URIRef, object] = {}
+
+        if self.has_administrative_case is not None:
+            property_dict[SPHN.hasAdministrativeCase] = self.has_administrative_case.get_json_dict(content, self.id)
+
+        if self.has_body_site is not None:
+            property_dict[SPHN.hasBodySite] = self.has_body_site.get_json_dict(content, self.id)
+
+        if self.has_collection_datetime is not None:
+            property_dict[SPHN.hasCollectionDateTime] = self.has_collection_datetime.isoformat(timespec='milliseconds')
+
+        if self.has_fixation_type is not None:
+            property_dict[SPHN.hasFixationType] = {
+                "iri": SPHN_IND + self.has_fixation_type
+            }
+
+        if self.has_identifier_list is not None and len(self.has_identifier_list) > 0:
+            property_dict[SPHN.hasIdentifier] = list(self.has_identifier_list)
+
+        if self.has_material_type_code_list is not None and len(self.has_material_type_code_list) > 0:
+            property_dict[SPHN.hasMaterialTypeCode] = [material_type_code.get_json_dict(content, self.id) for material_type_code in self.has_material_type_code_list]
+
+        if self.has_medical_device is not None:
+            property_dict[SPHN.hasMedicalDevice] = self.has_medical_device.get_json_dict(content, self.id)
+
+        if self.has_primary_container is not None:
+            property_dict[SPHN.hasPrimaryContainer] = {
+                "iri": SPHN_IND + self.has_primary_container
+            }
+
+        if self.has_shared_identifier_list is not None and len(self.has_shared_identifier_list) > 0:
+            property_dict[SPHN.hasSharedIdentifier] = list(self.has_shared_identifier_list)
+
+        if self.has_source_system_list is not None and len(self.has_source_system_list)>0:
+            property_dict[SPHN.hasSourceSystem] = [source_system.get_json_dict(content, self.id) for source_system in self.has_source_system_list]
+
+        return property_dict
+
+    #
     # Edwin 2026-12-16
     #
     # This is a Core Concept
@@ -191,7 +250,7 @@ class SPHNSample(SPHNConcept):
         }
 
         if write_target_concept is True:
-            json_dict_ref["target_concept"] = SPHN.Sample
+            json_dict_ref["target_concept"] = self.get_rdf_class()
 
         # Part 2: Create the JSON description of the instance for the 'content'
 
@@ -199,42 +258,13 @@ class SPHNSample(SPHNConcept):
             "id": f"{self.id}"
         }
 
-        if self.has_administrative_case is not None:
-            json_dict_content[f"{SPHN.hasAdministrativeCase.n3(self.sphn_schema.namespace_manager())}"] = self.has_administrative_case.get_json_dict(content, self.id)
-
-        if self.has_body_site is not None:
-            json_dict_content[f"{SPHN.hasBodySite.n3(self.sphn_schema.namespace_manager())}"] = self.has_body_site.get_json_dict(content, self.id)
-
-        if self.has_collection_datetime is not None:
-            json_dict_content[f"{SPHN.hasCollectionDateTime.n3(self.sphn_schema.namespace_manager())}"] = self.has_collection_datetime.isoformat(timespec='milliseconds')
-
-        if self.has_fixation_type is not None:
-            json_dict_content[f"{SPHN.hasFixationType.n3(self.sphn_schema.namespace_manager())}"] = {
-                "iri": SPHN_IND + self.has_fixation_type
-            }
-
-        if self.has_identifier_list is not None and len(self.has_identifier_list) > 0:
-            json_dict_content[f"{SPHN.hasIdentifier.n3(self.sphn_schema.namespace_manager())}"] = list(self.has_identifier_list)
-
-        if self.has_material_type_code_list is not None and len(self.has_material_type_code_list) > 0:
-            json_dict_content[f"{SPHN.hasMaterialTypeCode.n3(self.sphn_schema.namespace_manager())}"] = [material_type_code.get_json_dict(content, self.id) for material_type_code in self.has_material_type_code_list]
-
-        if self.has_medical_device is not None:
-            json_dict_content[f"{SPHN.hasMedicalDevice.n3(self.sphn_schema.namespace_manager())}"] = self.has_medical_device.get_json_dict(content, self.id)
-
-        if self.has_primary_container is not None:
-            json_dict_content[f"{SPHN.hasPrimaryContainer.n3(self.sphn_schema.namespace_manager())}"] = {
-                "iri": SPHN_IND + self.has_primary_container
-            }
-
-        if self.has_shared_identifier_list is not None and len(self.has_shared_identifier_list) > 0:
-            json_dict_content[f"{SPHN.hasSharedIdentifier.n3(self.sphn_schema.namespace_manager())}"] = list(self.has_shared_identifier_list)
-
-        if self.has_source_system_list is not None and len(self.has_source_system_list)>0:
-            json_dict_content[f"{SPHN.hasSourceSystem.n3(self.sphn_schema.namespace_manager())}"] = [source_system.get_json_dict(content, self.id) for source_system in self.has_source_system_list]
+        # The properties in alphabetical order of their local name (also those of a subclass, see get_json_property_dict)
+        property_dict = self.get_json_property_dict(content)
+        for property_iri in sorted(property_dict, key=get_local_name):
+            json_dict_content[f"{property_iri.n3(self.sphn_schema.namespace_manager())}"] = property_dict[property_iri]
 
         # subject = <prefix:classname>
-        subject = f"{SPHN.Sample.n3(self.sphn_schema.namespace_manager())}"
+        subject = f"{self.get_rdf_class().n3(self.sphn_schema.namespace_manager())}"
 
         # Check if 'subject'-list already exists in the JSON 'content'
         if subject in content:

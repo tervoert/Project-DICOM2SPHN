@@ -22,6 +22,7 @@ from ..sphn_concepts.sphn_subject_pseudo_identifier import SPHNSubjectPseudoIden
 from ..sphn_schema_graph import SDPI, SPHN, SPHNSchemaGraph
 from ..tools import generate_id, is_valid_string
 from .sdpi_extended_depth_of_field import SDPIExtendedDepthOfField
+from .sdpi_histology_slide import SDPIHistologySlide
 from .sdpi_optical_path import SDPIOpticalPath
 from .sdpi_whole_slide_imaging_frame import SDPIWholeSlideImagingFrame
 
@@ -30,9 +31,6 @@ from .sdpi_whole_slide_imaging_frame import SDPIWholeSlideImagingFrame
 # The SDPI Whole Slide Imaging Series class representing the SDPI Whole Slide Imaging Series concept in the SDPI schema.
 #   "a set of medical image slices or frames obtained by a single whole slide imaging modality using a single protocol
 #    step with predetermined acquisition parameters"
-#
-# Not implemented yet (step 4 of docs/SDPI-Implementation-Brief.md):
-#   sdpi:hasSlide (0:1) SDPI HistologySlide
 #
 class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
 
@@ -50,6 +48,7 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
     has_focus_method_code: SPHNCode|None=None                                   # (0:1) SNOMED CT 570101010000100 |Automated technique| or 362943005 |Manual method|
     has_extended_depth_of_field: SDPIExtendedDepthOfField|None=None             # (0:1) SDPI ExtendedDepthOfField
     has_optical_path_list: list[SDPIOpticalPath]|None=None                      # (0:n) SDPI OpticalPath (list)
+    has_slide: SDPIHistologySlide|None=None                                     # (0:1) SDPI HistologySlide
 
     has_subject_pseudo_identifier: SPHNSubjectPseudoIdentifier                  # (1:1) SPHN Subject Pseudo Identifier
     has_source_system_list: list[SPHNSourceSystem]                              # (1:n) SPHN SourceSystem (list)
@@ -141,6 +140,7 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
                     self.has_focus_method_code,
                     self.has_extended_depth_of_field,
                     UnorderedList(self.has_optical_path_list),
+                    self.has_slide,
                     UnorderedList(self.has_imaging_frame_list),
                     UnorderedList(self.has_data_file_list),
                     UnorderedList(self.has_source_system_list)
@@ -157,6 +157,7 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
                     other.has_focus_method_code,
                     other.has_extended_depth_of_field,
                     UnorderedList(other.has_optical_path_list),
+                    other.has_slide,
                     UnorderedList(other.has_imaging_frame_list),
                     UnorderedList(other.has_data_file_list),
                     UnorderedList(other.has_source_system_list)
@@ -231,6 +232,9 @@ class SDPIWholeSlideImagingSeries(SPHNImagingSeries):
 
         if self.has_protocol_name is not None:
             json_dict_content[f"{SPHN.hasProtocolName.n3(nm)}"] = self.has_protocol_name
+
+        if self.has_slide is not None:
+            json_dict_content[f"{SDPI.hasSlide.n3(nm)}"] = self.has_slide.get_json_dict(content, self.id)
 
         if self.has_source_system_list is not None and len(self.has_source_system_list)>0:
             json_dict_content[f"{SPHN.hasSourceSystem.n3(nm)}"] = [source_system.get_json_dict(content, self.id) for source_system in self.has_source_system_list]

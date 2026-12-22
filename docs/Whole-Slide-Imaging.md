@@ -2,7 +2,7 @@
 
 Whole-slide imaging is digital pathology: a glass slide with a tissue section is scanned by a slide scanner at microscope resolution. In DICOM such a scan is stored with the **VL Whole Slide Microscopy Image** IOD (SOP Class `1.2.840.10008.5.1.4.1.1.77.1.6`, modality `SM`).
 
-This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It started as a design note. The series and frames, the selection of the instances, the image dimensions, the focus method, the extended depth of field and the optical paths are implemented now (see [Current state](#current-state-in-dicom2sphn)); the specimen attributes (slide, tissue, staining) are not. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
+This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It started as a design note. The series and frames, the selection of the instances, the image dimensions, the focus method, the extended depth of field, the optical paths and the slide, tissue and staining are implemented now (see [Current state](#current-state-in-dicom2sphn)). Antibodies, probes and marker panels are not. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
 
 Main DICOM references:
 
@@ -186,7 +186,7 @@ If the physical size of the imaged area is needed later (e.g. for queries such a
 
 ## Other DICOM attributes for the SDPI extension
 
-DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). The optical path rows were run on real brightfield slides on 2026-12-22 (see [step 3](SDPI-Implementation-Brief.md#3-optical-paths-done-2026-12-22)); the slide and specimen rows are not implemented yet. The vendors fill the optional attributes very differently; see [What the files fill in](SDPI-Implementation-Brief.md#what-the-files-fill-in).
+DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). The optical path rows were run on real brightfield slides on 2026-12-22 (see [step 3](SDPI-Implementation-Brief.md#3-optical-paths-done-2026-12-22)), the slide and specimen rows too (see [step 4](SDPI-Implementation-Brief.md#4-slide-tissue-and-staining-done-2026-12-22)). The vendors fill the optional attributes very differently; see [What the files fill in](SDPI-Implementation-Brief.md#what-the-files-fill-in).
 
 | SDPI class / property | DICOM source | Level |
 |---|---|---|
@@ -223,7 +223,7 @@ Notes:
 
 ## Current state in DICOM2SPHN
 
-Implemented (steps 2 and 3 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22):
+Implemented (steps 2 to 4 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22):
 
 * The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)). When the SDPI schema is loaded (`[SDPI] sdpi_rdf_schema_file_path`), a whole-slide series becomes an SDPI WholeSlideImagingSeries with SDPI WholeSlideImagingFrames; without it, a general SPHN ImagingSeries and ImagingFrame. The modality code is DCM `SM`.
 * **One SPHN ImagingFrame per instance**, not per tile. The SPHN ImagingSeries *has number of frames* counts these frames.
@@ -238,7 +238,13 @@ Implemented (steps 2 and 3 of [SDPI-Implementation-Brief.md](SDPI-Implementation
   * One lens code (or none): one OpticalLens with the code, the Objective Lens Power and the Numerical Aperture. Several lens codes: one OpticalLens per code, and one more for the power and the aperture.
   * Each filter group (light path, image path) gives its own OpticalFilter with *has optical path location* Light Path or Image Path. A group with only the type DCM 111609 |No filter| gives none. The filter type (*has type*) is not stored: its value set is missing from the official SPHN schema (decision of 2026-12-22). A light path pass-through wavelength longer than the illumination wavelength is probably an emission filter: it gives a warning and is stored as the file says.
 * An instance whose metadata the server does not return (e.g. HTTP 404) is skipped with a warning; this applies to all SOP classes.
-* Not done yet: the slide, tissue and staining (step 4).
+* **Slide, tissue and staining** from the Specimen Module of the first converted instance of the series (a warning, once per series, when a later instance shows another slide). Only with the SDPI schema. The rules:
+  * **Histology Slide**, always created for a whole-slide series: *has identifier* from the Container Identifier (0040,0512), *has barcode* from the Barcode Value (2200,0005), *has description* from the Container Description (0040,051A), *has type code* from the Container Type Code Sequence (0040,0518) if it is 433466003 \|Microscope slide\| or a descendant (else left out with a warning, e.g. `SRT G-8439 Tissue section`). The series links to it with *has slide*. A slide in several series (the same Container Identifier, Barcode Value and Specimen Identifiers) is written once, with its samples and steps; a slide without any of these gets one per series.
+  * **Samples**: each item of the Specimen Description Sequence (0040,0560) is the specimen on the slide: a **Tissue Section**. Its parents come from the sampling steps (Parent Specimen Identifier, DCM 111705). A parent becomes a **Tissue Block** only when a step states its container (SCT 434711009) as a tissue cassette (434464009 or a descendant); otherwise an SPHN Sample with *has material type code* from the Parent specimen type (DCM 111707) if it is a SNOMED CT specimen (checked with the terminology). *has identifier* is the Specimen Identifier.
+  * **Collection date**: *has collection datetime* is required. The samples are created only when a collection step (SCT 17636008) has a DateTime of processing (DCM 111702); all samples of the chain get the earliest. Without it the samples and sampling steps are left out with a warning, once per series. In the WG-26 data only a few slides have this date.
+  * **Fixation type**: Neutral buffered formalin (434162003) → `NeutralBufferedFormalin`, for the specimen whose step names it and the specimens cut from it. Other fixatives are logged and not stored. The embedding medium is not stored (SPHN has no property for it).
+  * **Sampling steps**: one SPHN SampleProcessing per sampling step, with the parent as input, the child as output, the Sampling method (DCM 111704) as code if it is SNOMED CT, the DateTime of processing as start, and the step of the parent as predecessor.
+  * **Staining**: one SDPI Staining per staining step (SCT 127790008), with the section as input and the sampling step of the section as predecessor when the samples exist, the DateTime of processing as start, and the patient. The code comes from the "Using substance" items: hematoxylin with an eosin → 104210008 \|Hematoxylin and eosin stain method\|; one substance of DICOM CID 8112 → the staining method of the same name (191 substances, e.g. silver stain → 117041003 \|Silver stain method\|). Other cases (several substances, a text, a LOINC immunostain, a substance without a method of the same name) give no code and a warning. Antibodies and probes are not stored.
 
 ### Steps for a whole-slide implementation
 
@@ -247,7 +253,7 @@ Implemented (steps 2 and 3 of [SDPI-Implementation-Brief.md](SDPI-Implementation
 3. Done: select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
 4. Done: fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
 5. Done: check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
-6. Read the optical paths and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2). Done: the focus method, the extended depth of field and the optical paths. Not done: the specimen attributes.
+6. Read the optical paths and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2). Done: the focus method, the extended depth of field, the optical paths and the slide, tissue and staining. Not done: antibodies, probes and marker panels.
 7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.
 
 ### Configuration

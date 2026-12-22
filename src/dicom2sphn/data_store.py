@@ -13,6 +13,7 @@ from pydicom import Dataset
 
 from dicom2sphn.protocols import LoggerProtocol
 
+from .sdpi_concepts.sdpi_histology_slide import SDPIHistologySlide
 from .sdpi_concepts.sdpi_optical_path import SDPIOpticalPath
 from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_concepts.sphn_body_site import SPHNBodySite
@@ -35,6 +36,8 @@ from .sphn_concepts.sphn_pixel_dimensions import SPHNPixelDimensions
 from .sphn_concepts.sphn_radiopharmaceutical_administration_event import (
     SPHNRadiopharmaceuticalAdministrationEvent,
 )
+from .sphn_concepts.sphn_sample import SPHNSample
+from .sphn_concepts.sphn_sample_processing import SPHNSampleProcessing
 from .sphn_concepts.sphn_software import SPHNSoftware
 from .sphn_concepts.sphn_source_system import SPHNSourceSystem
 from .sphn_concepts.sphn_subject_pseudo_identifier import SPHNSubjectPseudoIdentifier
@@ -133,6 +136,12 @@ class DataStore:
 
     sphn_imaging_procedure_list: list[SPHNImagingProcedure]
 
+    # Whole-slide imaging (SDPI schema only): the slides, samples and processing steps of the patient, without duplicates
+    sdpi_histology_slide_list: list[SDPIHistologySlide]                             # Written through the series (sdpi:hasSlide)
+    sdpi_histology_slide_dict: dict[tuple, SDPIHistologySlide]                      # Key: the Specimen Module key of the slide (dicom_specimen_reader.get_specimen_module_key)
+    sphn_sample_list: list[SPHNSample]                                              # Written through the slides and the steps
+    sphn_sample_processing_list: list[SPHNSampleProcessing]                         # The sampling steps and the SDPI Stainings, written at patient level
+
     #
     # Study level
     #
@@ -169,6 +178,8 @@ class DataStore:
     whole_slide_imaged_volume_warning_logged: bool=False                            # The Imaged Volume check warns once per series
     whole_slide_optical_path_list: list[SDPIOpticalPath]                            # The SDPI OpticalPaths of the instances (with SDPI schema only)
     whole_slide_logged_message_set: set[str]                                        # Messages already logged as a warning in this series
+    whole_slide_specimen_ds: Dataset|None=None                                      # The Specimen Module of the first instance (dicom_specimen_reader.py)
+    whole_slide_specimen_key: tuple|None=None                                       # Its key (Container Identifier, Barcode Value, Specimen Identifiers)
 
 
     #
@@ -380,6 +391,10 @@ class DataStore:
 
         self.sphn_imaging_procedure_list = []
         self.sphn_imaging_series_list = []
+        self.sdpi_histology_slide_list = []
+        self.sdpi_histology_slide_dict = {}
+        self.sphn_sample_list = []
+        self.sphn_sample_processing_list = []
 
         self.skipped_sop_class_uid_dict = {}
         self.skipped_frame_type_dict = {}
@@ -450,6 +465,11 @@ class DataStore:
             # The source_concept_id is set to 'fake_id' because it is not used in the content
             imaging_procedure.get_json_dict(content,'fake_id')
 
+        # The SPHN SampleProcessings and SDPI Stainings of the whole-slide specimens: no other concept refers to a staining
+        # (the samples and slides are written through the steps and the series)
+        for sample_processing in self.sphn_sample_processing_list:
+            sample_processing.get_json_dict(content, 'fake_id')
+
         # Create the final output dictionary
         output_dict = {
             "id": self.file_id,
@@ -519,6 +539,10 @@ class DataStore:
         self.patient_id = None
         self.file_id = None
         self.sphn_imaging_procedure_list = []
+        self.sdpi_histology_slide_list = []
+        self.sdpi_histology_slide_dict = {}
+        self.sphn_sample_list = []
+        self.sphn_sample_processing_list = []
 
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Study level - SPHN ImagingProcedure
@@ -586,6 +610,8 @@ class DataStore:
         self.whole_slide_imaged_volume_warning_logged = False
         self.whole_slide_optical_path_list = []
         self.whole_slide_logged_message_set = set()
+        self.whole_slide_specimen_ds = None
+        self.whole_slide_specimen_key = None
 
         self.number_of_dicom_instances_processed = 0
         self.number_of_dicom_instances_skipped = 0

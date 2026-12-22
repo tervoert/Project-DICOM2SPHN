@@ -50,6 +50,18 @@ class SPHNConcept(ABC, BaseModel):
 
 
 #
+# Edwin 2026-12-22
+#
+def get_local_name(iri) -> str:
+    """
+    Returns the local name of an IRI, the part after the last '#' or '/', e.g. 'hasCode' for sphn:hasCode.
+    It is the sort key of the properties in the JSON output (alphabetical order of the local name).
+    """
+    text = str(iri)
+    return text.rsplit('#', 1)[-1].rsplit('/', 1)[-1]
+
+
+#
 # Edwin 2026-11-16
 #
 class UnorderedList:

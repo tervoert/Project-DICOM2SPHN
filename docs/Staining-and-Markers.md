@@ -720,6 +720,8 @@ How much of this is filled in differs a lot between files (checked in December 2
 
 What a LIS fills in is not known; no LIS data was checked. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md) for the other WSI attributes.
 
+**From the DICOM stain substance to the Staining code** (implemented in DICOM2SPHN on 2026-12-22). DICOM gives the stain as a substance (CID 8112 "Specimen Stain", 217 SNOMED CT substances), the Staining *code* is a procedure. DICOM's own list of staining procedures (CID 8130 "Staining Protocol") has only 3 codes. So DICOM2SPHN maps the substance to the SNOMED CT staining method of the same name: 191 of the 217 substances have one under 127790008 (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|, 12710003 hematoxylin → 406866000 \|Hematoxylin stain method\|). Hematoxylin together with an eosin gives 104210008 \|Hematoxylin and eosin stain method\|. The other cases give no code: several substances that are not H&E, the 26 substances without a method of the same name (e.g. alcian blue 8GX, Luxol fast blue, Prussian blue, Van Gieson), texts and LOINC immunostains. Antibodies and probes are not stored yet. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
+
 
 ## Open points
 

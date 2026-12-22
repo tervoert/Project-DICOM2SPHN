@@ -9,12 +9,13 @@ from __future__ import annotations
 from datetime import datetime
 
 from pydantic import Field, ValidationInfo, field_validator
+from rdflib import URIRef
 
 from ..sphn_schema_graph import SPHN, SPHNSchemaGraph
 from ..tools import generate_id, is_valid_string
 from .sphn_administrative_case import SPHNAdministrativeCase
 from .sphn_code import SPHNCode
-from .sphn_concept import SPHNConcept, UnorderedList
+from .sphn_concept import SPHNConcept, UnorderedList, get_local_name
 from .sphn_quality_control_metric import SPHNQualityControlMetric
 from .sphn_sample import SPHNSample
 from .sphn_source_system import SPHNSourceSystem
@@ -115,7 +116,8 @@ class SPHNSampleProcessing(SPHNConcept):
     #
     # Note: The predecessors are compared by their content (recursively), the processing steps must not form a cycle.
     def __eq__(self, other):
-        if not isinstance(other, type(self)):
+        # The same class: an SPHN Sample never equals an SDPI TissueSection with the same Sample properties
+        if type(other) is not type(self):
             return NotImplemented
         return (
                     self.has_code,
@@ -159,6 +161,58 @@ class SPHNSampleProcessing(SPHNConcept):
             self.has_source_system_list.append(source_system)
 
     #
+    # Edwin 2026-12-22
+    #
+    def get_rdf_class(self) -> URIRef:
+        """
+        Returns the RDF class of the instance: sphn:SampleProcessing. A subclass (e.g. sdpi:Staining) returns its own class.
+        """
+        return SPHN.SampleProcessing
+
+    #
+    # Edwin 2026-12-22
+    #
+    def get_json_property_dict(self, content: dict) -> dict[URIRef, object]:
+        """
+        Returns the JSON values of the properties that are set, by property IRI. get_json_dict writes them in alphabetical
+            order of the local name. A subclass adds its own properties to the dict of super().get_json_property_dict().
+        """
+        assert isinstance(content, dict)
+
+        property_dict: dict[URIRef, object] = {}
+
+        # The samples and predecessors can be of a subclass (e.g. sdpi:TissueSection, sdpi:Staining): the target concept is written
+
+        if self.has_administrative_case_list is not None and len(self.has_administrative_case_list) > 0:
+            property_dict[SPHN.hasAdministrativeCase] = [administrative_case.get_json_dict(content, self.id) for administrative_case in self.has_administrative_case_list]
+
+        if self.has_code is not None:
+            property_dict[SPHN.hasCode] = self.has_code.get_json_dict(content, self.id)
+
+        if self.has_input_list is not None and len(self.has_input_list) > 0:
+            property_dict[SPHN.hasInput] = [sample.get_json_dict(content, self.id, write_target_concept=True) for sample in self.has_input_list]
+
+        if self.has_output_list is not None and len(self.has_output_list) > 0:
+            property_dict[SPHN.hasOutput] = [sample.get_json_dict(content, self.id, write_target_concept=True) for sample in self.has_output_list]
+
+        if self.has_predecessor_list is not None and len(self.has_predecessor_list) > 0:
+            property_dict[SPHN.hasPredecessor] = [predecessor.get_json_dict(content, self.id, write_target_concept=True) for predecessor in self.has_predecessor_list]
+
+        if self.has_quality_control_metric_list is not None and len(self.has_quality_control_metric_list) > 0:
+            property_dict[SPHN.hasQualityControlMetric] = [quality_control_metric.get_json_dict(content, self.id) for quality_control_metric in self.has_quality_control_metric_list]
+
+        if self.has_source_system_list is not None and len(self.has_source_system_list)>0:
+            property_dict[SPHN.hasSourceSystem] = [source_system.get_json_dict(content, self.id) for source_system in self.has_source_system_list]
+
+        if self.has_standard_operating_procedure is not None:
+            property_dict[SPHN.hasStandardOperatingProcedure] = self.has_standard_operating_procedure.get_json_dict(content, self.id)
+
+        if self.has_start_datetime is not None:
+            property_dict[SPHN.hasStartDateTime] = self.has_start_datetime.isoformat(timespec='milliseconds')
+
+        return property_dict
+
+    #
     # Edwin 2026-12-16
     #
     # This is a Core Concept
@@ -177,7 +231,7 @@ class SPHNSampleProcessing(SPHNConcept):
         }
 
         if write_target_concept is True:
-            json_dict_ref["target_concept"] = SPHN.SampleProcessing
+            json_dict_ref["target_concept"] = self.get_rdf_class()
 
         # Part 2: Create the JSON description of the instance for the 'content'
 
@@ -186,7 +240,7 @@ class SPHNSampleProcessing(SPHNConcept):
         }
 
         # subject = <prefix:classname>
-        subject = f"{SPHN.SampleProcessing.n3(self.sphn_schema.namespace_manager())}"
+        subject = f"{self.get_rdf_class().n3(self.sphn_schema.namespace_manager())}"
 
         # Add the instance to the 'subject'-list in the JSON 'content' first, so that a (wrong) cycle of predecessors
         # ends here instead of recursing forever. The dict is filled below; it is the same object in the list.
@@ -202,32 +256,10 @@ class SPHNSampleProcessing(SPHNConcept):
             # 'Subject'-list does not exist in the JSON 'content'
             content[subject] = [json_dict_content]
 
-        if self.has_administrative_case_list is not None and len(self.has_administrative_case_list) > 0:
-            json_dict_content[f"{SPHN.hasAdministrativeCase.n3(self.sphn_schema.namespace_manager())}"] = [administrative_case.get_json_dict(content, self.id) for administrative_case in self.has_administrative_case_list]
-
-        if self.has_code is not None:
-            json_dict_content[f"{SPHN.hasCode.n3(self.sphn_schema.namespace_manager())}"] = self.has_code.get_json_dict(content, self.id)
-
-        if self.has_input_list is not None and len(self.has_input_list) > 0:
-            json_dict_content[f"{SPHN.hasInput.n3(self.sphn_schema.namespace_manager())}"] = [sample.get_json_dict(content, self.id) for sample in self.has_input_list]
-
-        if self.has_output_list is not None and len(self.has_output_list) > 0:
-            json_dict_content[f"{SPHN.hasOutput.n3(self.sphn_schema.namespace_manager())}"] = [sample.get_json_dict(content, self.id) for sample in self.has_output_list]
-
-        if self.has_predecessor_list is not None and len(self.has_predecessor_list) > 0:
-            json_dict_content[f"{SPHN.hasPredecessor.n3(self.sphn_schema.namespace_manager())}"] = [predecessor.get_json_dict(content, self.id) for predecessor in self.has_predecessor_list]
-
-        if self.has_quality_control_metric_list is not None and len(self.has_quality_control_metric_list) > 0:
-            json_dict_content[f"{SPHN.hasQualityControlMetric.n3(self.sphn_schema.namespace_manager())}"] = [quality_control_metric.get_json_dict(content, self.id) for quality_control_metric in self.has_quality_control_metric_list]
-
-        if self.has_source_system_list is not None and len(self.has_source_system_list)>0:
-            json_dict_content[f"{SPHN.hasSourceSystem.n3(self.sphn_schema.namespace_manager())}"] = [source_system.get_json_dict(content, self.id) for source_system in self.has_source_system_list]
-
-        if self.has_standard_operating_procedure is not None:
-            json_dict_content[f"{SPHN.hasStandardOperatingProcedure.n3(self.sphn_schema.namespace_manager())}"] = self.has_standard_operating_procedure.get_json_dict(content, self.id)
-
-        if self.has_start_datetime is not None:
-            json_dict_content[f"{SPHN.hasStartDateTime.n3(self.sphn_schema.namespace_manager())}"] = self.has_start_datetime.isoformat(timespec='milliseconds')
+        # The properties in alphabetical order of their local name (also those of a subclass, see get_json_property_dict)
+        property_dict = self.get_json_property_dict(content)
+        for property_iri in sorted(property_dict, key=get_local_name):
+            json_dict_content[f"{property_iri.n3(self.sphn_schema.namespace_manager())}"] = property_dict[property_iri]
 
         # Return the JSON description of the reference to the instance
         return json_dict_ref

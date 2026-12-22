@@ -4052,6 +4052,214 @@ class DataConverter:
         ("SNOMED",    "32059002"): (857088.0,),        # ^225^Actinium 9.920 d (A 100%, 14C 0.00000000053%)
     }
 
+    #
+    # Staining (SDPI Staining has code)
+    #
 
+    # The SNOMED CT stain substances of DICOM CID 8112 "Specimen Stain" (the "Using substance" of a staining step) mapped to
+    # the SNOMED CT staining method (a descendant of 127790008 |Staining method|) of the same name.
+    # Key: SNOMED CT substance identifier
+    # Value: SNOMED CT procedure identifier
+    # Note: Generated (Edwin 2026-12-22) from the CID 8112 codes of pydicom 3.0.2 and the labels of the SNOMED CT release of
+    #       SPHN (snomed-ct-CH-20251207): 191 of the 217 substances have a staining method of exactly the same name.
+    #       The other 26 have no method of the same name (e.g. alcian blue 8GX, Luxol fast blue, Prussian blue, Van Gieson)
+    #       and give no code. tests/unit/test_staining.py checks the table against the SNOMED CT terminology.
+    #       Hematoxylin together with eosin is mapped with staining_hematoxylin_and_eosin_* below.
+    specimen_stain_substance_2_staining_method: ClassVar[Mapping[str, str]] = {
+        "255792001":  "406792001",  # acid phosphatase stain -> Acid phosphatase stain method
+        "29252006":   "116997007",  # acridine orange stain -> Acridine orange stain method
+        "17693003":   "406805004",  # acriflavine stain -> Acriflavine stain method
+        "255793006":  "406793006",  # Albert's stain -> Albert's stain method
+        "47995002":   "406794000",  # alcohol soluble nigrosine stain -> Alcohol soluble nigrosine stain method
+        "54432009":   "406795004",  # alizarin blue S stain -> Alizarin blue S stain method
+        "21951008":   "406796003",  # alizarin cyanine green stain -> Alizarin cyanine green stain method
+        "65580004":   "406797007",  # alizarin red S stain -> Alizarin red S stain method
+        "27016007":   "406798002",  # alizarin yellow GG stain -> Alizarin yellow GG stain method
+        "28622002":   "406799005",  # alizarin yellow R stain -> Alizarin yellow R stain method
+        "76925007":   "406806003",  # alkali blue 5B (4B) stain -> Alkali blue 5B (4B) stain method
+        "63929007":   "406807007",  # alkali blue 6B stain -> Alkali blue 6B stain method
+        "84656005":   "406808002",  # atebrin FS stain -> Atebrin FS stain method
+        "73251007":   "406809005",  # auramine G stain -> Auramine G stain method
+        "81397005":   "406810000",  # auramine O stain -> Auramine O stain method
+        "255794000":  "406800009",  # auramine stain -> Auramine stain method
+        "85066006":   "406801008",  # azo black stain -> Azo black stain method
+        "76048000":   "406802001",  # azocarmine G (GX) stain -> Azocarmine G (GX) stain method
+        "35609001":   "406803006",  # azophloxin stain -> Azophloxin stain method
+        "2159007":    "406804000",  # azorubin S stain -> Azorubin S stain method
+        "16836001":   "406811001",  # azure A stain -> Azure A stain method
+        "8926000":    "406812008",  # azure B stain -> Azure B stain method
+        "11069001":   "406813003",  # azure C stain -> Azure C stain method
+        "27844007":   "406814009",  # benzo fast scarlet stain -> Benzo fast scarlet stain method
+        "255795004":  "406815005",  # beta-glucuronidase stain -> Beta-glucuronidase stain method
+        "76605005":   "406816006",  # biebrich scarlet stain -> Biebrich scarlet stain method
+        "44488008":   "406817002",  # bismark brown R stain -> Bismark brown R stain method
+        "85190005":   "406818007",  # bismark brown Y stain -> Bismark brown Y stain method
+        "1346008":    "406819004",  # blue shade eosin stain -> Blue shade eosin stain method
+        "41750006":   "406820005",  # brazilin stain -> Brazilin stain method
+        "8342001":    "406821009",  # brilliant cresyl blue stain -> Brilliant cresyl blue stain method
+        "86541009":   "406822002",  # brilliant crocein stain -> Brilliant crocein stain method
+        "8429000":    "406823007",  # brilliant orange stain -> Brilliant orange stain method
+        "57753006":   "406824001",  # brilliant yellow stain -> Brilliant yellow stain method
+        "406955006":  "117221001",  # butyrate esterase stain -> Butyrate esterase stain method
+        "73892005":   "117222008",  # carmine stain -> Carmine stain method
+        "432003":     "406825000",  # carminic acid stain -> Carminic acid stain method
+        "37575004":   "406826004",  # carmoisine A stain -> Carmoisine A stain method
+        "38707008":   "406827008",  # celestine blue B stain -> Celestine blue B stain method
+        "255796003":  "406828003",  # chloroacetate esterase stain -> Chloroacetate esterase stain method
+        "34128002":   "406829006",  # chrome azurol S stain -> Chrome azurol S stain method
+        "85981002":   "406830001",  # chromotrope 2R stain -> Chromotrope 2R stain method
+        "10247008":   "406831002",  # chrysoidine R stain -> Chrysoidine R stain method
+        "16943008":   "406832009",  # chrysoidine Y stain -> Chrysoidine Y stain method
+        "45106005":   "117055006",  # Congo red stain -> Congo red stain method
+        "49687009":   "406834005",  # coriphosphine stain -> Coriphosphine stain method
+        "406960005":  "117226006",  # cresyl echt violet stain -> Cresyl echt violet stain method
+        "68459007":   "406835006",  # crystal ponceau stain -> Crystal ponceau stain method
+        "89028002":   "406836007",  # curcumin stain -> Curcumin stain method
+        "72572003":   "406837003",  # diamond black stain -> Diamond black stain method
+        "17172002":   "406881006",  # dibromofluorescein stain -> Dibromofluorescein stain method
+        "11780008":   "406838008",  # durazol red stain -> Durazol red stain method
+        "40076005":   "406839000",  # erie garnet stain -> Erie garnet stain method
+        "58631000":   "406840003",  # eriochrome blue black SE stain -> Eriochrome blue black SE stain method
+        "7434003":    "406841004",  # erythrosin B stain -> Erythrosin B stain method
+        "5043000":    "406842006",  # erythrosin Y stain -> Erythrosin Y stain method
+        "65445001":   "406882004",  # ethyl violet stain -> Ethyl violet stain method
+        "22931006":   "406843001",  # Evans blue stain -> Evans blue stain method
+        "34700000":   "406844007",  # fast blue B salt stain -> Fast blue B salt stain method
+        "91295002":   "406845008",  # fast blue BB salt stain -> Fast blue BB salt stain method
+        "64112001":   "406846009",  # fast blue RR salt stain -> Fast blue RR salt stain method
+        "89148006":   "406847000",  # fast garnet GBC salt stain -> Fast garnet GBC salt stain method
+        "24167004":   "406848005",  # fast green FCF stain -> Fast green FCF stain method
+        "40718007":   "406849002",  # fast red B salt stain -> Fast red B salt stain method
+        "47486002":   "406850002",  # fast red ITR stain -> Fast red ITR stain method
+        "76633005":   "406851003",  # fast red TR salt stain -> Fast red TR salt stain method
+        "88660000":   "406852005",  # fast sulfon black F stain -> Fast sulfon black F stain method
+        "72371006":   "406853000",  # fast violet B salt stain -> Fast violet B salt stain method
+        "76439002":   "406854006",  # fat red 7B stain -> Fat red 7B stain method
+        "255797007":  "406855007",  # Feulgen reaction stain -> Feulgen reaction stain method
+        "255798002":  "406856008",  # field's stain -> Field's stain method
+        "255799005":  "406857004",  # Flagellar stain -> Flagellar stain method
+        "25351006":   "406860006",  # Fluorescein sodium stain -> Fluorescein sodium stain method
+        "85596006":   "406859001",  # fluorescein stain -> Fluorescein stain method
+        "35352008":   "406858009",  # fluorescent stain -> Fluorescent stain method
+        "108880002":  "406861005",  # fluorexon stain -> Fluorexon stain method
+        "406980006":  "117233006",  # fouchet stain -> Fouchet stain method
+        "60920007":   "406863008",  # fuchsin acid stain -> Fuchsin acid stain method
+        "50062004":   "117047004",  # fuchsin basic stain -> Fuchsin basic stain method
+        "8836009":    "406864002",  # gallocyanine stain -> Gallocyanine stain method
+        "373646006":  "104208006",  # giemsa stain -> Giemsa stain method
+        "385484003":  "62777006",   # gram stain -> Gram stain method
+        "406983008":  "117238002",  # hansel stain -> Hansel stain method
+        "75956008":   "406865001",  # hematein stain -> Hematein stain method
+        "12710003":   "406866000",  # hematoxylin stain -> Hematoxylin stain method
+        "255800009":  "406867009",  # immunofluorescent stain -> Immunofluorescent stain method
+        "406972004":  "18177006",   # India ink stain -> India ink stain method
+        "11727009":   "406869007",  # indophenol from naphthol stain -> Indophenol from naphthol stain method
+        "47030008":   "406870008",  # insoluble berlin blue stain -> Insoluble berlin blue stain method
+        "68263003":   "406871007",  # janus green B stain -> Janus green B stain method
+        "255801008":  "406872000",  # Jenner-Giemsa stain -> Jenner-Giemsa stain method
+        "29342009":   "406873005",  # kenacid blue R stain -> Kenacid blue R stain method
+        "35724001":   "406874004",  # lacmoid stain -> Lacmoid stain method
+        "255802001":  "406875003",  # Leishman stain -> Leishman stain method
+        "89139001":   "406876002",  # light green SF stain -> Light green SF stain method
+        "6701008":    "406877006",  # lissamine fast red B stain -> Lissamine fast red B stain method
+        "25079009":   "406878001",  # lissamine fast yellow stain -> Lissamine fast yellow stain method
+        "38543004":   "406879009",  # lissamine green B stain -> Lissamine green B stain method
+        "111102009":  "406880007",  # lissamine rhodamine stain -> Lissamine rhodamine stain method
+        "27120008":   "398507009",  # malachite green stain -> Malachite green stain method
+        "406953004":  "117218003",  # Mallory bleach stain -> Mallory bleach stain method
+        "46139004":   "406890004",  # martius yellow stain -> Martius yellow stain method
+        "255803006":  "117235004",  # may-Grunwald giemsa stain -> May-Grunwald giemsa stain method
+        "24516006":   "406891000",  # meldola blue stain -> Meldola blue stain method
+        "54791001":   "406892007",  # metanil yellow stain -> Metanil yellow stain method
+        "9010006":    "406893002",  # methyl blue stain -> Methyl blue stain method
+        "255804000":  "117313005",  # methyl green pyronin stain -> Methyl green pyronin stain method
+        "22021002":   "117312000",  # methyl green stain -> Methyl green stain method
+        "42248000":   "406894008",  # methyl orange stain -> Methyl orange stain method
+        "13744001":   "406895009",  # methyl red stain -> Methyl red stain method
+        "15896008":   "406883009",  # methyl violet 2B stain -> Methyl violet 2B stain method
+        "14544006":   "406884003",  # methyl violet 6B stain -> Methyl violet 6B stain method
+        "31260003":   "406897001",  # methylene violet stain (Bernthsen) -> Methylene violet stain (Bernthsen) method
+        "406991004":  "117020009",  # modified trichrome stain -> Modified trichrome stain method
+        "406964001":  "117316002",  # mucicarmine stain -> Mucicarmine stain method
+        "255805004":  "117260004",  # myeloperoxidase stain -> Myeloperoxidase stain method
+        "16788000":   "406898006",  # naphthalene black 12B stain -> Naphthalene black 12B stain method
+        "14958002":   "406899003",  # naphthol green B stain -> Naphthol green B stain method
+        "111101002":  "406900008",  # naphthol yellow S stain -> Naphthol yellow S stain method
+        "67956008":   "117318001",  # neutral red stain -> Neutral red stain method
+        "255806003":  "406901007",  # neutrophil alkaline phosphatase stain -> Neutrophil alkaline phosphatase stain method
+        "31714001":   "406902000",  # new fuchsin stain -> New fuchsin stain method
+        "406965000":  "117319009",  # night blue stain -> Night blue stain method
+        "77073008":   "406903005",  # nile blue stain -> Nile blue stain method
+        "86750008":   "406904004",  # nitrazine yellow stain -> Nitrazine yellow stain method
+        "255807007":  "117229004",  # nonspecific esterase stain -> Nonspecific esterase stain method
+        "78869007":   "406905003",  # nuclear fast red stain -> Nuclear fast red stain method
+        "40808006":   "117320003",  # oil red O stain -> Oil red O stain method
+        "54221006":   "406906002",  # orange G stain -> Orange G stain method
+        "25941002":   "406907006",  # orange II stain -> Orange II stain method
+        "406966004":  "117321004",  # orcein stain -> Orcein stain method
+        "5442001":    "406908001",  # page blue 83 stain -> Page blue 83 stain method
+        "2088005":    "406909009",  # page blue G-90 stain -> Page blue G-90 stain method
+        "48540004":   "406910004",  # patent blue V sodium salt stain -> Patent blue V sodium salt stain method
+        "255808002":  "104216002",  # periodic acid Schiff stain -> Periodic acid Schiff stain method
+        "410457007":  "406911000",  # permethrin -> Permethrin stain method
+        "71957009":   "406912007",  # phloxin B stain -> Phloxin B stain method
+        "406967008":  "117243009",  # phosphotungstic acid-hematoxylin stain -> Phosphotungstic acid-hematoxylin stain method
+        "65730007":   "406913002",  # ponceau 3R stain -> Ponceau 3R stain method
+        "89856006":   "406914008",  # ponceau S stain -> Ponceau S stain method
+        "70520000":   "406915009",  # ponceau xylidine stain -> Ponceau xylidine stain method
+        "89577003":   "406916005",  # pontamine sky blue 5BX stain -> Pontamine sky blue 5BX stain method
+        "80305003":   "406917001",  # pontamine sky blue 6BX stain -> Pontamine sky blue 6BX stain method
+        "24900003":   "406918006",  # procion brilliant blue MRS stain -> Procion brilliant blue MRS stain method
+        "76001002":   "406885002",  # pyronine B stain -> Pyronine B stain method
+        "43106008":   "406886001",  # pyronine G stain -> Pyronine G stain method
+        "406968003":  "117326009",  # quinacrine fluorescent stain -> Quinacrine fluorescent stain method
+        "27671009":   "406862003",  # rhodamine B stain -> Rhodamine B stain method
+        "406977005":  "117328005",  # rhodamine stain -> Rhodamine stain method
+        "255810000":  "406919003",  # Romanowsky stain -> Romanowsky stain method
+        "15529003":   "406921008",  # rosolic acid sodium salt stain -> Rosolic acid sodium salt stain method
+        "38271009":   "406922001",  # saffron stain -> Saffron stain method
+        "406988004":  "117329002",  # safranin stain -> Safranin stain method
+        "406951002":  "117041003",  # silver stain -> Silver stain method
+        "51567006":   "406924000",  # sirius red F3B stain -> Sirius red F3B stain method
+        "43549000":   "406925004",  # solochrome azurine (BS) stain -> Solochrome azurine (BS) stain method
+        "11201005":   "406926003",  # solochrome black 6B stain -> Solochrome black 6B stain method
+        "25091000":   "406927007",  # solochrome cyanine R stain -> Solochrome cyanine R stain method
+        "38902009":   "406928002",  # solochrome dark blue stain -> Solochrome dark blue stain method
+        "64991008":   "406929005",  # soluble berlin blue stain -> Soluble berlin blue stain method
+        "11645004":   "406930000",  # spirit soluble aniline blue stain -> Spirit soluble aniline blue stain method
+        "83600004":   "406931001",  # spirit soluble eosin stain -> Spirit soluble eosin stain method
+        "255811001":  "406932008",  # spore stain -> Spore stain method
+        "36572009":   "406935005",  # Sudan black B stain -> Sudan black B stain method
+        "310805002":  "406934009",  # Sudan black stain -> Sudan black stain method
+        "10740006":   "406936006",  # Sudan blue stain -> Sudan blue stain method
+        "12030009":   "406933003",  # Sudan II stain -> Sudan II stain method
+        "39777001":   "117029005",  # Sudan III stain -> Sudan III stain method
+        "69133007":   "117030000",  # Sudan IV stain -> Sudan IV stain method
+        "22968009":   "406937002",  # sunset yellow FCF stain -> Sunset yellow FCF stain method
+        "21592006":   "406938007",  # tartrazine stain -> Tartrazine stain method
+        "406995008":  "117025004",  # thioflavine S stain -> Thioflavine S stain method
+        "61068006":   "406939004",  # thioflavine T stain -> Thioflavine T stain method
+        "12001002":   "406940002",  # thionine stain -> Thionine stain method
+        "84217005":   "406941003",  # titan yellow stain -> Titan yellow stain method
+        "406989007":  "104207001",  # trichrome stain -> Trichrome stain method
+        "35094004":   "406942005",  # tropaeolin O stain -> Tropaeolin O stain method
+        "53511009":   "406943000",  # tropaeolin OO stain -> Tropaeolin OO stain method
+        "60441008":   "406944006",  # trypan blue stain -> Trypan blue stain method
+        "82682000":   "406887005",  # victoria blue 4R stain -> Victoria blue 4R stain method
+        "22749001":   "406888000",  # victoria blue B stain -> Victoria blue B stain method
+        "20230008":   "406945007",  # vital new red stain -> Vital new red stain method
+        "88625006":   "406946008",  # water soluble aniline blue stain -> Water soluble aniline blue stain method
+        "58755002":   "406948009",  # water soluble anthracene brown stain -> Water soluble anthracene brown stain method
+        "36879007":   "406889008",  # water soluble eosin stain -> Water soluble eosin stain method
+        "12119009":   "406947004",  # water soluble nigrosine stain -> Water soluble nigrosine stain method
+        "60739006":   "406949001",  # waxoline blue stain -> Waxoline blue stain method
+        "409549005":  "409868000",  # wayson stain -> Wayson stain method
+        "373682001":  "104214004",  # wright stain -> Wright stain method
+        "55831004":   "406950001",  # xylene cyanol FF stain -> Xylene cyanol FF stain method
+        "255813003":  "406979008",  # Ziehl-Neelsen stain -> Ziehl-Neelsen stain method
+    }
 
-
+    # Hematoxylin with an eosin (water or spirit soluble) in one staining step: 104210008 |Hematoxylin and eosin stain method|
+    staining_hematoxylin_substance: ClassVar[str] = "12710003"                                  # hematoxylin stain
+    staining_eosin_substances: ClassVar[frozenset[str]] = frozenset({"36879007", "83600004"})   # water soluble eosin stain, spirit soluble eosin stain
+    staining_hematoxylin_and_eosin_method: ClassVar[str] = "104210008"                          # Hematoxylin and eosin stain method

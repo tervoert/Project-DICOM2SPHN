@@ -11,6 +11,7 @@ from pydicom import Dataset
 
 from .context import Context
 from .data_converter import DataConverter
+from .dicom_specimen_reader import set_whole_slide_specimen_metadata
 from .dicom_whole_slide_imaging_reader import (
     WSI_QIDO_INCLUDE_FIELDS,
     is_whole_slide_instance,
@@ -279,6 +280,9 @@ class DWSeriesProcessor:
 
         # Whole-slide images: the Focus Method and Extended Depth of Field of the instances on the series
         set_whole_slide_imaging_series_metadata(context, indent=indent+2)
+
+        # Whole-slide images: the SDPI HistologySlide, its samples and the stainings (SDPI schema only)
+        set_whole_slide_specimen_metadata(context, indent=indent+2)
 
         stop_time_t1 = time.perf_counter()
         logger.debug(" "*(indent+0) + "SeriesProcessor: Done processing..." +

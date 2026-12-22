@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 3 are done (2026-12-22); steps 4 and 5 are not implemented yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 4 are done (2026-12-22); step 5 is not done yet.
 
 ## Goal
 
@@ -63,6 +63,8 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 - **Dimensionless quantities** (magnification, numerical aperture) use the unit `{#}`, as SPHN advised.
 - **"No filter" gives no Optical Filter** (2026-12-22): a filter type code DCM 111609 |No filter| in the light path or image path group does not create an Optical Filter for that group.
 - **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A **Tissue Block is only created for a specimen whose container is a tissue cassette** (SCT 434464009). The sampling method "Block sectioning" alone is not enough: in the HTAN slides its parent is the whole collected specimen (see [Other IDC collections](#other-idc-collections)). Without a cassette the parent stays a general SPHN Sample.
+- **Samples only with a collection date** (2026-12-22): *has collection datetime* is required (1:1) for every Sample. The Tissue Section and its parent samples are created only when a collection step of the specimen has a DateTime of processing (DCM 111702). All samples of the chain get the earliest of these dates. Without it they are left out with a warning; the Histology Slide and the Stainings are still created, the Stainings without an input sample.
+- **Staining code from the stain substances** (2026-12-22): hematoxylin with water or spirit soluble eosin → 104210008 \|Hematoxylin and eosin stain method\|. One other substance of DICOM CID 8112 "Specimen Stain" → the SNOMED CT staining method of the same name, from a fixed table of 191 substances (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|). Several substances that are not H&E, the 26 substances without a method of the same name, texts and LOINC codes give no code, with a warning.
 
 ## Steps
 
@@ -127,7 +129,25 @@ The plan was:
 - Wavelengths in nm (UCUM `nm`), the two values of the pass band are cut-on and cut-off.
 - Brightfield H&E slides usually have one optical path with few attributes; a multiplexed immunofluorescence slide has one per channel. Test both with synthetic data.
 
-### 4. Slide, tissue and staining
+### 4. Slide, tissue and staining (done 2026-12-22)
+
+Done:
+
+- `sdpi_concepts/`: `SDPIHistologySlide`, `SDPITissueSection(SPHNSample)`, `SDPITissueBlock(SPHNSample)` and `SDPIStaining(SPHNSampleProcessing)`, and *has slide* (0:1) on `SDPIWholeSlideImagingSeries`. They need the SDPI schema. Antibody, Probe and Marker Panel are not implemented (comments in `sdpi_staining.py`).
+- `SPHNSample` and `SPHNSampleProcessing` have two new methods, `get_rdf_class()` and `get_json_property_dict()`, so the SDPI subclasses reuse their JSON code; all properties are still written in alphabetical order of the local name. *has input*, *has output* and *has predecessor* now write a `target_concept`, because the sample or step can be of an SDPI subclass. An SPHN Sample is never equal to an SDPI subclass with the same content.
+- `dicom_specimen_reader.py`: the Specimen Module of the first converted instance of a series (a warning when a later instance shows another slide). The rules are in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
+- `data_converter.py`: the table `specimen_stain_substance_2_staining_method` (191 substances) and the H&E rule. A test checks every method against the SNOMED CT release.
+- `data_store.py`: the slides, samples and processing steps of the patient, without duplicates, so a slide in several series is written once. The sampling steps and Stainings are written at patient level in the JSON; the slides and samples through the series and the steps.
+- Tests: `tests/unit/test_specimen.py`, and `he_slide_specimen`, `specimen_description`, `specimen_step` and `slide_attributes` in `tests/synthetic.py`.
+- A slide in several series is recognized by its Container Identifier, Barcode Value and Specimen Identifiers, and reused with its samples and steps. A slide without any of these cannot be recognized: each such series gets its own slide. Stainings are not merged by content: two H&E stainings without samples on different slides have the same content, but are two steps.
+- Run on Orthanc on 2026-12-22 (exit code 0 for all):
+  - `AN000000648` (1 series): a slide with identifier, barcode and type, a Tissue Section with the collection date, and an H&E Staining (104210008) with the section as input.
+  - `95369d6b1530df5c` (21 series, 94 s): 9 slides (one slide is in 9 series), 1 Tissue Section, 4 H&E Stainings. The other specimens have no collection date, so no samples (a warning per slide).
+  - `3f54b6373d0a6e20` (8 series): 8 slides, 1 Tissue Section, 2 H&E Stainings. `PX7832548325932` (4 series): 1 slide, 1 H&E Staining.
+  - `2581674` (4 series): 2 slides, one H&E and one silver stain (117041003). The container type `SRT G-8439` (430856003 \|Tissue section\|, with the meaning "Microscope slide") is left out with a warning.
+  - No file of these patients has a tissue cassette or a sampling step with a collection date, so the Tissue Block, the parent samples and the sampling steps were tested with synthetic data only. Step 5 should look for them in the other WG-26 patients and the TCGA slides.
+
+The plan was:
 
 - Histology Slide from the Specimen module: Container Identifier (0040,0512), Container Type Code Sequence (0040,0518), Barcode Value (2200,0005); the series links to it with *has slide*.
 - Tissue Section, Tissue Block and Staining from the Specimen Description Sequence (0040,0560) and its Specimen Preparation Sequence (0040,0610) (DICOM TID 8001): one Sample per specimen, Sample Processing steps with predecessors, the staining step as Staining with the stain codes. Real data often has only the stain, or nothing; handle every attribute as optional.

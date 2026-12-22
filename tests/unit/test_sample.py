@@ -26,7 +26,7 @@ from dicom2sphn.sphn_concepts.sphn_subject_pseudo_identifier import (
     SPHNSubjectPseudoIdentifier,
 )
 from dicom2sphn.sphn_concepts.sphn_unit import SPHNUnit
-from dicom2sphn.sphn_schema_graph import SPHN_IND
+from dicom2sphn.sphn_schema_graph import SPHN, SPHN_IND
 
 COLLECTION = datetime(2026, 3, 4, 8, 30, tzinfo=UTC)
 
@@ -173,9 +173,10 @@ def test_sample_processing_json_links_samples_and_predecessor(sphn_schema, make_
     processings = {item["id"]: item for item in content["sphn:SampleProcessing"]}
     assert set(processings) == {sectioning.id, embedding.id}
     item = processings[ref["id"]]
-    assert item["sphn:hasInput"] == [{"id": block.id}]
-    assert item["sphn:hasOutput"] == [{"id": section.id}]
-    assert item["sphn:hasPredecessor"] == [{"id": embedding.id}]
+    # The samples and predecessors are written with their target concept (their class can be an SDPI subclass)
+    assert item["sphn:hasInput"] == [{"id": block.id, "target_concept": SPHN.Sample}]
+    assert item["sphn:hasOutput"] == [{"id": section.id, "target_concept": SPHN.Sample}]
+    assert item["sphn:hasPredecessor"] == [{"id": embedding.id, "target_concept": SPHN.SampleProcessing}]
     assert item["sphn:hasStartDateTime"] == "2026-03-05T09:00:00.000+00:00"
     assert "sphn:hasCode" in item
     assert {sample["id"] for sample in content["sphn:Sample"]} == {tissue.id, block.id, section.id}

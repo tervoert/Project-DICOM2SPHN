@@ -19,6 +19,7 @@ from .dicom_imaging_procedure_code_reader import (
 )
 from .dicom_instance_reader import get_instance_metadata_from_dicom
 from .dicom_series_reader import get_series_metadata_from_dicom
+from .dicom_specimen_reader import collect_whole_slide_specimen
 from .dicom_study_reader import get_study_metadata_from_dicom
 from .dicom_whole_slide_imaging_reader import (
     WSI_SOP_CLASS_UID,
@@ -519,6 +520,8 @@ class DWInstanceProcessor:
         # Whole-slide images: the Total Pixel Matrix, the Imaged Volume check, the Focus Method and Extended Depth of Field
         if data_store.is_whole_slide_instance:
             get_whole_slide_imaging_metadata_from_dicom(instance_ds, context, indent=indent+4)
+            # The Specimen Module: the slide and its specimens (SDPI schema only)
+            collect_whole_slide_specimen(instance_ds, context, indent=indent+4)
 
         logger.debug(" "*(indent+2) + "Done  collecting more DICOM metadata from instance_ds for the current ImagingStudy and ImagingSeries")
 

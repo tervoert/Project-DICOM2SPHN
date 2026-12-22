@@ -127,6 +127,10 @@ def make_context(request: pytest.FixtureRequest, sphn_schema: SPHNSchemaGraph) -
         store.skipped_frame_type_dict = {}
         store.skipped_whole_slide_image_type_dict = {}
         store.skipped_study_patient_id_dict = {}
+        store.sdpi_histology_slide_list = []
+        store.sdpi_histology_slide_dict = {}
+        store.sphn_sample_list = []
+        store.sphn_sample_processing_list = []
         for name in CONTRAST_AGENT_COUNTING_DICTS:
             setattr(store, name, {})
         store.fallback_contrast_agent_datetime = None

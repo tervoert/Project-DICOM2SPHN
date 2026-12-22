@@ -1,0 +1,535 @@
+"""
+dicom_specimen_reader.py:
+    Part of the example dicom2sphn package.
+    It reads the DICOM Specimen Module of the whole-slide instances (see docs/Whole-Slide-Imaging.md) into the SDPI concepts
+    (only with the SDPI schema):
+        - SDPI HistologySlide: the container (the slide) of the series: Container Identifier, Barcode Value, Container Type
+        - SDPI TissueSection: the specimen of an item of the Specimen Description Sequence (the tissue on the slide)
+        - its parent specimens (SPHN Sample, or SDPI TissueBlock when the container is a tissue cassette), from the
+          sampling steps of the Specimen Preparation Sequence, with an SPHN SampleProcessing per sampling step
+        - SDPI Staining: one per staining step, with a SNOMED CT staining method from the stain substances
+    The samples are created only when the collection step has a DateTime of processing: sphn:hasCollectionDateTime is
+        required (1:1). Without it the slide and the stainings are created, without samples (a warning per series).
+    The specimen preparation steps are DICOM TID 8001 "Specimen Preparation" content items (PS3.16).
+"""
+from dataclasses import dataclass, field
+from datetime import datetime, tzinfo
+
+from pydicom import Dataset
+from pydicom.sequence import Sequence
+
+from .context import Context
+from .data_converter import DataConverter
+from .dicom_whole_slide_imaging_reader import (
+    get_allowed_whole_slide_codes,
+    log_whole_slide_warning_once,
+)
+from .sdpi_concepts.sdpi_histology_slide import SDPIHistologySlide
+from .sdpi_concepts.sdpi_staining import SDPIStaining
+from .sdpi_concepts.sdpi_tissue_block import SDPITissueBlock
+from .sdpi_concepts.sdpi_tissue_section import SDPITissueSection
+from .sdpi_concepts.sdpi_whole_slide_imaging_series import SDPIWholeSlideImagingSeries
+from .sphn_concepts.sphn_code import SPHNCode
+from .sphn_concepts.sphn_sample import SPHNSample
+from .sphn_concepts.sphn_sample_processing import SPHNSampleProcessing
+from .tools import (
+    complete_dicom_datetime,
+    get_dicom_timezone,
+    get_lookup_coding_scheme_designator,
+    is_valid_string,
+)
+
+# The DICOM attributes of the Specimen Module that are kept per series (the first instance with specimen data)
+SPECIMEN_MODULE_KEYWORDS = ("ContainerIdentifier", "ContainerDescription", "ContainerTypeCodeSequence", "BarcodeValue",
+                            "SpecimenDescriptionSequence", "TimezoneOffsetFromUTC")
+
+# The concept names of the TID 8001 content items, as (coding system, code value) after the SNOMED-RT to SNOMED CT conversion
+SPECIMEN_IDENTIFIER = ("DCM", "121041")                     # Specimen Identifier
+PROCESSING_TYPE = ("DCM", "111701")                         # Processing type (some files use the scheme SRT for this DCM code)
+DATETIME_OF_PROCESSING = ("DCM", "111702")                  # DateTime of processing
+PROCESSING_STEP_DESCRIPTION = ("DCM", "111703")             # Processing step description
+SAMPLING_METHOD = ("DCM", "111704")                         # Sampling method
+PARENT_SPECIMEN_IDENTIFIER = ("DCM", "111705")              # Parent Specimen Identifier
+PARENT_SPECIMEN_TYPE = ("DCM", "111707")                    # Parent specimen type
+USING_SUBSTANCE = ("SNOMED", "424361007")                   # Using substance (SNOMED-RT G-C350)
+FIXATIVE_NAMES = (("SNOMED", "430864009"), ("DCM", "111715"))       # Tissue fixative, Specimen fixative
+EMBEDDING_MEDIUM_NAMES = (("SNOMED", "430863003"), ("DCM", "111716"))  # Tissue embedding medium, Specimen embedding media
+SPECIMEN_CONTAINER = ("SNOMED", "434711009")                # Specimen container
+
+# The processing types (TID 8001 Processing type values)
+PROCESSING_TYPE_COLLECTION = ("SNOMED", "17636008")         # Specimen collection (SNOMED-RT P3-02000)
+PROCESSING_TYPE_SAMPLING = ("SNOMED", "433465004")          # Sampling of tissue specimen (SNOMED-RT P3-4000A)
+PROCESSING_TYPE_STAINING = ("SNOMED", "127790008")          # Staining (SNOMED-RT P3-00003)
+
+# The SNOMED CT codes of the SDPI schema
+SLIDE_TYPE_CODE = "433466003"                               # Microscope slide: sdpi:HistologySlide sphn:hasTypeCode (and descendants)
+TISSUE_CASSETTE_CODE = "434464009"                          # Tissue cassette: the container of a tissue block
+SPECIMEN_CODE = "123038009"                                 # Specimen: sphn:Sample sphn:hasMaterialTypeCode (descendants)
+
+# The fixatives (SNOMED CT) that map to a member of the SPHN value set sphn:Sample_fixationType
+SPECIMEN_FIXATIVE_2_FIXATION_TYPE = {
+    "434162003": "NeutralBufferedFormalin",                 # Neutral buffered formalin (SNOMED-RT C-2141C)
+}
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# The parsed specimen preparation steps
+# -----------------------------------------------------------------------------------------------------------------
+
+@dataclass
+class SpecimenStep:
+    """
+    One item of the Specimen Preparation Sequence (0040,0610): the TID 8001 content items of one preparation step
+    """
+    specimen_identifier: str|None = None
+    processing_type: tuple[str, str]|None = None
+    processing_datetime: str|None = None
+    description: str|None = None
+    sampling_method: tuple[str, str, str|None]|None = None
+    parent_specimen_identifier: str|None = None
+    parent_specimen_type: tuple[str, str, str|None]|None = None
+    substance_code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
+    substance_text_list: list[str] = field(default_factory=list)
+    fixative_code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
+    container_code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
+
+
+#
+# Edwin 2026-12-22
+#
+def normalize_specimen_code(code_item: Dataset) -> tuple[str, str, str|None]|None:
+    """
+    Returns (coding system, code value, code meaning) of a DICOM code item, without logging:
+        - SNOMED CT ("SCT") as "SNOMED"; SNOMED-RT ("SRT", "SNM3") converted to "SNOMED" when the code is known, else "SRT"
+        - DCM as "DCM"; other coding schemes (e.g. LN for LOINC) as they are
+    Returns None if the coding scheme designator or the code value is missing.
+    """
+    assert isinstance(code_item, Dataset)
+
+    scheme = str(code_item.get("CodingSchemeDesignator", "") or "").strip()
+    value = str(code_item.get("CodeValue", "") or code_item.get("LongCodeValue", "") or "").strip()
+    meaning = str(code_item.get("CodeMeaning", "") or "").strip() or None
+    if scheme == "" or value == "":
+        return None
+
+    lookup_scheme = get_lookup_coding_scheme_designator(scheme)
+    if lookup_scheme == "SCT":
+        return ("SNOMED", value, meaning)
+    if lookup_scheme == "SRT":
+        snomed_ct_value = DataConverter.snomed_rt_to_snomed_ct_dict.get(value, None)
+        return ("SNOMED", snomed_ct_value, meaning) if snomed_ct_value is not None else ("SRT", value, meaning)
+    if lookup_scheme == "DCM":
+        return ("DCM", value, meaning)
+    return (scheme, value, meaning)
+
+
+#
+# Edwin 2026-12-22
+#
+def _get_first_code(sequence) -> tuple[str, str, str|None]|None:
+    for code_item in sequence or []:
+        code = normalize_specimen_code(code_item)
+        if code is not None:
+            return code
+    return None
+
+
+#
+# Edwin 2026-12-22
+#
+def _get_text(value) -> str|None:
+    return str(value).strip() if is_valid_string(value) else None
+
+
+#
+# Edwin 2026-12-22
+#
+def parse_specimen_step(step_item: Dataset) -> SpecimenStep:
+    """
+    Returns the SpecimenStep of an item of the Specimen Preparation Sequence (0040,0610), from its Specimen Preparation
+        Step Content Item Sequence (0040,0612). Unknown content items are ignored.
+    """
+    assert isinstance(step_item, Dataset)
+
+    step = SpecimenStep()
+
+    for content_item in step_item.get("SpecimenPreparationStepContentItemSequence", None) or []:
+        name = _get_first_code(content_item.get("ConceptNameCodeSequence", None))
+        if name is None:
+            continue
+        name_key = (name[0], name[1])
+        value_type = str(content_item.get("ValueType", "") or "").strip().upper()
+        code = _get_first_code(content_item.get("ConceptCodeSequence", None)) if value_type == "CODE" else None
+        text = _get_text(content_item.get("TextValue", None)) if value_type == "TEXT" else None
+
+        if name_key == SPECIMEN_IDENTIFIER:
+            step.specimen_identifier = text
+        elif name_key == PROCESSING_TYPE or name[1] == PROCESSING_TYPE[1]:
+            # Some files code the DCM concept "Processing type" with the scheme SRT
+            step.processing_type = (code[0], code[1]) if code is not None else None
+        elif name_key == DATETIME_OF_PROCESSING:
+            step.processing_datetime = _get_text(content_item.get("DateTime", None))
+        elif name_key == PROCESSING_STEP_DESCRIPTION:
+            step.description = text
+        elif name_key == SAMPLING_METHOD:
+            step.sampling_method = code
+        elif name_key == PARENT_SPECIMEN_IDENTIFIER:
+            step.parent_specimen_identifier = text
+        elif name_key == PARENT_SPECIMEN_TYPE:
+            step.parent_specimen_type = code
+        elif name_key == USING_SUBSTANCE:
+            if code is not None:
+                step.substance_code_list.append(code)
+            elif text is not None:
+                step.substance_text_list.append(text)
+        elif name_key in FIXATIVE_NAMES and code is not None:
+            step.fixative_code_list.append(code)
+        elif name_key == SPECIMEN_CONTAINER and code is not None:
+            step.container_code_list.append(code)
+        # The embedding medium (EMBEDDING_MEDIUM_NAMES) is not stored: SPHN has no property for it
+
+    return step
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Instance level: keep the Specimen Module of the series
+# -----------------------------------------------------------------------------------------------------------------
+
+#
+# Edwin 2026-12-22
+#
+def get_specimen_module_key(instance_ds: Dataset) -> tuple:
+    """
+    Returns a short key of the Specimen Module of an instance, to check that the instances of a series show the same slide:
+        (Container Identifier, Barcode Value, the Specimen Identifiers of the Specimen Description Sequence)
+    """
+    assert isinstance(instance_ds, Dataset)
+    specimen_identifiers = tuple(sorted(str(item.get("SpecimenIdentifier", "") or "").strip()
+                                        for item in instance_ds.get("SpecimenDescriptionSequence", None) or []))
+    return (_get_text(instance_ds.get("ContainerIdentifier", None)), _get_text(instance_ds.get("BarcodeValue", None)), specimen_identifiers)
+
+
+#
+# Edwin 2026-12-22
+#
+def collect_whole_slide_specimen(instance_ds: Dataset, context: Context, indent: int=0) -> None:
+    """
+    Keeps the Specimen Module of the first whole-slide instance of the series (data_store.whole_slide_specimen_ds).
+    A later instance with a different slide (get_specimen_module_key) gives a warning once per series; the first is used.
+    Only with the SDPI schema.
+    """
+    assert isinstance(instance_ds, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    data_store = context.data_store
+
+    if not isinstance(data_store.sphn_imaging_series, SDPIWholeSlideImagingSeries):
+        return
+
+    key = get_specimen_module_key(instance_ds)
+
+    if data_store.whole_slide_specimen_ds is None:
+        specimen_ds = Dataset()
+        for keyword in SPECIMEN_MODULE_KEYWORDS:
+            if keyword in instance_ds:
+                setattr(specimen_ds, keyword, instance_ds.get(keyword))
+        data_store.whole_slide_specimen_ds = specimen_ds
+        data_store.whole_slide_specimen_key = key
+        context.logger.debug(" "*(indent+0) + f"Whole-slide specimen: Container Identifier '{key[0]}', Barcode '{key[1]}', Specimen Identifiers {list(key[2])}")
+    elif key != data_store.whole_slide_specimen_key:
+        log_whole_slide_warning_once(f"The whole-slide instances of series '{data_store.series_instance_uid}' have a different"
+                                     f" slide or specimen ({data_store.whole_slide_specimen_key} and {key}); the first is used", context, indent)
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Series level: the slide, the samples and the processing steps
+# -----------------------------------------------------------------------------------------------------------------
+
+#
+# Edwin 2026-12-22
+#
+def get_staining_method_code(step: SpecimenStep, context: Context, indent: int=0) -> str|None:
+    """
+    Returns the SNOMED CT staining method of a staining step from its substances ("Using substance"), or None:
+        - hematoxylin with water or spirit soluble eosin: 104210008 |Hematoxylin and eosin stain method|
+        - one substance of DICOM CID 8112: its staining method (DataConverter.specimen_stain_substance_2_staining_method)
+        - other substances, several substances, a text or a non SNOMED CT code (e.g. a LOINC immunostain): None, with a
+          warning once per series
+    """
+    assert isinstance(step, SpecimenStep)
+    assert isinstance(context, Context)
+
+    snomed_substances = {code[1] for code in step.substance_code_list if code[0] == "SNOMED"}
+    other_substances = [code for code in step.substance_code_list if code[0] != "SNOMED"] + step.substance_text_list
+    described = [f"{code[2] or code[1]} ({code[0]} {code[1]})" for code in step.substance_code_list] + \
+                [f"'{text}' (text)" for text in step.substance_text_list]
+
+    if len(described) == 0:
+        log_whole_slide_warning_once("Whole-slide staining step without a substance: the SDPI Staining has no code", context, indent)
+        return None
+
+    if len(other_substances) == 0:
+        hematoxylin = DataConverter.staining_hematoxylin_substance
+        eosins = snomed_substances - {hematoxylin}
+        if hematoxylin in snomed_substances and len(eosins) > 0 and eosins <= DataConverter.staining_eosin_substances:
+            return DataConverter.staining_hematoxylin_and_eosin_method
+        if len(snomed_substances) == 1:
+            method = DataConverter.specimen_stain_substance_2_staining_method.get(next(iter(snomed_substances)), None)
+            if method is not None:
+                return method
+
+    log_whole_slide_warning_once(f"Whole-slide staining substances {described} have no SNOMED CT staining method"
+                                 " (only hematoxylin and eosin, or one substance of DICOM CID 8112); the SDPI Staining has no code", context, indent)
+    return None
+
+
+#
+# Edwin 2026-12-22
+#
+def _is_snomed_code_or_descendant(code: tuple[str, str, str|None]|None, ancestor: str, context: Context) -> bool:
+    if code is None or code[0] != "SNOMED":
+        return False
+    if code[1] == ancestor:
+        return True
+    return context.snomed_ct is not None and context.snomed_ct.is_descendant_of(code[1], ancestor, include_self=True)
+
+
+#
+# Edwin 2026-12-22
+#
+def _parse_datetime(value: str|None, dicom_timezone: tzinfo, context: Context, indent: int) -> datetime|None:
+    if value is None:
+        return None
+    result = complete_dicom_datetime(value, dicom_timezone, context.logger, indent=indent)
+    if result is None:
+        log_whole_slide_warning_once(f"Whole-slide specimen DateTime of processing '{value}' is not a valid DICOM datetime", context, indent)
+    return result
+
+
+#
+# Edwin 2026-12-22
+#
+def get_or_add_concept(concept_list: list, concept):
+    """
+    Returns the concept of the list with the same content (__eq__), or adds the concept to the list and returns it.
+    So a sample with an identifier, or a sampling step, that is on several slides of the patient (e.g. the block of two
+    sections) is written once, with one id. Not used for the Stainings: two stainings of the same kind on different
+    slides without samples have the same content, but are different steps.
+    """
+    for existing in concept_list:
+        if existing == concept:
+            return existing
+    concept_list.append(concept)
+    return concept
+
+
+#
+# Edwin 2026-12-22
+#
+def create_specimen_description_concepts(description_item: Dataset, dicom_timezone: tzinfo, context: Context, indent: int=0) -> SPHNSample|None:
+    """
+    Creates the concepts of one item of the Specimen Description Sequence (0040,0560) and adds them to the patient level
+        lists of the data_store (the samples with an identifier and the sampling steps without duplicates):
+        - the SDPI TissueSection and its parent samples, with a SPHN SampleProcessing per sampling step (only when the
+          collection step has a DateTime of processing)
+        - an SDPI Staining per staining step
+    Returns the SDPI TissueSection, or None when the samples are not created.
+    """
+    assert isinstance(description_item, Dataset)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    logger = context.logger
+    data_store = context.data_store
+    sphn_schema = data_store.sphn_schema
+    subject = data_store.sphn_subject_pseudo_identifier
+    source_system = data_store.sphn_source_system
+
+    section_identifier = _get_text(description_item.get("SpecimenIdentifier", None))
+    section_name = f"'{section_identifier}'" if section_identifier is not None else "without a Specimen Identifier"
+
+    # The steps, by specimen (a step without a Specimen Identifier is a step of the specimen on the slide)
+    steps = [parse_specimen_step(step_item) for step_item in description_item.get("SpecimenPreparationSequence", None) or []]
+    for step in steps:
+        if step.specimen_identifier is None:
+            step.specimen_identifier = section_identifier
+
+    # The parents: the sampling steps link a specimen to its parent specimen
+    parent_of: dict[str|None, tuple[str, SpecimenStep]] = {}
+    for step in steps:
+        if step.parent_specimen_identifier is not None and step.specimen_identifier not in parent_of:
+            parent_of[step.specimen_identifier] = (step.parent_specimen_identifier, step)
+
+    # The chain from the specimen on the slide up to the first specimen (no cycles)
+    chain: list[str|None] = [section_identifier]
+    while chain[-1] in parent_of and parent_of[chain[-1]][0] not in chain:
+        chain.append(parent_of[chain[-1]][0])
+
+    # The collection DateTime: the earliest DateTime of processing of a collection step
+    collection_datetimes = [dt for dt in (_parse_datetime(step.processing_datetime, dicom_timezone, context, indent)
+                                          for step in steps if step.processing_type == PROCESSING_TYPE_COLLECTION) if dt is not None]
+    collection_datetime = min(collection_datetimes) if len(collection_datetimes) > 0 else None
+
+    samples: dict[str|None, SPHNSample] = {}
+    sampling_steps: dict[str|None, SPHNSampleProcessing] = {}
+
+    if collection_datetime is None:
+        log_whole_slide_warning_once(f"Whole-slide specimen {section_name} has no DateTime of processing of its collection step:"
+                                     " the SDPI TissueSection and its parent samples are not created (sphn:hasCollectionDateTime is required)", context, indent)
+    else:
+        # The fixation type: from the fixative of the specimen or of its nearest parent
+        fixation_types: dict[str|None, str|None] = {}
+        for specimen_identifier in reversed(chain):
+            fixation_type = None
+            for step in steps:
+                if step.specimen_identifier != specimen_identifier:
+                    continue
+                for fixative in step.fixative_code_list:
+                    fixation_type = SPECIMEN_FIXATIVE_2_FIXATION_TYPE.get(fixative[1]) if fixative[0] == "SNOMED" else None
+                    if fixation_type is None:
+                        log_whole_slide_warning_once(f"Whole-slide specimen fixative '{fixative}' has no SPHN fixation type; not stored", context, indent)
+            parent_identifier = parent_of[specimen_identifier][0] if specimen_identifier in parent_of else None
+            fixation_types[specimen_identifier] = fixation_type if fixation_type is not None else fixation_types.get(parent_identifier)
+
+        # The samples, from the first specimen down to the one on the slide
+        for specimen_identifier in reversed(chain):
+            common = {
+                "sphn_schema": sphn_schema,
+                "has_collection_datetime": collection_datetime,
+                "has_identifier_list": [specimen_identifier] if specimen_identifier is not None else None,
+                "has_fixation_type": fixation_types.get(specimen_identifier),
+                "has_subject_pseudo_identifier": subject,
+                "has_source_system_list": [source_system],
+            }
+            if specimen_identifier == section_identifier:
+                sample = SDPITissueSection(**common)
+            else:
+                container_codes = [code for step in steps if step.specimen_identifier == specimen_identifier for code in step.container_code_list]
+                if any(_is_snomed_code_or_descendant(code, TISSUE_CASSETTE_CODE, context) for code in container_codes):
+                    sample = SDPITissueBlock(**common)
+                else:
+                    # The type of the parent is stated in the sampling step of its child
+                    child_steps = [step for child, (parent, step) in parent_of.items() if parent == specimen_identifier]
+                    parent_type = child_steps[0].parent_specimen_type if len(child_steps) > 0 else None
+                    material_type_code_list = None
+                    if parent_type is not None and _is_snomed_code_or_descendant(parent_type, SPECIMEN_CODE, context):
+                        material_type_code_list = [SPHNCode(sphn_schema=sphn_schema, has_coding_system_and_version="SNOMED", has_identifier=parent_type[1])]
+                    elif parent_type is not None:
+                        log_whole_slide_warning_once(f"Whole-slide parent specimen type '{parent_type}' is not a SNOMED CT specimen"
+                                                     " (checked with the SNOMED CT terminology); not stored", context, indent)
+                    sample = SPHNSample(**common, has_material_type_code_list=material_type_code_list)
+            if specimen_identifier is not None:
+                samples[specimen_identifier] = get_or_add_concept(data_store.sphn_sample_list, sample)
+            else:
+                data_store.sphn_sample_list.append(sample)
+                samples[specimen_identifier] = sample
+
+        # A SampleProcessing per sampling step: input the parent, output the child, after the step of the parent
+        for specimen_identifier in reversed(chain[:-1]):
+            parent_identifier, step = parent_of[specimen_identifier]
+            sampling_method = step.sampling_method
+            sampling = SPHNSampleProcessing(
+                sphn_schema = sphn_schema,
+                has_code = SPHNCode(sphn_schema=sphn_schema, has_coding_system_and_version="SNOMED", has_identifier=sampling_method[1])
+                    if sampling_method is not None and sampling_method[0] == "SNOMED" else None,
+                has_start_datetime = _parse_datetime(step.processing_datetime, dicom_timezone, context, indent),
+                has_input_list = [samples[parent_identifier]],
+                has_output_list = [samples[specimen_identifier]],
+                has_predecessor_list = [sampling_steps[parent_identifier]] if parent_identifier in sampling_steps else None,
+                has_subject_pseudo_identifier_list = [subject],
+                has_source_system_list = [source_system]
+            )
+            sampling_steps[specimen_identifier] = get_or_add_concept(data_store.sphn_sample_processing_list, sampling)
+
+        logger.debug(" "*(indent+0) + f"Whole-slide specimen {section_name}: {len(samples)} sample(s), {len(sampling_steps)} sampling step(s)")
+
+    # A Staining per staining step
+    for step in steps:
+        if step.processing_type != PROCESSING_TYPE_STAINING:
+            continue
+        method = get_staining_method_code(step, context, indent)
+        stained_sample = samples.get(step.specimen_identifier)
+        staining = SDPIStaining(
+            sphn_schema = sphn_schema,
+            has_code = SPHNCode(sphn_schema=sphn_schema, has_coding_system_and_version="SNOMED", has_identifier=method) if method is not None else None,
+            has_start_datetime = _parse_datetime(step.processing_datetime, dicom_timezone, context, indent),
+            has_input_list = [stained_sample] if stained_sample is not None else None,
+            has_predecessor_list = [sampling_steps[step.specimen_identifier]] if step.specimen_identifier in sampling_steps else None,
+            has_subject_pseudo_identifier_list = [subject],
+            has_source_system_list = [source_system]
+        )
+        data_store.sphn_sample_processing_list.append(staining)
+        logger.debug(" "*(indent+0) + f"Whole-slide specimen {section_name}: SDPI Staining with code '{method}'")
+
+    return samples.get(section_identifier)
+
+
+#
+# Edwin 2026-12-22
+#
+def set_whole_slide_specimen_metadata(context: Context, indent: int=0) -> None:
+    """
+    Creates the SDPI HistologySlide of the series from the kept Specimen Module (collect_whole_slide_specimen), with the
+        tissue sections, parent samples, sampling steps and stainings of its specimens, and sets it as sdpi:hasSlide of
+        the SDPI WholeSlideImagingSeries. The slide is always created for a whole-slide series with the SDPI schema.
+    A slide that an earlier series of the patient already showed (the same get_specimen_module_key, with at least one
+        identifier or barcode) is reused with its samples and steps: it is written once. A slide without any identifier
+        cannot be recognized, so each such series gets its own slide.
+    Call it after the last instance of the series.
+    """
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    data_store = context.data_store
+    series = data_store.sphn_imaging_series
+
+    if not isinstance(series, SDPIWholeSlideImagingSeries):
+        return
+
+    sphn_schema = data_store.sphn_schema
+    specimen_ds = data_store.whole_slide_specimen_ds if data_store.whole_slide_specimen_ds is not None else Dataset()
+
+    # The same slide in an earlier series of the patient (e.g. another scan of the slide)
+    key = data_store.whole_slide_specimen_key
+    is_known_key = key is not None and (key[0] is not None or key[1] is not None or any(key[2]))
+    if is_known_key and key in data_store.sdpi_histology_slide_dict:
+        series.has_slide = data_store.sdpi_histology_slide_dict[key]
+        context.logger.debug(" "*(indent+0) + f"The SDPI HistologySlide '{key[0]}' of an earlier series is used")
+        return
+    dicom_timezone = get_dicom_timezone(specimen_ds, context.local_timezone, context.logger, indent=indent) \
+        if context.local_timezone is not None else None
+
+    # The tissue sections (and their parents and steps)
+    section_list: list[SPHNSample] = []
+    description_sequence = specimen_ds.get("SpecimenDescriptionSequence", None) or Sequence()
+    for description_item in description_sequence:
+        if dicom_timezone is None:
+            log_whole_slide_warning_once("Whole-slide specimens not read: no local timezone is configured", context, indent)
+            break
+        section = create_specimen_description_concepts(description_item, dicom_timezone, context, indent=indent)
+        if section is not None and section not in section_list:
+            section_list.append(section)
+
+    # The slide
+    container_identifier = _get_text(specimen_ds.get("ContainerIdentifier", None))
+    type_codes = get_allowed_whole_slide_codes(specimen_ds.get("ContainerTypeCodeSequence", None), "Container Type",
+                                               frozenset({("SNOMED", SLIDE_TYPE_CODE)}), True, context, indent)
+
+    slide = SDPIHistologySlide(
+        sphn_schema = sphn_schema,
+        has_identifier_list = [container_identifier] if container_identifier is not None else None,
+        has_type_code = type_codes[0] if len(type_codes) > 0 else None,
+        has_barcode = _get_text(specimen_ds.get("BarcodeValue", None)),
+        has_description = _get_text(specimen_ds.get("ContainerDescription", None)),
+        has_sample_list = section_list if len(section_list) > 0 else None,
+        has_subject_pseudo_identifier = data_store.sphn_subject_pseudo_identifier,
+        has_source_system_list = [data_store.sphn_source_system]
+    )
+    data_store.sdpi_histology_slide_list.append(slide)
+    if is_known_key:
+        data_store.sdpi_histology_slide_dict[key] = slide
+    series.has_slide = slide
+
+    context.logger.debug(" "*(indent+0) + f"Added the SDPI HistologySlide '{container_identifier}' with {len(section_list)}"
+                         " SDPI TissueSection(s) to the SDPI WholeSlideImagingSeries")
