@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder). 3. Suggested, not downloaded yet: a few patients of other IDC collections for block and section, immunostains, probes and antibodies (see [Other IDC collections](#other-idc-collections)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -62,7 +62,7 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 - **Staining is a Sample Processing**; the slide stainer is a Medical Device (*has medical device*), not a Lab Analyzer.
 - **Dimensionless quantities** (magnification, numerical aperture) use the unit `{#}`, as SPHN advised.
 - **"No filter" gives no Optical Filter** (2026-12-22): a filter type code DCM 111609 |No filter| in the light path or image path group does not create an Optical Filter for that group.
-- **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A Tissue Block is only created when the file says it is a block (see [What the files fill in](#what-the-files-fill-in)).
+- **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A **Tissue Block is only created for a specimen whose container is a tissue cassette** (SCT 434464009). The sampling method "Block sectioning" alone is not enough: in the HTAN slides its parent is the whole collected specimen (see [Other IDC collections](#other-idc-collections)). Without a cassette the parent stays a general SPHN Sample.
 
 ## Steps
 
@@ -96,12 +96,13 @@ Do the steps in order. Each step ends with tests, `python -m pytest` green (and 
 
 - Histology Slide from the Specimen module: Container Identifier (0040,0512), Container Type Code Sequence (0040,0518), Barcode Value (2200,0005); the series links to it with *has slide*.
 - Tissue Section, Tissue Block and Staining from the Specimen Description Sequence (0040,0560) and its Specimen Preparation Sequence (0040,0610) (DICOM TID 8001): one Sample per specimen, Sample Processing steps with predecessors, the staining step as Staining with the stain codes. Real data often has only the stain, or nothing; handle every attribute as optional.
-- A stain in DICOM is a substance code (e.g. hematoxylin, eosin), not an antibody or a probe. Map it to the Staining *has code* only if the value set allows it; leave Antibody and Probe empty. Ask the user when the mapping is not clear.
+- A routine stain in DICOM is a substance code (e.g. hematoxylin, eosin). Map it to the Staining *has code* only if the value set allows it. The same "Using substance" item can also hold an immunostain, an antibody or a probe (see [Other IDC collections](#other-idc-collections)): recognize these and log them, but leave Antibody and Probe empty until the user decides to implement those classes. Ask the user when the mapping is not clear.
 
 ### 5. Check with real data
 
 - Run on the WG-26 data on Orthanc, first `scripts/patient_ids_wsi_subset.txt`, then `scripts/patient_ids_wsi.txt` (see [Test data on Orthanc](#test-data-on-orthanc)). Report per vendor which attributes of the table in Whole-Slide-Imaging.md are filled in, and every case the code cannot handle.
-- Then the CPTAC-LUAD slides from IDC (converted from SVS; the user has the folder, outside the repository and not on Orthanc unless the user loads them).
+- Then the CPTAC-LUAD slides from IDC (converted from SVS; the user has the folder, outside the repository and not on Orthanc unless the user loads them). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.
+- For the full block and section chain, use TCGA slides (see [Other IDC collections](#other-idc-collections)).
 - Run the regression comparison on the radiology test patients (see [tests/README.md](../tests/README.md#regression-comparison-on-real-data)) to show that CT, MR, PET and X-ray output did not change.
 
 ### Test data on Orthanc
@@ -146,17 +147,45 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 
 - Container Identifier is nearly always present; the Container Type Code in 48 % (`Microscope slide`, as SCT 433466003 and as the retired SRT codes A-0101B and G-8439). The Barcode Value is in 32 %.
 - Every instance but 3 has exactly one Specimen Description item, but **only 121 of the 269 series (`VOLUME` images) have preparation steps**; the others give only a Specimen Identifier, often the same as the Container Identifier, or a placeholder (`?`, `Unknown`, `xyz`).
-- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step and names the parent `HDP202505`. Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (or the sampling method is block sectioning); do not guess it from the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
-- **Limits of this test data for block and section**: the WG-26 data can test the full block and section mapping on only these 4 series, so cover the other cases with synthetic datasets. For real block and section data (block and section identifiers, thickness, level, number of sections) the laboratory information system (LIS) is the better source; DICOM2SPHN does not read a LIS.
+- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step and names the parent `HDP202505`. Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (see [Decisions already made](#decisions-already-made)); do not guess it from the sampling method or the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
+- **Limits of this test data for block and section**: the WG-26 data can test the full block and section mapping on only these 4 series, so use TCGA slides from IDC as well (see [Other IDC collections](#other-idc-collections)) and cover the other cases with synthetic datasets. For real block and section data (block and section identifiers, thickness, level, number of sections) the laboratory information system (LIS) is the better source; DICOM2SPHN does not read a LIS.
 - Typical content of the steps: processing type (specimen processing, staining, sampling), collection (excision, biopsy), sampling method (dissection), fixative (neutral buffered formalin, formalin, formaldehyde), embedding medium (paraffin wax), and the stains (**hematoxylin and eosin** in most, also spirit-soluble eosin and silver stain), with parent specimen identifiers and types.
 - **The same concept comes with SCT codes, retired SRT codes and DCM codes** (e.g. "Using substance" as SCT 424361007 and SRT G-C350; "Fixative" as SCT 430864009 and SRT F-6221B, also with the meaning "Tissue Fixative"), and with errors: `DCM:111797` instead of 111707, `SRT:F6221B` without the hyphen, `SRT:111726` with a DCM code value, a concept name meaning ending in `")`, and the code meaning as the value (`Fixative`, `Tissue stain`). Match on code values through the existing SRT → SCT mapping, never on the meaning, and log what is not recognized.
 - Fixative and embedding medium belong to the Sample (*has fixation type*, a value set); the stains to Staining.
 
 **Codes in general**: a large part of the files uses retired SNOMED-RT (SRT) codes (colors, illuminator, lenses, container type, specimen concepts). Use the SRT → SNOMED CT mapping of pydicom that `data_converter.py` already uses for radiology; a code that is not in it gives a warning.
 
+### Other IDC collections
+
+Checked on 2026-12-22 with the IDC API v3 (IDC release v26): the slide index of all collections, and the header of **one slide per type**, so other slides may differ. Nothing was downloaded. A few patients are enough:
+
+| Collection | Useful for | Suggested patient | Size of the slides |
+|---|---|---|---|
+| TCGA-LUAD (`tcga_luad`) | Full specimen chain, paraffin and frozen slides, CT of the same patient | `TCGA-38-4628` (1 FFPE, 4 frozen slides, CT) | 0.5 GB |
+| CGCI-HTMCP-DLBCL (`cgci_htmcp_dlbcl`) | Single-marker immunostains and an EBER probe | `HTMCP-01-16-00266` (11 slides, one of them H&E) | 0.7 GB |
+| HTAN-WUSTL (`htan_wustl`) | Multiplexed images, one optical path per marker | `HTA12_1` (8 slides) | 0.1 GB |
+| HTAN-HMS (`htan_hms`) | Antibody details, fluorophore, wavelengths | `HTA7_940` (36 channels) | 53 GB; about 0.4 GB for the two smallest pyramid levels only |
+
+TCGA is CC BY 3.0, the other three are CC BY 4.0.
+
+What the headers show:
+
+- **TCGA** (one FFPE and one frozen slide read): both have the full chain *specimen → vial → Tissue cassette → Microscope slide (Block sectioning)*, with the fixative and embedding on the block and the staining on the slide. The frozen block has the embedding medium SCT 433469005 |Tissue freezing medium| and no fixative.
+- **CGCI** (one BCL2 and one EBER slide read): one staining step, no block. "Using substance" is a **LOINC** code for the marker, e.g. `LN:33054-8 BCL2 Ag Immune stain` and `LN:68466-2 Epstein-Barr virus-encoded RNA (EBER) probe`. It names the target, not the antibody product.
+- **HTAN** (one slide each of WUSTL, OHSU and HMS read): one instance per channel and pyramid level, so the base level of `HTA7_940` alone has 36 instances with one optical path each. The marker is in Optical Path Description, and the staining step repeats it with a `Channel` item equal to the Optical Path Identifier. This links a marker to its optical path.
+- **HTAN-HMS** has the most detail. The CD8a channel gives the antibody (`RRID:AB_2574149`), Clone `AMC908`, Manufacturer Name, Brand Name (it holds the catalog number `50-0008-82`), Dilution, `Using Fluorophore` (text, `eFluor 660`), the cycle, the Illumination Wave Length 651 nm and a filter pass-through wavelength of 692 nm.
+
+Points to watch:
+
+- That 692 nm is in the **Light Path** Filter attribute (0022,0001), but it is longer than the illumination wavelength, so it is probably the emission filter, which belongs in the image path. Map it as the file says and log a warning; ask the user before correcting it.
+- The Numerical Aperture in the same file is `075`, probably meant as 0.75. Do not correct it silently: an aperture above about 1.5 is not plausible and gives a warning.
+- In HTAN the slide is made by Block sectioning, but its parent is the collected specimen itself (type "Gross specimen", no cassette). That parent is not a Tissue Block but a general SPHN Sample, because there is no cassette (see [Decisions already made](#decisions-already-made)).
+
 ### Later, not in this brief
 
-Antibody, Probe, Marker Panel, Molecular Test, Molecular Test Result and Variant Finding have no source in the DICOM whole-slide image; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
+**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the first candidates after step 5; ask the user.
+
+**Molecular Test, Molecular Test Result and Variant Finding** describe results. No source for them was found in the whole-slide images; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
 
 ## Updating the docs
 
