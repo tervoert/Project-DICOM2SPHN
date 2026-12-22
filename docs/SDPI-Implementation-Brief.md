@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 4 are done (2026-12-22); step 5 is not done yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 4 are done (2026-12-22); step 5 (sample retrieval) and step 6 (check with real data) are open.
 
 ## Goal
 
@@ -145,7 +145,7 @@ Done:
   - `95369d6b1530df5c` (21 series, 94 s): 9 slides (one slide is in 9 series), 1 Tissue Section, 4 H&E Stainings. The other specimens have no collection date, so no samples (a warning per slide).
   - `3f54b6373d0a6e20` (8 series): 8 slides, 1 Tissue Section, 2 H&E Stainings. `PX7832548325932` (4 series): 1 slide, 1 H&E Staining.
   - `2581674` (4 series): 2 slides, one H&E and one silver stain (117041003). The container type `SRT G-8439` (430856003 \|Tissue section\|, with the meaning "Microscope slide") is left out with a warning.
-  - No file of these patients has a tissue cassette or a sampling step with a collection date, so the Tissue Block, the parent samples and the sampling steps were tested with synthetic data only. Step 5 should look for them in the other WG-26 patients and the TCGA slides.
+  - No file of these patients has a tissue cassette or a sampling step with a collection date, so the Tissue Block, the parent samples and the sampling steps were tested with synthetic data only. Step 6 should look for them in the other WG-26 patients and the TCGA slides.
 
 The plan was:
 
@@ -153,7 +153,41 @@ The plan was:
 - Tissue Section, Tissue Block and Staining from the Specimen Description Sequence (0040,0560) and its Specimen Preparation Sequence (0040,0610) (DICOM TID 8001): one Sample per specimen, Sample Processing steps with predecessors, the staining step as Staining with the stain codes. Real data often has only the stain, or nothing; handle every attribute as optional.
 - A routine stain in DICOM is a substance code (e.g. hematoxylin, eosin). Map it to the Staining *has code* only if the value set allows it. The same "Using substance" item can also hold an immunostain, an antibody or a probe (see [Other IDC collections](#other-idc-collections)): recognize these and log them, but leave Antibody and Probe empty until the user decides to implement those classes. Ask the user when the mapping is not clear.
 
-### 5. Check with real data
+### 5. Sample retrieval
+
+The first step of the chain is missing: how the tissue was taken from the patient. In the SDPI relationships diagram this is an SPHN Sample Processing **without an input**, with the first SPHN Sample as output and the retrieval procedure as code, e.g. 86273004 \|Biopsy (procedure)\| or 38102005 \|Cholecystectomy (procedure)\| (see [Sample-Processing.md](Sample-Processing.md#has_predecessor_list-the-order-of-the-processing-steps)). Today `dicom_specimen_reader.py` only takes the date from the collection step.
+
+What to build:
+
+- One `SPHNSampleProcessing` per collection step (Processing type SCT 17636008 \|Specimen collection\|) of a specimen in the chain:
+  - *has output*: the sample of the specimen that the step names (Specimen Identifier); normally the first sample of the chain. *has input* stays empty.
+  - *has start datetime*: the DateTime of processing (DCM 111702) of the step.
+  - *has code*: the collection method, if it is a SNOMED CT code; else no code, with a warning.
+  - patient and source system as for the sampling steps.
+- *has predecessor*: the step that uses this sample next gets the retrieval as predecessor. This is the sampling step that has the sample as input, or the Staining when the collected specimen is the one on the slide (no sampling step).
+- Only when the samples are created, so only with a collection date (see [Decisions already made](#decisions-already-made)). Without a date there is no sample to link to: no retrieval step.
+- Write it once when a slide is in several series, like the sampling steps.
+
+Where the collection method is, in the WG-26 files (109 series have a collection step):
+
+| Where | Series | Values |
+|---|---|---|
+| Content item with the concept name SCT 17636008 (or SRT P3-02000) \|Specimen Collection\|, the place that DICOM TID 8001 gives | 98 | Excision (65801008), Biopsy (86273004), Removal (118292001) |
+| The same, but with the concept name coded as `DCM:17636008` | 1 | Excision |
+| Sampling method (DCM 111704) in the collection step | 10 | Excision |
+
+- The code does not read the first two yet: add the concept name to `parse_specimen_step`, and use the sampling method only as a fallback. The values are SCT or retired SRT codes (`P1-03000` Excision, `P1-03100` Biopsy); the existing SRT → SCT mapping converts them.
+- 16 of the 98 series give the collection method without a Processing type. Ask the user whether such a step counts as a collection step.
+- One series has the code of Excision with the meaning "Tissue section": use the code value, not the meaning.
+- **Only 18 of the 109 series have a collection date** (17 with Biopsy, among them patient `3f54b6373d0a6e20`; 1 with Excision, `PRAMANAPATIENT2`, the one with the `DCM` concept name). Only these give a retrieval step.
+
+Tests and docs:
+
+- Synthetic: the method in each of the three places, no method, no date, a specimen with a parent chain, and a collected specimen that is the slide itself. `he_slide_specimen` in `tests/synthetic.py` has the method only as Sampling method; add the usual place.
+- Run `3f54b6373d0a6e20` and `PRAMANAPATIENT2` on Orthanc.
+- Update the rules in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), and the sentence in [Sample-Processing.md](Sample-Processing.md) that says the conversion does not write the sample retrieval yet.
+
+### 6. Check with real data
 
 - Run on the WG-26 data on Orthanc, first `scripts/patient_ids_wsi_subset.txt`, then `scripts/patient_ids_wsi.txt` (see [Test data on Orthanc](#test-data-on-orthanc)). Report per vendor which attributes of the table in Whole-Slide-Imaging.md are filled in, and every case the code cannot handle.
 - Then the CPTAC-LUAD slides from IDC (converted from SVS; the user uploads them to Orthanc). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.
@@ -241,7 +275,7 @@ Points to watch:
 
 ### Later, not in this brief
 
-**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the first candidates after step 5; ask the user.
+**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the first candidates after step 6; ask the user.
 
 **Molecular Test, Molecular Test Result and Variant Finding** describe results. No source for them was found in the whole-slide images; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
 
