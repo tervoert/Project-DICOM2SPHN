@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder). 3. Suggested, not downloaded yet: a few patients of other IDC collections for block and section, immunostains, probes and antibodies (see [Other IDC collections](#other-idc-collections)) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder). 3. `HTA7_940` (HTAN-HMS, antibodies and fluorophores), the two smallest pyramid levels, downloaded by the user outside the repository (ask for the folder). 4. Suggested, not downloaded yet: a few patients of other IDC collections for block and section, immunostains and probes (see [Other IDC collections](#other-idc-collections)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -157,7 +157,7 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 
 ### Other IDC collections
 
-Checked on 2026-12-22 with the IDC API v3 (IDC release v26): the slide index of all collections, and the header of **one slide per type**, so other slides may differ. Nothing was downloaded. A few patients are enough:
+Checked on 2026-12-22 with the IDC API v3 (IDC release v26): the slide index of all collections, and the header of **one slide per type**, so other slides may differ. A few patients are enough; only `HTA7_940` is downloaded so far:
 
 | Collection | Useful for | Suggested patient | Size of the slides |
 |---|---|---|---|
@@ -167,6 +167,8 @@ Checked on 2026-12-22 with the IDC API v3 (IDC release v26): the slide index of 
 | HTAN-HMS (`htan_hms`) | Antibody details, fluorophore, wavelengths | `HTA7_940` (36 channels) | 53 GB; about 0.4 GB for the two smallest pyramid levels only |
 
 TCGA is CC BY 3.0, the other three are CC BY 4.0.
+
+The downloaded part of `HTA7_940` has 72 files: 36 channels at 1169 × 1698 and 585 × 849 pixels. The real base level (18698 × 27161) is not in it, so the code takes the 1169 × 1698 level as the base. Use it to test channels, antibodies and optics, not the size of the slide.
 
 What the headers show:
 

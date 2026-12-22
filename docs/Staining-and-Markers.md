@@ -713,7 +713,12 @@ The DICOM Specimen module of a whole-slide image describes the preparation of ea
 * each staining step → an `sdpi:Staining` with that section as `input`, and the stain substances as code, Antibody or Probe;
 * the steps' order → `predecessor`.
 
-How much of this real scanners and LIS systems fill in is unknown; the project has no whole-slide test data yet. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md) for the other WSI attributes.
+How much of this is filled in differs a lot between files (checked in December 2026, details in the [implementation brief](SDPI-Implementation-Brief.md#what-the-files-fill-in)):
+
+* **WG-26 connectathon data**: 121 of the 269 series with `VOLUME` images have preparation steps, mostly with hematoxylin and eosin. No file names an antibody or a probe.
+* **Some collections of the NCI Imaging Data Commons** have more: CGCI slides give the immunostain or the EBER probe as a LOINC code, and HTAN-HMS slides give the antibody (RRID), clone, manufacturer, dilution and fluorophore per channel. Only one slide per type was read; see [Other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections).
+
+What a LIS fills in is not known; no LIS data was checked. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md) for the other WSI attributes.
 
 
 ## Open points

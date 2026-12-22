@@ -2,7 +2,7 @@
 
 Whole-slide imaging is digital pathology: a glass slide with a tissue section is scanned by a slide scanner at microscope resolution. In DICOM such a scan is stored with the **VL Whole Slide Microscopy Image** IOD (SOP Class `1.2.840.10008.5.1.4.1.1.77.1.6`, modality `SM`).
 
-This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It is a design note: **nothing of it is implemented yet**, and the project has no whole-slide test data. It was written from the DICOM standard (PS3.3) on 2026-12-15; check the details against real data and the current standard before implementing.
+This document explains how a whole-slide scan is stored in DICOM, which attributes describe its size and resolution, how they relate, and how this could be mapped to SPHN (and the SDPI pathology extension, which is being designed with SPHN). It is a design note: **nothing of it is implemented yet**. It was written from the DICOM standard (PS3.3) on 2026-12-15. Whole-slide test data is available since then; what the files really fill in is described in the implementation brief ([WG-26 data](SDPI-Implementation-Brief.md#what-the-files-fill-in), [other IDC collections](SDPI-Implementation-Brief.md#other-idc-collections)). Check the details against these findings and the current standard before implementing.
 
 Main DICOM references:
 
@@ -186,7 +186,7 @@ If the physical size of the imaged area is needed later (e.g. for queries such a
 
 ## Other DICOM attributes for the SDPI extension
 
-DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). Not verified against real data; the vendors fill the optional attributes very differently.
+DICOM sources for the SDPI classes and properties in the draft SDPI dataset (release 2027.2, workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`). The mapping has not been run on real data yet. The vendors fill the optional attributes very differently; see [What the files fill in](SDPI-Implementation-Brief.md#what-the-files-fill-in).
 
 | SDPI class / property | DICOM source | Level |
 |---|---|---|
