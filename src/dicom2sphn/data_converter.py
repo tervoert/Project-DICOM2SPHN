@@ -4263,3 +4263,6 @@ class DataConverter:
     staining_hematoxylin_substance: ClassVar[str] = "12710003"                                  # hematoxylin stain
     staining_eosin_substances: ClassVar[frozenset[str]] = frozenset({"36879007", "83600004"})   # water soluble eosin stain, spirit soluble eosin stain
     staining_hematoxylin_and_eosin_method: ClassVar[str] = "104210008"                          # Hematoxylin and eosin stain method
+    # Wright stain with Giemsa stain (both substances, nothing else) is mapped to the Wright-Giemsa method
+    staining_wright_giemsa_substances: ClassVar[frozenset[str]] = frozenset({"373682001", "373646006"})  # Wright stain, Giemsa stain
+    staining_wright_giemsa_method: ClassVar[str] = "104215003"                                  # Wright-Giemsa stain method

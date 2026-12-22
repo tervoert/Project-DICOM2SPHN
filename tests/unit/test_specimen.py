@@ -13,6 +13,14 @@ from pydicom.sr import _cid_dict
 from pydicom.sr._concepts_dict import concepts
 from synthetic import (
     COLLECTION,
+    EMBEDDING_NAME,
+    FIXATIVE_NAME,
+    PARENT_SPECIMEN_IDENTIFIER_NAME,
+    PARENT_SPECIMEN_TYPE_NAME,
+    PROCESSING,
+    SAMPLING,
+    SAMPLING_METHOD_NAME,
+    SPECIMEN_COLLECTION_NAME,
     STAINING,
     USING_SUBSTANCE_NAME,
     code_content_item,
@@ -306,13 +314,18 @@ def test_he_slide(sdpi_snomed_context):
     assert part.has_fixation_type is None
     assert all(sample.has_collection_datetime == COLLECTION_DATETIME for sample in samples.values())
 
-    # The sampling steps and the staining
+    # The sample retrieval, the sampling steps and the staining
     samplings = [step for step in store.sphn_sample_processing_list if type(step) is SPHNSampleProcessing]
     [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
     by_output = {step.has_output_list[0].has_identifier_list[0]: step for step in samplings}
-    assert set(by_output) == {"S1-A-1", "S1-A-1-1"}
+    assert set(by_output) == {"S1-A", "S1-A-1", "S1-A-1-1"}
+    retrieval = by_output["S1-A"]
+    assert retrieval.has_input_list is None and retrieval.has_predecessor_list is None
+    assert retrieval.has_output_list[0] is part
+    assert code_of(retrieval.has_code) == ("SNOMED", "65801008")
+    assert retrieval.has_start_datetime == COLLECTION_DATETIME
     assert by_output["S1-A-1"].has_input_list == [part]
-    assert by_output["S1-A-1"].has_predecessor_list is None
+    assert by_output["S1-A-1"].has_predecessor_list == [retrieval]
     assert code_of(by_output["S1-A-1"].has_code) == ("SNOMED", "122459003")
     assert by_output["S1-A-1-1"].has_input_list[0] is block
     assert by_output["S1-A-1-1"].has_predecessor_list[0] is by_output["S1-A-1"]
@@ -334,7 +347,7 @@ def test_he_slide_json(sdpi_snomed_context):
     assert len(content["sdpi:HistologySlide"]) == 1
     assert len(content["sdpi:TissueSection"]) == 1
     assert len(content["sphn:Sample"]) == 2
-    assert len(content["sphn:SampleProcessing"]) == 2
+    assert len(content["sphn:SampleProcessing"]) == 3
     assert len(content["sdpi:Staining"]) == 1
 
 
@@ -381,7 +394,7 @@ def test_same_slide_in_two_series_is_written_once(sdpi_snomed_context):
     assert first.has_slide is second.has_slide
     assert len(store.sdpi_histology_slide_list) == 1
     assert len(store.sphn_sample_list) == 3
-    assert len(store.sphn_sample_processing_list) == 3
+    assert len(store.sphn_sample_processing_list) == 4
 
 
 def test_instances_with_different_slides_warn(sdpi_context, caplog):
@@ -452,3 +465,262 @@ def test_slides_without_identifiers_are_not_merged(sdpi_context):
     second = read_series(sdpi_context, [whole_slide_instance("2")])
     assert first.has_slide is not second.has_slide
     assert len(store.sdpi_histology_slide_list) == 2
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 5: Wright-Giemsa
+# -----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("substances", [
+    (("SNOMED", "373682001"), ("SNOMED", "373646006")),     # Wright stain, Giemsa stain
+    (("SNOMED", "373646006"), ("SNOMED", "373682001")),     # the other order
+])
+def test_wright_giemsa(sdpi_context, substances):
+    assert get_staining_method_code(step_with_substances(*substances), sdpi_context) == "104215003"
+
+
+def test_wright_or_giemsa_alone_and_with_another_substance(sdpi_context, caplog):
+    assert get_staining_method_code(step_with_substances(("SNOMED", "373682001")), sdpi_context) == "104214004"
+    assert get_staining_method_code(step_with_substances(("SNOMED", "373646006")), sdpi_context) == "104208006"
+    with caplog.at_level(logging.WARNING):
+        assert get_staining_method_code(step_with_substances(
+            ("SNOMED", "373682001"), ("SNOMED", "373646006"), ("SNOMED", "12710003")), sdpi_context) is None
+    assert "have no SNOMED CT staining method" in caplog.text
+
+
+def test_wright_giemsa_method_is_a_staining_method(snomed_terminology):
+    assert snomed_terminology.is_descendant_of(DataConverter.staining_wright_giemsa_method, "127790008", include_self=False)
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 5: the collection method and the sample retrieval
+# -----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", [
+    ("SCT", "17636008", "Specimen Collection"),
+    ("SRT", "P3-02000", "Specimen Collection"),
+    ("DCM", "17636008", "Specimen Collection"),     # a wrong coding scheme, seen in one file
+])
+def test_parse_collection_method(name):
+    step = parse_specimen_step(specimen_step("S1", None, code_content_item(name, ("SRT", "P1-03100", "Biopsy"))))
+    assert step.processing_type is None
+    assert step.collection_method[:2] == ("SNOMED", "86273004")
+    assert step.is_collection_step()
+
+
+def retrievals(store) -> list[SPHNSampleProcessing]:
+    return [step for step in store.sphn_sample_processing_list if type(step) is SPHNSampleProcessing and step.has_input_list is None]
+
+
+@pytest.mark.parametrize("place", ["collection", "dcm", "sampling"])
+def test_retrieval_with_the_method_in_each_place(sdpi_snomed_context, place):
+    store = sdpi_snomed_context.data_store
+    read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(he_slide_specimen(collection_method_place=place)))])
+    [retrieval] = retrievals(store)
+    assert code_of(retrieval.has_code) == ("SNOMED", "65801008")
+    assert retrieval.has_output_list[0].has_identifier_list == ["S1-A"]
+
+
+def test_retrieval_with_a_retired_biopsy_code(sdpi_snomed_context):
+    read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(
+        he_slide_specimen(collection_method=("SRT", "P1-03100", "Biopsy"))))])
+    [retrieval] = retrievals(sdpi_snomed_context.data_store)
+    assert code_of(retrieval.has_code) == ("SNOMED", "86273004")
+
+
+def test_retrieval_uses_the_code_value_not_the_meaning(sdpi_snomed_context):
+    # One file gives the code of Excision with the meaning "Tissue section"
+    read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(
+        he_slide_specimen(collection_method=("SCT", "65801008", "Tissue section"))))])
+    [retrieval] = retrievals(sdpi_snomed_context.data_store)
+    assert code_of(retrieval.has_code) == ("SNOMED", "65801008")
+
+
+def test_retrieval_without_a_method(sdpi_snomed_context, caplog):
+    with caplog.at_level(logging.WARNING):
+        read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(he_slide_specimen(collection_method_place=None)))])
+    [retrieval] = retrievals(sdpi_snomed_context.data_store)
+    assert retrieval.has_code is None
+    assert "collection step without a collection method" in caplog.text
+
+
+def test_retrieval_with_a_method_that_is_not_a_removal(sdpi_snomed_context, caplog):
+    with caplog.at_level(logging.WARNING):
+        read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(
+            he_slide_specimen(collection_method=("SCT", "433466003", "Microscope slide"))))])
+    [retrieval] = retrievals(sdpi_snomed_context.data_store)
+    assert retrieval.has_code is None
+    assert "is not 118292001 |Removal| or a descendant" in caplog.text
+
+
+def test_retrieval_without_a_processing_type(sdpi_snomed_context):
+    # The collection method alone makes the step a collection step: it gives the date and the retrieval
+    store = sdpi_snomed_context.data_store
+    series = read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(he_slide_specimen(collection_processing_type=False)))])
+    assert series.has_slide.has_sample_list[0].has_collection_datetime == COLLECTION_DATETIME
+    [retrieval] = retrievals(store)
+    assert code_of(retrieval.has_code) == ("SNOMED", "65801008")
+
+
+def test_no_retrieval_without_a_collection_date(sdpi_snomed_context):
+    read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(he_slide_specimen(collection_datetime=None)))])
+    assert retrievals(sdpi_snomed_context.data_store) == []
+
+
+def test_retrieval_of_the_specimen_on_the_slide(sdpi_snomed_context):
+    # No sampling step: the collected specimen is the one on the slide, so the Staining follows the retrieval
+    store = sdpi_snomed_context.data_store
+    description = specimen_description(
+        "X1",
+        specimen_step("X1", COLLECTION, code_content_item(SPECIMEN_COLLECTION_NAME, ("SCT", "86273004", "Biopsy")),
+                      processing_datetime="20260301101500"),
+        specimen_step("X1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "406951002", "silver stain"))))
+    series = read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(description))])
+    [section] = series.has_slide.has_sample_list
+    [retrieval] = retrievals(store)
+    [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
+    assert retrieval.has_output_list == [section]
+    assert staining.has_input_list[0] is section
+    assert staining.has_predecessor_list == [retrieval]
+
+
+def test_retrieval_json(sdpi_snomed_context):
+    store = sdpi_snomed_context.data_store
+    read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(he_slide_specimen()))])
+    content = {}
+    [retrieval] = retrievals(store)
+    retrieval.get_json_dict(content)
+    [written] = [item for item in content["sphn:SampleProcessing"] if item["id"] == retrieval.id]
+    assert "sphn:hasInput" not in written
+    assert list(written) == ["id", "sphn:hasCode", "sphn:hasOutput", "sphn:hasSourceSystem", "sphn:hasStartDateTime"]
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 5: cytology slides
+# -----------------------------------------------------------------------------------------------------------------
+
+
+def collected(*steps, specimen_identifier: str = "C1", specimen_type=None):
+    """A Specimen Description: a collection step with a date, then the given steps"""
+    return specimen_description(specimen_identifier,
+                                specimen_step(specimen_identifier, COLLECTION, processing_datetime="20260301101500"),
+                                *steps, specimen_type=specimen_type)
+
+
+def slide_sample(context: Context, description) -> SPHNSample:
+    series = read_series(context, [whole_slide_instance("1", **slide_attributes(description, container_identifier="C1"))])
+    [sample] = series.has_slide.has_sample_list
+    return sample
+
+
+def material_types(sample: SPHNSample) -> list | None:
+    return None if sample.has_material_type_code_list is None else [code_of(code) for code in sample.has_material_type_code_list]
+
+
+def test_thinprep_as_concept_name_overrides_the_specimen_type(sdpi_snomed_context, caplog):
+    # As in the Hologic files: the technique is the concept name, no Processing type, the specimen type "Tissue specimen"
+    thinprep = specimen_step("C1", None, text_content_item(("SCT", "726445004", "ThinPrep"), "ThinPrep"))
+    with caplog.at_level(logging.WARNING):
+        sample = slide_sample(sdpi_snomed_context, collected(thinprep, specimen_type=("SCT", "119376003", "Tissue specimen")))
+    assert type(sample) is SPHNSample
+    assert material_types(sample) == [("SNOMED", "430346005")]
+    assert "liquid-based preparation technique has the Specimen Type" in caplog.text
+
+
+def test_thinprep_as_code_value(sdpi_snomed_context):
+    thinprep = specimen_step("C1", PROCESSING, code_content_item(("SCT", "9265001", "Specimen processing"), ("SCT", "726445004", "ThinPrep")))
+    sample = slide_sample(sdpi_snomed_context, collected(thinprep))
+    assert material_types(sample) == [("SNOMED", "430346005")]
+
+
+@pytest.mark.parametrize("specimen_type", [
+    ("SCT", "48469005", "Cytologic material"),
+    ("SCT", "258433009", "Smear specimen"),
+    ("SCT", "258442002", "Fluid specimen"),
+    ("SCT", "119297000", "Blood specimen"),
+    ("SCT", "122555007", "Venous blood specimen"),      # a descendant of Blood specimen
+])
+def test_cytology_specimen_type(sdpi_snomed_context, specimen_type):
+    sample = slide_sample(sdpi_snomed_context, collected(specimen_type=specimen_type))
+    assert type(sample) is SPHNSample
+    assert material_types(sample) == [("SNOMED", specimen_type[1])]
+
+
+@pytest.mark.parametrize("specimen_type", [None, ("SCT", "119376003", "Tissue specimen"), ("SCT", "65801008", "Excision")])
+def test_other_specimen_types_give_a_tissue_section(sdpi_snomed_context, specimen_type):
+    assert isinstance(slide_sample(sdpi_snomed_context, collected(specimen_type=specimen_type)), SDPITissueSection)
+
+
+def test_edta_without_embedding_medium(sdpi_snomed_context):
+    edta = specimen_step("C1", PROCESSING, code_content_item(FIXATIVE_NAME, ("SCT", "69519002", "EDTA")))
+    sample = slide_sample(sdpi_snomed_context, collected(edta))
+    assert type(sample) is SPHNSample
+    assert sample.has_material_type_code_list is None
+
+
+def test_edta_with_embedding_medium_is_a_tissue_section(sdpi_snomed_context):
+    edta = specimen_step("C1", PROCESSING, code_content_item(FIXATIVE_NAME, ("SCT", "69519002", "EDTA")),
+                         code_content_item(EMBEDDING_NAME, ("SCT", "311731000", "Paraffin wax")))
+    assert isinstance(slide_sample(sdpi_snomed_context, collected(edta)), SDPITissueSection)
+
+
+def test_edta_wright_giemsa_slide(sdpi_snomed_context, caplog):
+    # As the "EDTA  WG" slides of IDC cmb_mml and cmb_aml (without a collection date: no sample, the rule is logged)
+    store = sdpi_snomed_context.data_store
+    description = specimen_description(
+        "MSB-1",
+        specimen_step("MSB-1", PROCESSING, code_content_item(FIXATIVE_NAME, ("SCT", "69519002", "EDTA"))),
+        specimen_step("MSB-1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "373682001", "Wright stain")),
+                      code_content_item(USING_SUBSTANCE_NAME, ("SCT", "373646006", "Giemsa stain"))))
+    with caplog.at_level(logging.DEBUG):
+        read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(description))])
+    assert "cytology rule 4" in caplog.text
+    [staining] = store.sphn_sample_processing_list
+    assert code_of(staining.has_code) == ("SNOMED", "104215003")
+
+
+def test_bone_marrow_smear_with_the_same_identifier_as_its_parent(sdpi_snomed_context):
+    # As in IDC bonemarrowwsi_pediatricleukemia: the aspirate (vial) and the smear have the same Specimen Identifier
+    store = sdpi_snomed_context.data_store
+    description = specimen_description(
+        "P1",
+        specimen_step("P1", COLLECTION, code_content_item(SPECIMEN_COLLECTION_NAME, ("SCT", "14766002", "Aspiration")),
+                      processing_datetime="20260301101500"),
+        specimen_step("P1", SAMPLING,
+                      code_content_item(SAMPLING_METHOD_NAME, ("SCT", "448895004", "Sampling for smear")),
+                      text_content_item(PARENT_SPECIMEN_IDENTIFIER_NAME, "P1"),
+                      code_content_item(PARENT_SPECIMEN_TYPE_NAME, ("SCT", "119295008", "Aspirate"))),
+        specimen_step("P1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "255803006", "May-Grunwald Giemsa stain"))),
+        specimen_type=("SCT", "1179252003", "Slide"))
+    series = read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(description, container_identifier="P1"))])
+
+    [smear] = series.has_slide.has_sample_list
+    [aspirate] = [sample for sample in store.sphn_sample_list if sample is not smear]
+    assert len(store.sphn_sample_list) == 2
+    assert smear.has_identifier_list == aspirate.has_identifier_list == ["P1"]
+    assert material_types(smear) == [("SNOMED", "258433009")]
+    assert material_types(aspirate) == [("SNOMED", "119295008")]
+
+    [retrieval] = retrievals(store)
+    [sampling] = [step for step in store.sphn_sample_processing_list if type(step) is SPHNSampleProcessing and step.has_input_list is not None]
+    [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
+    assert code_of(retrieval.has_code) == ("SNOMED", "14766002")
+    assert retrieval.has_output_list[0] is aspirate
+    assert sampling.has_input_list[0] is aspirate and sampling.has_output_list[0] is smear
+    assert sampling.has_predecessor_list == [retrieval]
+    assert staining.has_input_list[0] is smear and staining.has_predecessor_list == [sampling]
+
+
+def test_parent_with_the_same_identifier_and_content_is_not_merged(sdpi_snomed_context):
+    # Without types the parent and the child have the same content, but they are two samples
+    store = sdpi_snomed_context.data_store
+    description = collected(
+        specimen_step("C1", PROCESSING, code_content_item(FIXATIVE_NAME, ("SCT", "69519002", "EDTA"))),
+        specimen_step("C1", None, text_content_item(PARENT_SPECIMEN_IDENTIFIER_NAME, "C1")))
+    sample = slide_sample(sdpi_snomed_context, description)
+    assert type(sample) is SPHNSample
+    assert len(store.sphn_sample_list) == 2
+    assert store.sphn_sample_list[0] == store.sphn_sample_list[1]
+    assert store.sphn_sample_list[0] is not store.sphn_sample_list[1]

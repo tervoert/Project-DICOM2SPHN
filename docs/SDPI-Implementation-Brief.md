@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 4 are done (2026-12-22); step 5 (sample retrieval and cytology slides) and step 6 (check with real data) are open.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22); step 6 (check with real data) is open.
 
 ## Goal
 
@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of eight collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1`, `HTA7_940` and three blood and bone marrow smears (see [step 5](#5-sample-retrieval-and-cytology-slides)); patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of eight collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1`, `HTA7_940` and three blood and bone marrow smears (see [step 5](#5-sample-retrieval-and-cytology-slides-done-2026-12-22)); patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -158,7 +158,21 @@ The plan was:
 - Tissue Section, Tissue Block and Staining from the Specimen Description Sequence (0040,0560) and its Specimen Preparation Sequence (0040,0610) (DICOM TID 8001): one Sample per specimen, Sample Processing steps with predecessors, the staining step as Staining with the stain codes. Real data often has only the stain, or nothing; handle every attribute as optional.
 - A routine stain in DICOM is a substance code (e.g. hematoxylin, eosin). Map it to the Staining *has code* only if the value set allows it. The same "Using substance" item can also hold an immunostain, an antibody or a probe (see [Other IDC collections](#other-idc-collections)): recognize these and log them, but leave Antibody and Probe empty until the user decides to implement those classes. Ask the user when the mapping is not clear.
 
-### 5. Sample retrieval and cytology slides
+### 5. Sample retrieval and cytology slides (done 2026-12-22)
+
+Done:
+
+- `dicom_specimen_reader.py`: the sample retrieval (one SPHN SampleProcessing without input per collection step), the collection method from the content item Specimen Collection (SCT, SRT or `DCM` concept name) or the Sampling method, the five cytology rules (`get_slide_specimen_type`), and two samples for a specimen and its parent with the same identifier (`get_specimen_nodes`). A step that uses a sample has the steps that made it (retrieval or sampling) as predecessors. The rules are in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
+- `data_converter.py`: the Wright-Giemsa rule (373682001 with 373646006 → 104215003).
+- Tests: in `tests/unit/test_specimen.py`; `he_slide_specimen` has the collection method in the usual place, with options for the other places, and `specimen_description` takes a Specimen Type.
+- Run on Orthanc on 2026-12-22 (exit code 0 for all):
+  - `3f54b6373d0a6e20` (8 series, 21 s): as in step 4, plus one sample retrieval with Biopsy (86273004) before the H&E Staining.
+  - `PRAMANAPATIENT2` (1 series): a Tissue Section, a retrieval with Excision (65801008, from the `DCM` concept name) and two Stainings (hematoxylin 406866000 and eosin 406889008, two steps). The fixative Formaldehyde (111095003) has no SPHN fixation type (a warning).
+  - `HOL202503`: rule 1 (ThinPrep), with a warning about the Specimen Type "Tissue specimen". No collection date, so no sample; no Staining (Hologic has no Processing type).
+  - `A1D0C6E83F027327D8461063F4AC58A6` (bone marrow smear): rule 2, a Staining with 117235004 (May-Grunwald Giemsa). No collection date, so no samples: the two samples with the same identifier are tested with synthetic data only.
+  - `MSB-07473` and `MSB-05702` ("EDTA  WG"): rule 4, a Staining with 104215003 \|Wright-Giemsa stain method\|. No collection date.
+
+The plan was:
 
 **Sample retrieval**
 

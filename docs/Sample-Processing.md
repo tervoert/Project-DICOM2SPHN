@@ -52,7 +52,7 @@ Some points of the SDPI model show here:
 * **The slide is not a sample.** The Histology Slide is reached through the section (`hasSample`), and the Whole Slide Imaging Series points to the slide (`hasSlide`). No processing step has the slide as input or output.
 * **Two steps share a predecessor.** Both stainings have the sectioning as predecessor; the chain is a tree, not a single line.
 
-The conversion does not write the sample retrieval yet: from the collection step of a DICOM file it only takes the date, as *has collection datetime* of the samples.
+The conversion writes the sample retrieval (since 2026-12-22): each collection step of a whole-slide DICOM file gives an SPHN SampleProcessing without input, with the collected sample as output and the collection method as code if it is 118292001 \|Removal\| or a descendant. The next step (the sampling step, or the Staining when the collected specimen is on the slide) has it as predecessor. Like the samples, it is only written when the collection step has a date; see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
 
 The example below uses only SPHN classes, so it also works without the SDPI schema: the Tissue Block and Tissue Sections are an `SPHNSample` with the SNOMED CT material type of the SDPI meaning binding, and the stainings an `SPHNSampleProcessing` with the staining code. With the SDPI schema, use the classes `SDPITissueBlock`, `SDPITissueSection` and `SDPIStaining` of [sdpi_concepts](../src/dicom2sphn/sdpi_concepts) instead. The antibody, the slide and the series are left out:
 

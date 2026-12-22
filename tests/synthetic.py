@@ -147,6 +147,7 @@ USING_SUBSTANCE_NAME = ("SCT", "424361007", "Using substance")
 FIXATIVE_NAME = ("SCT", "430864009", "Tissue Fixative")
 EMBEDDING_NAME = ("SCT", "430863003", "Embedding medium")
 SPECIMEN_CONTAINER_NAME = ("SCT", "434711009", "Specimen container")
+SPECIMEN_COLLECTION_NAME = ("SCT", "17636008", "Specimen Collection")   # the concept name of the collection method
 
 COLLECTION = ("SCT", "17636008", "Specimen collection")
 SAMPLING = ("SCT", "433465004", "Sampling of tissue specimen")
@@ -165,10 +166,13 @@ def code_content_item(name: tuple[str, str, str], value: tuple[str, str, str]) -
                    ConceptCodeSequence=Sequence([code_item(*value)]))
 
 
-def specimen_step(specimen_identifier: str, processing_type: tuple[str, str, str], *items: Dataset,
+def specimen_step(specimen_identifier: str, processing_type: tuple[str, str, str] | None, *items: Dataset,
                   processing_datetime: str | None = None) -> Dataset:
-    """An item of the Specimen Preparation Sequence: a TID 8001 step of a specimen, with a processing type and more items"""
-    content = [text_content_item(SPECIMEN_IDENTIFIER_NAME, specimen_identifier), code_content_item(PROCESSING_TYPE_NAME, processing_type)]
+    """An item of the Specimen Preparation Sequence: a TID 8001 step of a specimen, with a processing type (if not None)
+    and more items"""
+    content = [text_content_item(SPECIMEN_IDENTIFIER_NAME, specimen_identifier)]
+    if processing_type is not None:
+        content.append(code_content_item(PROCESSING_TYPE_NAME, processing_type))
     if processing_datetime is not None:
         content.append(dataset(ValueType="DATETIME", ConceptNameCodeSequence=Sequence([code_item(*DATETIME_OF_PROCESSING_NAME)]),
                                DateTime=processing_datetime))
@@ -176,23 +180,35 @@ def specimen_step(specimen_identifier: str, processing_type: tuple[str, str, str
     return dataset(SpecimenPreparationStepContentItemSequence=Sequence(content))
 
 
-def specimen_description(specimen_identifier: str, *steps: Dataset, uid: str = "1.2.3.9.1") -> Dataset:
-    """An item of the Specimen Description Sequence: the specimen on the slide and its preparation steps"""
-    return dataset(SpecimenIdentifier=specimen_identifier, SpecimenUID=uid, SpecimenPreparationSequence=Sequence(list(steps)))
+def specimen_description(specimen_identifier: str, *steps: Dataset, uid: str = "1.2.3.9.1",
+                         specimen_type: tuple[str, str, str] | None = None) -> Dataset:
+    """An item of the Specimen Description Sequence: the specimen on the slide and its preparation steps, with the
+    Specimen Type Code Sequence if specimen_type is not None"""
+    item = dataset(SpecimenIdentifier=specimen_identifier, SpecimenUID=uid, SpecimenPreparationSequence=Sequence(list(steps)))
+    if specimen_type is not None:
+        item.SpecimenTypeCodeSequence = Sequence([code_item(*specimen_type)])
+    return item
 
 
-def he_slide_specimen(collection_datetime: str | None = "20260301101500", block_in_cassette: bool = False) -> Dataset:
+def he_slide_specimen(collection_datetime: str | None = "20260301101500", block_in_cassette: bool = False,
+                      collection_method_place: str | None = "collection", collection_method: tuple[str, str, str] = ("SCT", "65801008", "Excision"),
+                      collection_processing_type: bool = True) -> Dataset:
     """The Specimen Description of an H&E slide, as in the WG-26 files: a part collected by excision and fixed in NBF,
     a block sampled from the part (embedded in paraffin), the section sampled from the block and stained with hematoxylin
-    and water soluble eosin (retired SRT codes for the substances)"""
-    part_items = [code_content_item(SAMPLING_METHOD_NAME, ("SCT", "65801008", "Excision"))]
+    and water soluble eosin (retired SRT codes for the substances).
+    The collection method is in the content item Specimen Collection ("collection", as in DICOM TID 8001), with the
+    concept name coded as DCM ("dcm"), as Sampling method ("sampling"), or missing (None). collection_processing_type
+    False leaves out the Processing type of the collection step."""
+    method_name = {"collection": SPECIMEN_COLLECTION_NAME, "dcm": ("DCM", "17636008", "Specimen Collection"),
+                   "sampling": SAMPLING_METHOD_NAME, None: None}[collection_method_place]
+    part_items = [code_content_item(method_name, collection_method)] if method_name is not None else []
     block_items = [code_content_item(FIXATIVE_NAME, ("SCT", "434162003", "Neutral Buffered Formalin")),
                    code_content_item(EMBEDDING_NAME, ("SCT", "311731000", "Paraffin wax"))]
     if block_in_cassette:
         block_items.append(code_content_item(SPECIMEN_CONTAINER_NAME, ("SCT", "434464009", "Tissue cassette")))
     return specimen_description(
         "S1-A-1-1",
-        specimen_step("S1-A", COLLECTION, *part_items, processing_datetime=collection_datetime),
+        specimen_step("S1-A", COLLECTION if collection_processing_type else None, *part_items, processing_datetime=collection_datetime),
         specimen_step("S1-A-1", SAMPLING,
                       code_content_item(SAMPLING_METHOD_NAME, ("SCT", "122459003", "Dissection")),
                       text_content_item(PARENT_SPECIMEN_IDENTIFIER_NAME, "S1-A"),

@@ -68,7 +68,8 @@ tests/
 │   ├── test_optical_path.py             Optical paths: SDPI OpticalPath, Illuminator, OpticalLens, OpticalFilter, the codes
 │   │                                    the schema allows, filters of both groups, channels, deduplication, JSON
 │   ├── test_specimen.py                 Slide, tissue and staining: SDPI HistologySlide, TissueSection, TissueBlock, Staining,
-│   │                                    the stain substance table, the sample chain, deduplication over series, JSON
+│   │                                    the stain substance table, the sample chain, deduplication over series, JSON,
+│   │                                    Wright-Giemsa, the sample retrieval and the cytology rules
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
 │   │                                    and scripts/find_studies_without_patient_id.py (without a server)
