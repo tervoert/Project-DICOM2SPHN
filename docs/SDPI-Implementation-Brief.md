@@ -61,6 +61,8 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 - **Focus method stays SNOMED-coded**: `AUTO` → 570101010000100 |Automated technique| (a Swiss extension concept), `MANUAL` → 362943005 |Manual method|. The user rejected a qualitative Auto/Manual value set.
 - **Staining is a Sample Processing**; the slide stainer is a Medical Device (*has medical device*), not a Lab Analyzer.
 - **Dimensionless quantities** (magnification, numerical aperture) use the unit `{#}`, as SPHN advised.
+- **"No filter" gives no Optical Filter** (2026-12-22): a filter type code DCM 111609 |No filter| in the light path or image path group does not create an Optical Filter for that group.
+- **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A Tissue Block is only created when the file says it is a block (see [What the files fill in](#what-the-files-fill-in)).
 
 ## Steps
 
@@ -137,7 +139,7 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 - Illumination type is always present: epifluorescence 1,812, transmission 1,582, brightfield 1,449; sometimes two codes in one item (0:n fits). There are wrong codes: `SRT:R-102C0 FULL Spectrum` (a color, 58 items) and a placeholder `DCM:T0001 ConceptCodeMeaning` (16 items) as illumination type, and `DCM:11744 Brightfield illumination` as illumination color (184 items). Check codes against the value set and leave out the ones that do not fit, with a warning.
 - Illumination color: `Full Spectrum` (3,052, SRT or SCT). Illuminator type (LED, 345 items), lenses (171), objective power (605, also as `40.000000`) and numerical aperture (132) are rare.
 - **Illumination Wave Length is `0.0` in 1,599 items**: treat 0 as no value. Real values: 440, 521, 607, 500, 488 nm.
-- Filters: only `DCM:111609 No filter` (72 light path, 138 image path items), and **no filter wavelength or pass band in any file**. Ask the user whether "No filter" gives an Optical Filter.
+- Filters: only `DCM:111609 No filter` (72 light path, 138 image path items), and **no filter wavelength or pass band in any file**. "No filter" gives no Optical Filter (see [Decisions already made](#decisions-already-made)).
 - Optical Path Description (3,246 items): `Brightfield`, `Transmitted Light` and channel names (`DAPI`, `FITC`, `TRITC`, `Rhodamine`, also misspelt `TRICT`, and in other cases `Dapi`). An ICC profile is in 4,632 items (not in the SDPI model).
 
 **Slide and specimen**
