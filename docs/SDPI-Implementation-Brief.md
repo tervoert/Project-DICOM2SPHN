@@ -112,7 +112,45 @@ Inventory of 2026-12-21 (QIDO-RS, series level):
 - 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. The code should still handle an empty PatientID; ask the user how (skip with a warning is the safe default).
 - Patient `95369d6b1530df5c` collects 47 SM series of many vendors (the WG-26 NOLIS data); one run of it is long.
 - Patient `Aliza-test-0035` of the radiology list `scripts/patient_ids.txt` also has 2 SM series (Aperio converted by PixelMed). After step 2 its output changes, which the regression comparison must expect.
-- The deep attributes (optical paths, focus, specimen) were not read over DICOMweb, because that was too slow. A read-only script that reads only the headers of the files on the Orthanc workstation and writes CSV files is in the session scratchpad of 2026-12-21; ask the user for its output (`wsi_instances.csv`, `wsi_optical_paths.csv`).
+- The deep attributes (optical paths, focus, specimen) were not read over DICOMweb, because that was too slow; see the next section.
+
+### What the files fill in
+
+On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on the Orthanc workstation: **3,736 whole-slide instances in 295 series, 4,942 optical path items** (the files are a slightly different set than the 310 SM series on Orthanc, and the 30 files of the `WG26-NOPID` studies still have no PatientID there). What it means for the implementation:
+
+**Image type and organization**
+
+- Image Type value 3 has more values than the four of the proposed configuration: `VOLUME` 3,216, `LABEL` 244, `OVERVIEW` 113, **`LOCALIZER` 71, `REGIONLOCALIZER` 54**, `THUMBNAIL` 36, **`MACRO` 2**. Skip values that the configuration does not list, and say in the docs which values exist.
+- Dimension Organization Type: `TILED_FULL` 2,024, **empty 1,495**, `3D` 169, `TILED_SPARSE` 48. Do not depend on it.
+- **Pyramid UID is almost never present** (only Leica, Philips and Google, 49 instances). Find the pyramid levels without it (per series, optical path and focal planes, the largest Total Pixel Matrix is the base).
+- Total Pixel Matrix Focal Planes is missing in 1,504 instances; where present it is 1 to 65. Extended Depth of Field is `YES` in 271 instances, with 5 to 14 focal planes.
+- Focus Method is always present (`AUTO` 2,307, `MANUAL` 1,429).
+
+**Size and resolution**
+
+- The Total Pixel Matrix is missing in 48 instances, the Pixel Spacing in 61, and in 8 Aperio instances the Pixel Spacing is `0.000`. Handle missing and zero values.
+- **The Imaged Volume is often wrong**: in 298 of the `VOLUME` instances it differs by more than 1 % from Total Pixel Matrix × Pixel Spacing. Roche, Grundium and Aperio differ by 1 to 4 % (rounded Pixel Spacing); Huron writes it in a unit about 0.1 mm per pixel whatever the level; SYI about 1,000 times too large; Philips and Leica scale it wrongly at the lower pyramid levels. This confirms the decision to only check it: use a tolerance of a few percent and log the warning once per series, not per instance.
+
+**Optical paths**
+
+- 1 optical path per instance, except 3DHISTECH fluorescence instances with 3 (603 instances), so one instance gives three optical paths. Which frames belong to which path is given by the dimension organization or the Optical Path Identification Sequence per frame; check this in the files before relying on it.
+- Illumination type is always present: epifluorescence 1,812, transmission 1,582, brightfield 1,449; sometimes two codes in one item (0:n fits). There are wrong codes: `SRT:R-102C0 FULL Spectrum` (a color, 58 items) and a placeholder `DCM:T0001 ConceptCodeMeaning` (16 items) as illumination type, and `DCM:11744 Brightfield illumination` as illumination color (184 items). Check codes against the value set and leave out the ones that do not fit, with a warning.
+- Illumination color: `Full Spectrum` (3,052, SRT or SCT). Illuminator type (LED, 345 items), lenses (171), objective power (605, also as `40.000000`) and numerical aperture (132) are rare.
+- **Illumination Wave Length is `0.0` in 1,599 items**: treat 0 as no value. Real values: 440, 521, 607, 500, 488 nm.
+- Filters: only `DCM:111609 No filter` (72 light path, 138 image path items), and **no filter wavelength or pass band in any file**. Ask the user whether "No filter" gives an Optical Filter.
+- Optical Path Description (3,246 items): `Brightfield`, `Transmitted Light` and channel names (`DAPI`, `FITC`, `TRITC`, `Rhodamine`, also misspelt `TRICT`, and in other cases `Dapi`). An ICC profile is in 4,632 items (not in the SDPI model).
+
+**Slide and specimen**
+
+- Container Identifier is nearly always present; the Container Type Code in 48 % (`Microscope slide`, as SCT 433466003 and as the retired SRT codes A-0101B and G-8439). The Barcode Value is in 32 %.
+- Every instance but 3 has exactly one Specimen Description item, but **only 121 of the 269 series (`VOLUME` images) have preparation steps**; the others give only a Specimen Identifier, often the same as the Container Identifier, or a placeholder (`?`, `Unknown`, `xyz`).
+- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step and names the parent `HDP202505`. Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (or the sampling method is block sectioning); do not guess it from the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
+- **Limits of this test data for block and section**: the WG-26 data can test the full block and section mapping on only these 4 series, so cover the other cases with synthetic datasets. For real block and section data (block and section identifiers, thickness, level, number of sections) the laboratory information system (LIS) is the better source; DICOM2SPHN does not read a LIS.
+- Typical content of the steps: processing type (specimen processing, staining, sampling), collection (excision, biopsy), sampling method (dissection), fixative (neutral buffered formalin, formalin, formaldehyde), embedding medium (paraffin wax), and the stains (**hematoxylin and eosin** in most, also spirit-soluble eosin and silver stain), with parent specimen identifiers and types.
+- **The same concept comes with SCT codes, retired SRT codes and DCM codes** (e.g. "Using substance" as SCT 424361007 and SRT G-C350; "Fixative" as SCT 430864009 and SRT F-6221B, also with the meaning "Tissue Fixative"), and with errors: `DCM:111797` instead of 111707, `SRT:F6221B` without the hyphen, `SRT:111726` with a DCM code value, a concept name meaning ending in `")`, and the code meaning as the value (`Fixative`, `Tissue stain`). Match on code values through the existing SRT → SCT mapping, never on the meaning, and log what is not recognized.
+- Fixative and embedding medium belong to the Sample (*has fixation type*, a value set); the stains to Staining.
+
+**Codes in general**: a large part of the files uses retired SNOMED-RT (SRT) codes (colors, illuminator, lenses, container type, specimen concepts). Use the SRT → SNOMED CT mapping of pydicom that `data_converter.py` already uses for radiology; a code that is not in it gives a warning.
 
 ### Later, not in this brief
 
