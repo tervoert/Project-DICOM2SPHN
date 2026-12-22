@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons, downloaded by the user outside the repository (ask for the folder). 3. `HTA7_940` (HTAN-HMS, antibodies and fluorophores), the two smallest pyramid levels, downloaded by the user outside the repository (ask for the folder). 4. Suggested, not downloaded yet: a few patients of other IDC collections for block and section, immunostains and probes (see [Other IDC collections](#other-idc-collections)) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons. 3. `HTA7_940` (HTAN-HMS, antibodies and fluorophores), the two smallest pyramid levels. The user downloaded 2 and 3 and will upload them to the same Orthanc server (planned on 2026-12-22; check that they are there before use). 4. Suggested, not downloaded yet: a few patients of other IDC collections for block and section, immunostains and probes (see [Other IDC collections](#other-idc-collections)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -101,7 +101,7 @@ Do the steps in order. Each step ends with tests, `python -m pytest` green (and 
 ### 5. Check with real data
 
 - Run on the WG-26 data on Orthanc, first `scripts/patient_ids_wsi_subset.txt`, then `scripts/patient_ids_wsi.txt` (see [Test data on Orthanc](#test-data-on-orthanc)). Report per vendor which attributes of the table in Whole-Slide-Imaging.md are filled in, and every case the code cannot handle.
-- Then the CPTAC-LUAD slides from IDC (converted from SVS; the user has the folder, outside the repository and not on Orthanc unless the user loads them). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.
+- Then the CPTAC-LUAD slides from IDC (converted from SVS; the user uploads them to Orthanc). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.
 - For the full block and section chain, use TCGA slides (see [Other IDC collections](#other-idc-collections)).
 - Run the regression comparison on the radiology test patients (see [tests/README.md](../tests/README.md#regression-comparison-on-real-data)) to show that CT, MR, PET and X-ray output did not change.
 
@@ -115,6 +115,7 @@ Inventory of 2026-12-21 (QIDO-RS, series level):
 - 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. The code should still handle an empty PatientID; ask the user how (skip with a warning is the safe default).
 - Patient `95369d6b1530df5c` collects 47 SM series of many vendors (the WG-26 NOLIS data); one run of it is long.
 - Patient `Aliza-test-0035` of the radiology list `scripts/patient_ids.txt` also has 2 SM series (Aperio converted by PixelMed). After step 2 its output changes, which the regression comparison must expect.
+- **CPTAC-LUAD slides and the radiology list**: 38 of the 244 CPTAC-LUAD patients with slides in IDC are also in `scripts/patient_ids.txt`, among them `C3L-00422`, the default patient of the command line. Once their slides are on Orthanc, a run of these patients also finds SM series, so the regression comparison must expect new output for them. This holds for the current code too: it already accepts whole-slide images and loops over every tile, so such a run can also take much longer until step 2 is done. Make the regression baseline before the upload, or compare only the other series.
 - The deep attributes (optical paths, focus, specimen) were not read over DICOMweb, because that was too slow; see the next section.
 
 ### What the files fill in
