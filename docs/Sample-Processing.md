@@ -37,15 +37,17 @@ The steps and samples in the SDPI model:
 
 | Step | SDPI / SPHN concept | Input | Output | Predecessor | Code |
 |---|---|---|---|---|---|
-| sample retrieval | SPHN Sample Processing | – | SPHN Sample (the tissue: 119376003 \|Tissue specimen\|, fixation type *Neutral Buffered Formalin*) | – | the retrieval procedure, e.g. 86273004 \|Biopsy (procedure)\| or 38102005 \|Cholecystectomy (procedure)\| |
-| fixation and embedding | SPHN Sample Processing | SPHN Sample (the tissue) | Tissue Block | sample retrieval | – |
-| sectioning | SPHN Sample Processing | Tissue Block | Tissue Section 1 and 2 | fixation and embedding | 434472006 \|Sectioning of tissue block (procedure)\| |
+| sample retrieval | SPHN Sample Processing | – | SPHN Sample (the tissue: 119376003 \|Tissue specimen\|, fixation type *Neutral Buffered Formalin*) | – | 118292001 \|Removal (procedure)\| or a descendant, here 86273004 \|Biopsy (procedure)\|; another example is 38102005 \|Cholecystectomy (procedure)\| |
+| fixation and embedding | SPHN Sample Processing | SPHN Sample (the tissue) | Tissue Block | sample retrieval | 9265001 \|Specimen processing (procedure)\| or a descendant, here 787376009 \|Preparation of formalin fixed paraffin embedded tissue specimen (procedure)\| |
+| sectioning | SPHN Sample Processing | Tissue Block | Tissue Section 1 and 2 | fixation and embedding | 434288009 \|Procedure on tissue block (procedure)\| or a descendant, here 434472006 \|Sectioning of tissue block (procedure)\| |
 | H&E | SDPI Staining | Tissue Section 1 | – | sectioning | 104210008 \|Hematoxylin and eosin stain method\| |
 | ER IHC | SDPI Staining, with an Antibody (target ER, clone SP1) | Tissue Section 2 | – | sectioning | 13269000 \|Immunocytochemical stain\| |
 
 Some points of the SDPI model show here:
 
-* **The sample retrieval has no input.** It is the first step: the tissue comes from the patient, not from another sample. SPHN allows this, because *has input* is 0:n.
+* **The sample retrieval has no input.** It is the first step: the tissue comes from the patient, not from another sample. SPHN allows this, because *has input* is 0:n. Its code is 118292001 \|Removal (procedure)\| or a descendant. This covers tissue (86273004 \|Biopsy (procedure)\|, 65801008 \|Excision (procedure)\|) and liquids (82078001 \|Collection of blood specimen for laboratory (procedure)\|, 231061006 \|Cerebrospinal fluid collection (procedure)\|, 14766002 \|Aspiration (procedure)\|). Use the collection, not the puncture: 22778000 \|Venipuncture (procedure)\| and 277762005 \|Lumbar puncture (procedure)\| are not removals, because they only describe the access and can also be done without taking a sample.
+* **The step after the retrieval is a specimen processing, not a removal.** Its code is 9265001 \|Specimen processing (procedure)\| or, better, the most specific descendant that is known: 787376009 for a formalin fixed, paraffin embedded block, 27872000 \|Specimen freezing (procedure)\| for a frozen one, 73373003 \|Specimen centrifugation (procedure)\| for a liquid.
+* **A liquid usually has no Tissue Block and no Tissue Section.** The output of the processing is then a general SPHN Sample (e.g. the cell material for a smear), and the Histology Slide points to that sample: *has sample* allows every SPHN Sample.
 * **A Staining has no output.** The stained section is the same physical section as the input, so the output stays empty (see [Staining-and-Markers.md](Staining-and-Markers.md#staining)).
 * **The slide is not a sample.** The Histology Slide is reached through the section (`hasSample`), and the Whole Slide Imaging Series points to the slide (`hasSlide`). No processing step has the slide as input or output.
 * **Two steps share a predecessor.** Both stainings have the sectioning as predecessor; the chain is a tree, not a single line.
@@ -73,6 +75,7 @@ retrieval = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[sou
                                  has_start_datetime=collected, has_output_list=[tissue])
 
 embedding = SPHNSampleProcessing(sphn_schema=schema, has_source_system_list=[source_system],
+                                 has_code=snomed("787376009", "Preparation of formalin fixed paraffin embedded tissue specimen (procedure)"),
                                  has_input_list=[tissue], has_output_list=[block],
                                  has_predecessor_list=[retrieval])
 

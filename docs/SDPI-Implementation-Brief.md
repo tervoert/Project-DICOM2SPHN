@@ -22,7 +22,7 @@ Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of t
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. CPTAC-LUAD slides from the NCI Imaging Data Commons. 3. `HTA7_940` (HTAN-HMS, antibodies and fluorophores), the two smallest pyramid levels. The user downloaded 2 and 3 and will upload them to the same Orthanc server (planned on 2026-12-22; check that they are there before use). 4. Suggested, not downloaded yet: a few patients of other IDC collections for block and section, immunostains and probes (see [Other IDC collections](#other-idc-collections)) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of five collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1` and `HTA7_940`; patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -121,7 +121,7 @@ Done:
 - Run on Orthanc on 2026-12-22 (brightfield slides only):
   - `PX7832548325932` (Aperio, 4 series, 7 s), `3f54b6373d0a6e20` (8 series of several vendors, 42 s) and `95369d6b1530df5c` (21 series with a base level, 132 s): one optical path per series. Illumination type DCM 111744 or 111741, color full spectrum (also from the SRT code R-102C0), the LED illuminator SCT 445683001 and lenses with 40x where the files give them.
   - `2581674` (4 series): the illumination type `SRT R-102C0` (SNOMED CT 414298005, a color) and the color `DCM 11744` are left out, one warning per series. `100000` (1 series): the illumination type `DCM T0001` is left out.
-  - Not run on real data: fluorescence slides with several channels (3DHISTECH, HTAN), filters with wavelengths and the numerical aperture `075`. They are tested with synthetic data only. The HTAN slide `HTA7_940` can test them once it is on Orthanc.
+  - Not run on real data: fluorescence slides with several channels (3DHISTECH, HTAN), filters with wavelengths and the numerical aperture `075`. They are tested with synthetic data only. The HTAN slide `HTA7_940` can test them; it is on Orthanc since 2026-12-22.
 
 The plan was:
 
@@ -190,21 +190,21 @@ Tests and docs:
 ### 6. Check with real data
 
 - Run on the WG-26 data on Orthanc, first `scripts/patient_ids_wsi_subset.txt`, then `scripts/patient_ids_wsi.txt` (see [Test data on Orthanc](#test-data-on-orthanc)). Report per vendor which attributes of the table in Whole-Slide-Imaging.md are filled in, and every case the code cannot handle.
-- Then the CPTAC-LUAD slides from IDC (converted from SVS; the user uploads them to Orthanc). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.
-- For the full block and section chain, use TCGA slides (see [Other IDC collections](#other-idc-collections)).
+- Then the CPTAC-LUAD slides from IDC (converted from SVS; in `scripts/patient_ids_wsi_idc.txt`). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.
+- For the full block and section chain, use the TCGA slides of `TCGA-38-4628`; for immunostains `HTMCP-01-16-00266`, for fluorescence channels `HTA12_1` and `HTA7_940` (see [Other IDC collections](#other-idc-collections)). They are at the top of `scripts/patient_ids_wsi_idc.txt`; run them before the CPTAC-LUAD patients.
 - Run the regression comparison on the radiology test patients (see [tests/README.md](../tests/README.md#regression-comparison-on-real-data)) to show that CT, MR, PET and X-ray output did not change.
 
 ### Test data on Orthanc
 
 Inventory of 2026-12-21 (QIDO-RS, series level):
 
-- 251 studies with SM series: **310 SM series**, 62 annotation (ANN) and 3 SR series, about 3,700 instances, 140 PatientIDs.
+- 251 studies with SM series: **310 SM series** (308 on a second count on 2026-12-22: the QIDO-RS list had two series twice, because one study is stored for two patients, `PX7832548325932` and `Aliza-test-0035`; 295 different Series Instance UIDs), 62 annotation (ANN) and 3 SR series, about 3,700 instances, 140 PatientIDs.
 - Manufacturers (SM series): 3DHISTECH 105, Hamamatsu 54, Leica/Aperio 61 (6 + 8 converted from SVS by PixelMed), Roche Ventana 28, Philips 16, Huron 12, Pramana 10, Objective Imaging 6, Hologic 4, Grundium 3, SYI 3, Motic 2, generic-tiff 2, and one each of PathQA, Google, SamanTree and Nference.
 - `scripts/patient_ids_wsi.txt`: all 140 PatientIDs, each with a comment that lists its SM series, other modalities and scanners. `scripts/patient_ids_wsi_subset.txt`: 13 PatientIDs that together cover all 18 manufacturer names. Both files are git-ignored (`scripts/patient_ids*.txt`).
 - 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. Decision (2026-12-22): empty PatientIDs are not expected, but the code handles them. A study that the server returns without the requested PatientID (missing, empty or another one) is skipped with a warning, because no SPHN SubjectPseudoIdentifier can be made without it. A PatientID with `*`, `?` or `\` is rejected with exit code 1. `scripts/find_studies_without_patient_id.py` lists the studies on the server that cannot be processed; on 2026-12-22 it found none among 21,548 studies. See [README.md](../README.md#the-patientid).
 - Patient `95369d6b1530df5c` collects 47 SM series of many vendors (the WG-26 NOLIS data); one run of it is long.
 - Patient `Aliza-test-0035` of the radiology list `scripts/patient_ids.txt` also has 2 SM series (Aperio converted by PixelMed). After step 2 its output changes, which the regression comparison must expect.
-- **CPTAC-LUAD slides and the radiology list**: 38 of the 244 CPTAC-LUAD patients with slides in IDC are also in `scripts/patient_ids.txt`, among them `C3L-00422`, the default patient of the command line. Once their slides are on Orthanc, a run of these patients also finds SM series, so the regression comparison must expect new output for them. This holds for the current code too: it already accepts whole-slide images and loops over every tile, so such a run can also take much longer until step 2 is done. Make the regression baseline before the upload, or compare only the other series.
+- **CPTAC-LUAD slides and the radiology list**: 38 of the 244 CPTAC-LUAD patients with slides in IDC are also in `scripts/patient_ids.txt`, among them `C3L-00422`, the default patient of the command line. Their slides are on Orthanc since 2026-12-22, so a run of these patients also finds SM series, and the regression comparison must expect new output for them. Since step 2 the code writes one frame per selected instance, not one per tile, so the extra time is limited. Compare only the other series, or use a baseline made before 2026-12-22. The same holds for `TCGA-38-4628`, which is also in the radiology list.
 - The deep attributes (optical paths, focus, specimen) were not read over DICOMweb, because that was too slow; see the next section.
 
 ### What the files fill in
@@ -247,18 +247,20 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 
 ### Other IDC collections
 
-Checked on 2026-12-22 with the IDC API v3 (IDC release v26): the slide index of all collections, and the header of **one slide per type**, so other slides may differ. A few patients are enough; only `HTA7_940` is downloaded so far:
+Checked on 2026-12-22 with the IDC API v3 (IDC release v26): the slide index of all collections, and the header of **one slide per type**, so other slides may differ. A few patients are enough. The four patients of the table are on Orthanc:
 
 | Collection | Useful for | Suggested patient | Size of the slides |
 |---|---|---|---|
 | TCGA-LUAD (`tcga_luad`) | Full specimen chain, paraffin and frozen slides, CT of the same patient | `TCGA-38-4628` (1 FFPE, 4 frozen slides, CT) | 0.5 GB |
 | CGCI-HTMCP-DLBCL (`cgci_htmcp_dlbcl`) | Single-marker immunostains and an EBER probe | `HTMCP-01-16-00266` (11 slides, one of them H&E) | 0.7 GB |
-| HTAN-WUSTL (`htan_wustl`) | Multiplexed images, one optical path per marker | `HTA12_1` (8 slides) | 0.1 GB |
+| HTAN-WUSTL (`htan_wustl`) | Multiplexed images, one optical path per marker | `HTA12_1` (15 series) | 0.1 GB |
 | HTAN-HMS (`htan_hms`) | Antibody details, fluorophore, wavelengths | `HTA7_940` (36 channels) | 53 GB; about 0.4 GB for the two smallest pyramid levels only |
 
 TCGA is CC BY 3.0, the other three are CC BY 4.0.
 
-The downloaded part of `HTA7_940` has 72 files: 36 channels at 1169 × 1698 and 585 × 849 pixels. The real base level (18698 × 27161) is not in it, so the code takes the 1169 × 1698 level as the base. Use it to test channels, antibodies and optics, not the size of the slide.
+**On Orthanc** (checked on 2026-12-22 against the IDC index): all 1,137 CPTAC-LUAD series of 244 patients, and the 5, 11 and 15 SM series of `TCGA-38-4628`, `HTMCP-01-16-00266` and `HTA12_1`, each with the number of instances of the index. `HTA7_940` has 72 of its 216 instances, as planned.
+
+The part of `HTA7_940` on Orthanc has 72 files: 36 channels at 1169 × 1698 and 585 × 849 pixels. The real base level (18698 × 27161) is not in it, so the code takes the 1169 × 1698 level as the base. Use it to test channels, antibodies and optics, not the size of the slide.
 
 What the headers show:
 
