@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is not done yet.
 
 ## Goal
 
@@ -421,6 +421,87 @@ Asked by the user on 2026-12-23. This step is about **all image types** (CT, MR,
 
 **Docs**: a short design note `docs/Clinical-Trial-Study.md` with the table and the rules, the setting in [README.md](../README.md) and `config-example.toml`, the new test file in [tests/README.md](../tests/README.md), and the doc in the table of [CLAUDE.md](../CLAUDE.md).
 
+### 10. Antibody, probe and marker panel
+
+Not done yet. Asked by the user on 2026-12-23. It has two parts: **part A** corrects an error in step 4 and does not need any decision; **part B** adds the Antibody class; its open questions were decided by the user on 2026-12-23. Do part A first. Probe and Marker Panel are not built in this step (decisions 3 to 5).
+
+**What the files have**: read on 2026-12-23 from Orthanc for `HTA7_940` (all 72 instances), `HTMCP-01-16-00266` and `HTA12_1` (the first instance of each series). The WG-26 files name no antibody or probe.
+
+| Patient | Staining steps with a marker | What the step gives |
+|---|---|---|
+| `HTA7_940` (1 series, 36 channels) | 21 channels with a primary antibody (20 markers, Ki-67 twice with different clones), 6 with only a secondary antibody, 9 with Hoechst 33342 (DNA) | component investigated (SCT 246094008, a code and a text), the product as an RRID code in Using substance, Clone (NCIt C37925), Manufacturer Name (UMLS C0947322), Brand Name (DCM 111529, holds the catalog number), Dilution, fluorophore, Channel (NCIt C44170), Cycle (NCIt C25472), Staining Technique (SCT 703857004) |
+| `HTMCP-01-16-00266` (11 series) | 9 immunostains and 1 EBER probe | only one code in Using substance: LOINC, and for IRF4/MUM1 the private code `99PMP:315003` |
+| `HTA12_1` (15 series) | 8 fluorescence images with one marker each | component investigated, Channel, Staining Technique; only Ki-67 also has an antibody (`NCIt:C118803 Anti-KI-67 Antibody`) |
+
+#### Part A: a staining step per channel
+
+**What happens now**: `collect_whole_slide_specimen` keeps the Specimen Module of the first converted instance of a series. In `HTA7_940` each instance is one channel, and its Specimen Preparation Sequence has only the staining step of **its own** channel (3 steps: 2 shared ones and 1 staining). So the output has **1 Staining instead of 36**, for a secondary antibody. There is no warning, because all instances have the same slide and specimen identifiers.
+
+**Rule**
+
+- For each specimen, collect the preparation steps over all converted instances of the series. A step of a later instance is added when no step that was kept has the same content items. A step that occurs twice in one instance stays as it is today.
+- Match the specimens by Specimen Identifier. Without an identifier, match by position, only when the number of specimens is the same.
+- An instance with another slide still gives the warning of step 4, and its steps are not added.
+- The Staining steps of one specimen all get the same input and predecessors, as today. The cycle is not used to link them.
+
+**What to expect**: 36 Stainings for `HTA7_940`. Every other patient of step 6 must have the same output as before; report the ones that do not.
+
+#### Part B: the Antibody class
+
+**Schema** (`SDPI_dataset_2027_2_v01.ttl`):
+
+| Class | Properties |
+|---|---|
+| Antibody | **sdpi:hasTarget 1:1** (Protein, Gene or Variant Descriptor), sphn:hasTypeCode 0:1, sphn:hasProductCode 0:1, sdpi:hasVendorName 0:1, sphn:hasIdentifier 0:1, sphn:hasOrganism 0:1, sdpi:hasReactiveOrganism 0:n, sdpi:hasClonalityCode 0:1 (49616005 or 35310003), sdpi:hasClone 0:1 |
+| Probe | **sdpi:hasTarget 1:n** (Gene or Variant Descriptor), sphn:hasType 0:1, sphn:hasProductCode 0:1, sdpi:hasVendorName 0:1, sphn:hasIdentifier 0:1 |
+| Marker Panel | sphn:hasIdentifier 0:1, sdpi:hasLotNumber 0:1, sdpi:hasAntibody 0:n, sphn:hasCode 0:n |
+| sphn:Protein, sphn:Gene | sphn:hasCode **1:1**; Protein: hasOrganism 0:1; Gene: hasOrganism 0:1, hasProtein 0:n, hasTranscript 0:n |
+
+**The main problem is the target.** It is required and needs a code, e.g. UniProtKB, but no file has one. The files name the marker with LOINC, SNOMED CT, NCIt, UMLS or FMA codes, or as text. So a **marker table** is needed: the code in the file → the UniProtKB accession.
+
+- The marker database v0.1 (see [Staining-and-Markers.md](Staining-and-Markers.md#version-01-draft-2026-12-19)) has the accession for 15 of the markers in these files: BCL2, BCL6, CD3, CD10, CD20, CD45, CD68, CDX2, desmin, IRF4/MUM1, Ki-67, p53, PD-L1, smooth muscle actin and vimentin.
+- 13 are not in it, but have one protein: CD4, CD8a, CD11b, CD31, CD79a, CD163, E-cadherin, FOXP3, granzyme B, lamin B1, PCNA, PD-1 and PD-L2. Take the reviewed human entry of UniProtKB and give the list to the user to check. Do not fill them in from memory.
+- Pan-cytokeratin (AE1/AE3), collagen type IV and histone H3 are not one protein: they get no Antibody.
+- Look up the code first. Lamin B1 needs the text as well: its code is the general `NCIt:C17307 Lamin`, only the text says "Lamin B1" (and the Optical Path Description says "Lamin-A/B/C"). Include it in the list for the user.
+
+**Rules**
+
+- **When an Antibody is created**: the staining step names an antibody product or an immunostain in Using substance, and its marker is in the table. Otherwise the Staining is written without an Antibody, with a warning once per series that names the marker.
+- **Do not guess an antibody**: 7 images of `HTA12_1` give a marker and "Fluorescent staining", but no antibody. They get no Antibody.
+- **An RRID is not proof of an antibody**: Hoechst 33342 has `RRID:AB_10626776`. The marker (here DNA) decides.
+- **Secondary antibodies** give no Antibody: their "component" is rat, rabbit or mouse protein. In channels 5 to 7 the Optical Path Description names the real marker (CD3, Na/K ATPase, CD45RO), but the staining step does not name the primary antibody. Do not combine the two; log it.
+- **Antibody fields**: *has clone* from Clone, *has vendor name* from Manufacturer Name, *has identifier* (the catalog number) from Brand Name, *has product code* from the RRID. Type code, clonality, organism and reactive organism stay empty: the files do not give them as a code.
+- **One Antibody per product and patient**: equal ones are written once.
+- **Staining code**: an "Immune stain" code of the marker table (LOINC, or `99PMP:315003`) → 13269000 \|Immunocytochemical stain\|. A Staining Technique code is used when it is allowed for the Staining (406858009 \|Fluorescent staining\| is under 127790008). An EBER probe gives no code: there is no SNOMED CT procedure for CISH, and the file does not say which technique was used.
+- **Probe *has type*** (when Probe is built later) is left out: the value set is not in the official SPHN schema (see the known schema issue in [The SDPI classes](#the-sdpi-classes)), and no file gives the type.
+- **Not stored**: the fluorophore, the channel, the cycle and the dilution. SDPI has no property for them (see [Fluorophore and chromogen](Staining-and-Markers.md#fluorophore-and-chromogen)). Log them (debug level).
+
+**Decisions** (the user agreed with all five on 2026-12-23)
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Where does the marker table live? | A fixed table in the code, as for the stain substances. The marker database is a draft outside the repository and pathologists have not reviewed it |
+| 2 | Is the RRID the *product code*? | Yes, as a Code with the coding system `RRID`. The catalog number is the *identifier*, as in the design |
+| 3 | How is the target of the EBER probe coded? | Not yet: it is a viral RNA, HGNC has only human genes, and the marker database has no code. No Probe until there is a code; the Staining is written with a warning. A code from NCBI Gene is possible, but was not looked up |
+| 4 | Is the Marker Panel built now? | No. No file names a panel, an identifier or a lot number. The 36 channels of `HTA7_940` are separate staining steps, each with its own reagent |
+| 5 | Is the Probe class built now? | No. It waits for a code for question 3; without it no file fills the class |
+
+**What to build**
+
+- `sphn_concepts/sphn_protein.py` and `sdpi_concepts/sdpi_antibody.py`. The target is a Protein only: Gene and Variant Descriptor are not needed, because no file has a mutation-specific antibody.
+- *has antibody* (0:n) on `SDPIStaining`, also in `__eq__` and in the JSON.
+- `SPHNCode` accepts only a fixed list of coding systems: add `UniProtKB` and `RRID` as a Code. How the SPHN Connector wants a UniProtKB code is not checked.
+- The new content items in `parse_specimen_step`, and the marker table in `data_converter.py`.
+
+**Tests**
+
+- Part A, synthetic: one staining step per instance gives one Staining each; the same steps in every instance give no duplicates; two specimens; another slide in a later instance.
+- Part B, synthetic: a LOINC immunostain, an RRID with clone and vendor, a marker that is not in the table, a secondary antibody, Hoechst with an RRID, a marker without an antibody, an EBER probe (no Probe, a warning), the same antibody on two slides.
+- Real data: `HTA7_940`, `HTMCP-01-16-00266` and `HTA12_1`. Expected with the rules above: 19 stainings with an Antibody in `HTA7_940` (21 without pan-cytokeratin and collagen), 9 in `HTMCP-01-16-00266` and 1 in `HTA12_1`.
+- Regression: the WG-26 list and the H&E slides must not change.
+
+**Docs**: "Current state" in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), the DICOM chapter of [Staining-and-Markers.md](Staining-and-Markers.md#dicom), [CLAUDE.md](../CLAUDE.md) (the list of classes that are not implemented), [README.md](../README.md) and [tests/README.md](../tests/README.md).
+
 ## Test data
 
 ### Test data on Orthanc
@@ -506,7 +587,7 @@ Points to watch:
 
 ## Later, not in this brief
 
-**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the next candidates; ask the user.
+**Probe and Marker Panel**: not built in [step 10](#10-antibody-probe-and-marker-panel). Probe waits for a code for the EBER target, Marker Panel for a file that names a panel.
 
 **Molecular Test, Molecular Test Result and Variant Finding** describe results. No source for them was found in the whole-slide images; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
 
