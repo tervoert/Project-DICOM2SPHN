@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date) step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23.
 
 ## Goal
 
@@ -373,7 +373,7 @@ Done:
 - Real data, setting on (104 patients: the 97 radiology patients of `scripts/patient_ids_subset.txt` and 7 IDC patients; outputs in the git-ignored `output/step9/`): 13 patients have a protocol. Each gets one ClinicalTrialStudy, and that is the only difference to step 6. The values:
   - Radiology (ACRIN/I-SPY collections): `6657` "MRI EVALUATION OF STAGE III BREAST PATIENTS" (ISPY1, 2 patients), `6698` "BREAST DWI-MRI BIOMARKERS FOR RESPONSE TO NEOADJUVANT TREATMENT" (2 patients), `6668` (2 ACRIN-NSCLC-FDG-PET patients). Up to 5 Imaging Procedures per trial.
   - `6668` comes with two names, "POSITRON EMISSION TOMOGRAPHY PRE-AND POST-TREATMENT" and "Positron_Emission_Tomography_Pre-_and_Post-treatment_Assessment_". For `ACRIN-NSCLC-FDG-PET-131` both are in the patient's studies: the first is kept, with the warning.
-  - Whole-slide (IDC): `HTAN-HMS` and `HTAN-WUSTL` without a name, `TCGA-LUAD`, `CGCI-HTMCP-DLBCL`, `CMB-AML`, `CMB-MML` and `BoneMarrowWSI-PediatricLeukemia` (ID and name the same). Their other Protocol IDs are DOIs of the IDC collections (issuer `DOI`), logged at debug level. No NCT number was found.
+  - Whole-slide (IDC): `HTAN-HMS` and `HTAN-WUSTL` without a name, `TCGA-LUAD`, `CGCI-HTMCP-DLBCL`, `CMB-AML` and `CMB-MML` with a longer name (e.g. "TCGA Lung adenocarcinoma"), and `BoneMarrowWSI-PediatricLeukemia` with the same text as ID and name. Their other Protocol IDs are DOIs of the IDC collections (issuer `DOI`), logged at debug level. No NCT number was found.
   - No value looks like a placeholder. The values name collections of TCIA and IDC, not trials of a hospital.
   - No study with two protocols was found.
 - Setting off: the 13 patients are identical to step 6, and their logs have no trial lines.
