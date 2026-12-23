@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date) and step 8 (preparation steps without a Value Type) on 2026-12-23.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date) and step 8 (preparation steps without a Value Type) on 2026-12-23. Step 9 (clinical trial study, for all image types) is not done yet.
 
 ## Goal
 
@@ -363,6 +363,48 @@ Found on 2026-12-23 when step 7 was checked. The error is in the code of step 4,
 - Synthetic: the steps of a normal slide without any Value Type give the same concepts as with it; one item without a Value Type; no Specimen Identifier with one and with two different identifiers in the steps; a step without a readable value (a warning).
 - Real data: `HDP202505` with and without the fallback date of step 7.
 - **How many other series have this is not known**: a count over the server was stopped because Orthanc was too slow. Of the 28 series with steps that were read (first content item of one instance), none had it. Run the WG-26 list again with the new warnings and count them. Outputs without these warnings must be the same as in step 6.
+
+### 9. Clinical trial study
+
+Not done yet. Asked by the user on 2026-12-23. This step is about **all image types** (CT, MR, PET, X-ray and whole-slide), not only whole-slide images, and does not need the SDPI schema.
+
+**The SPHN concept**: `sphn:ClinicalTrialStudy` ("describes a study, research or clinical trial") in the official SPHN 2027.1 schema has only these properties. All three can come from DICOM:
+
+| SPHN property | Cardinality | DICOM source |
+|---|---|---|
+| *has identifier* | 0:1 | Clinical Trial Protocol ID (0012,0020) |
+| *has name* | 0:1 | Clinical Trial Protocol Name (0012,0021), type 2, so it can be empty |
+| *has imaging procedure* | 0:n, SPHN ImagingProcedure | the Imaging Procedures of the DICOM studies that name this protocol |
+
+- No other concept points to it, and it has no *has subject pseudo identifier* or *has source system*. It is linked to the patient only through the Imaging Procedure.
+- The attributes are in the Clinical Trial Subject Module (DICOM PS3.3 C.7.1.3), which is on patient level in the information model but is written in every instance.
+
+**Proposed rules**
+
+- **When**: create the concept when the Protocol ID or the Protocol Name has a value. White space only counts as empty. With neither: no concept, no warning.
+- **Research collections count too**: the SPHN definition includes "study, research", so e.g. `HTAN-HMS` in the IDC files is accepted. Do not try to tell a trial from a collection.
+- **One identifier**: the main Protocol ID. DICOM can list more in the Other Clinical Trial Protocol IDs Sequence (0012,0023), e.g. an NCT number with the issuer (0012,0022) `ClinicalTrials.gov`, but SPHN allows only one. Log the others and the issuer (debug level); do not store them.
+- **One concept per protocol and patient**: DICOM studies with the same Protocol ID share one ClinicalTrialStudy that lists all their Imaging Procedures. Without a Protocol ID the name is the key. When the same Protocol ID comes with different names, keep the first name that is not empty, with a warning.
+- **Different protocols in one DICOM study** (between its series or instances): one concept per protocol, each linked to the Imaging Procedure, with a warning.
+- **Only stored Imaging Procedures**: with `add_only_unique_sphn_imaging_procedures = true` a duplicate Imaging Procedure is not stored. Link the stored one, not the duplicate. A study without an Imaging Procedure in the output gives no link, and a trial without any link is not written.
+- **Not stored**, because the concept has no property for it: sponsor (0012,0010), site (0012,0030 and 0031), subject ID in the trial (0012,0040), time point (0012,0050) and the consent for trial use (0012,0083). Do not write the trial subject ID to the log: it identifies the person in the trial.
+
+**Configuration**: an optional setting, **off by default**, so the output of existing patients does not change. The DICOM de-identification profile (PS3.15 Table E.1-1) replaces the Protocol ID, possibly with a dummy value, so the value can be sensitive or without meaning. Proposed name, to confirm with the user: `add_clinical_trial_study = false` in `[data_processing]`.
+
+**What to build**
+
+- `sphn_concepts/sphn_clinical_trial_study.py`: `SPHNClinicalTrialStudy`, as the other concept classes. Check the cardinalities against the TTL.
+- A reader for the attributes, called for each DICOM study, and a list in `data_store.py` that is cleared per patient. Nothing in the code reads these attributes yet.
+- Write it at patient level in the JSON, after the Imaging Procedures, so that the references exist.
+
+**Tests**
+
+- Synthetic: ID and name, only one of the two, neither, white space, other protocol IDs, two studies with the same protocol, two protocols in one study, the same ID with different names, a duplicate Imaging Procedure with the unique setting on, and the setting off.
+- Real data: `HTA7_940` (the header that was read has Protocol ID `HTAN-HMS`, sponsor `NCI`, an empty Protocol Name) and one or more CT, MR or PET patients. **Which other patients on Orthanc have these attributes is not known**: count them in the run and report the values to the user, because some may be placeholders.
+- The regression comparison with the setting off must show no difference.
+- Whether the SPHN Connector accepts the concept is not checked.
+
+**Docs**: a short design note `docs/Clinical-Trial-Study.md` with the table and the rules, the setting in [README.md](../README.md) and `config-example.toml`, the new test file in [tests/README.md](../tests/README.md), and the doc in the table of [CLAUDE.md](../CLAUDE.md).
 
 ## Test data
 
