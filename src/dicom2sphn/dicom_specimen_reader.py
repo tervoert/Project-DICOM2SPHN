@@ -13,7 +13,9 @@ dicom_specimen_reader.py:
     The samples are created only when a collection step has a DateTime of processing: sphn:hasCollectionDateTime is
         required (1:1). Without it the slide and the stainings are created, without samples and sample retrieval
         (a warning per series).
-    The specimen preparation steps are DICOM TID 8001 "Specimen Preparation" content items (PS3.16).
+    The specimen preparation steps are DICOM TID 8001 "Specimen Preparation" content items (PS3.16). Content items without
+        a Value Type and a description item without a Specimen Identifier are handled with a warning (parse_specimen_step,
+        create_specimen_description_concepts).
 """
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
@@ -115,6 +117,10 @@ class SpecimenStep:
     collection_method: tuple[str, str, str|None]|None = None
     # Every concept name and code value of the step (for the liquid-based technique, which Hologic writes as a name)
     code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
+    # The content items whose value was read without a Value Type (0040,A040), and the number of values read (code,
+    # text or DateTime): a step without any value is reported (create_specimen_description_concepts)
+    number_of_items_without_value_type: int = 0
+    number_of_values: int = 0
 
     def is_collection_step(self) -> bool:
         """A step with the Processing type Specimen collection, or with a collection method (also without a Processing type)"""
@@ -173,12 +179,15 @@ def _get_text(value) -> str|None:
 
 
 #
-# Edwin 2026-12-22
+# Edwin 2026-12-23
 #
 def parse_specimen_step(step_item: Dataset) -> SpecimenStep:
     """
     Returns the SpecimenStep of an item of the Specimen Preparation Sequence (0040,0610), from its Specimen Preparation
         Step Content Item Sequence (0040,0612). Unknown content items are ignored.
+    A content item without a Value Type (0040,A040), as in some Huron files, gives the value that is present: the Concept
+        Code Sequence as a code, else the Text Value as a text (counted in number_of_items_without_value_type).
+        A Value Type that is present keeps its meaning.
     """
     assert isinstance(step_item, Dataset)
 
@@ -190,8 +199,17 @@ def parse_specimen_step(step_item: Dataset) -> SpecimenStep:
             continue
         name_key = (name[0], name[1])
         value_type = str(content_item.get("ValueType", "") or "").strip().upper()
+        if value_type == "":
+            if _get_first_code(content_item.get("ConceptCodeSequence", None)) is not None:
+                value_type = "CODE"
+            elif _get_text(content_item.get("TextValue", None)) is not None:
+                value_type = "TEXT"
+            if value_type != "":
+                step.number_of_items_without_value_type += 1
         code = _get_first_code(content_item.get("ConceptCodeSequence", None)) if value_type == "CODE" else None
         text = _get_text(content_item.get("TextValue", None)) if value_type == "TEXT" else None
+        if code is not None or text is not None or _get_text(content_item.get("DateTime", None)) is not None:
+            step.number_of_values += 1
         step.code_list.append(name)
         if code is not None:
             step.code_list.append(code)
@@ -485,11 +503,35 @@ def create_specimen_description_concepts(description_item: Dataset, dicom_timezo
     source_system = data_store.sphn_source_system
 
     section_identifier = _get_text(description_item.get("SpecimenIdentifier", None))
-    section_node: SpecimenNode = (section_identifier, 0)
-    section_name = _get_node_name(section_node)
 
     # The steps, by specimen (a step without a Specimen Identifier is a step of the specimen on the slide)
     steps = [parse_specimen_step(step_item) for step_item in description_item.get("SpecimenPreparationSequence", None) or []]
+
+    # Without a Specimen Identifier in the description item: the one identifier that all steps name (else no guess)
+    if section_identifier is None:
+        step_identifiers = sorted({step.specimen_identifier for step in steps if step.specimen_identifier is not None})
+        if len(step_identifiers) == 1:
+            section_identifier = step_identifiers[0]
+            log_whole_slide_warning_once(f"Whole-slide specimen without a Specimen Identifier (0040,0551): all its preparation steps"
+                                         f" name '{section_identifier}', which is used for the specimen on the slide", context, indent)
+        elif len(step_identifiers) > 1:
+            log_whole_slide_warning_once("Whole-slide specimen without a Specimen Identifier (0040,0551): its preparation steps name"
+                                         f" different specimens {step_identifiers}; the specimen on the slide is not identified",
+                                         context, indent)
+
+    section_node: SpecimenNode = (section_identifier, 0)
+    section_name = _get_node_name(section_node)
+
+    # Content items without a Value Type, and steps from which no value could be read
+    if any(step.number_of_items_without_value_type > 0 for step in steps):
+        log_whole_slide_warning_once(f"Whole-slide specimen {section_name} has preparation step content items without a Value Type"
+                                     " (0040,A040): the value that is present is used (Concept Code Sequence, else Text Value)",
+                                     context, indent)
+    for number, step in enumerate(steps, start=1):
+        if step.number_of_values == 0:
+            log_whole_slide_warning_once(f"Whole-slide specimen {section_name}: no value could be read from preparation step {number};"
+                                         " the step is ignored", context, indent)
+
     for step in steps:
         if step.specimen_identifier is None:
             step.specimen_identifier = section_identifier

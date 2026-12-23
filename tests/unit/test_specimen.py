@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
+from pydicom import Dataset
+from pydicom.sequence import Sequence
 from pydicom.sr import _cid_dict
 from pydicom.sr._concepts_dict import concepts
 from synthetic import (
@@ -833,3 +835,114 @@ def test_fallback_gives_the_cytology_sample(sdpi_snomed_context):
     assert sample.has_collection_datetime == FALLBACK_DATETIME
     [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
     assert code_of(staining.has_code) == ("SNOMED", "104215003")
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 8: preparation steps without a Value Type
+# -----------------------------------------------------------------------------------------------------------------
+
+
+def without_value_types(description, only_first: bool = False):
+    """Removes the Value Type of every content item of the preparation steps (or of the first one only), as in a Huron file"""
+    for step_item in description.SpecimenPreparationSequence:
+        for content_item in step_item.SpecimenPreparationStepContentItemSequence:
+            del content_item.ValueType
+            if only_first:
+                return description
+    return description
+
+
+def concept_summary(store) -> tuple:
+    """The samples and steps of the store, without the generated ids"""
+    samples = sorted((type(sample).__name__, tuple(sample.has_identifier_list or []), sample.has_fixation_type,
+                      str(material_types(sample))) for sample in store.sphn_sample_list)
+    steps = sorted((type(step).__name__, str(code_of(step.has_code)), str(step.has_start_datetime),
+                    tuple(sample.has_identifier_list[0] for sample in step.has_input_list or []),
+                    tuple(sample.has_identifier_list[0] for sample in step.has_output_list or []))
+                   for step in store.sphn_sample_processing_list)
+    return samples, steps
+
+
+def test_parse_step_without_value_type():
+    step = parse_specimen_step(without_value_types(specimen_description(
+        "S1", specimen_step("S1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "406951002", "silver stain")),
+                            processing_datetime="20260301101500"))).SpecimenPreparationSequence[0])
+    assert step.specimen_identifier == "S1"
+    assert step.processing_type == ("SNOMED", "127790008")
+    assert step.substance_code_list[0][:2] == ("SNOMED", "406951002")
+    assert step.processing_datetime == "20260301101500"
+    # Specimen Identifier, Processing type and Using substance: the DateTime item keeps its Value Type in the count
+    assert step.number_of_items_without_value_type == 3
+    assert step.number_of_values == 4
+
+
+def test_present_value_type_keeps_its_meaning():
+    # A TEXT item with a code: the code is not read
+    item = text_content_item(SAMPLING_METHOD_NAME, "Dissection")
+    item.ConceptCodeSequence = code_content_item(SAMPLING_METHOD_NAME, ("SCT", "122459003", "Dissection")).ConceptCodeSequence
+    step = parse_specimen_step(specimen_step("S1", None, item))
+    assert step.sampling_method is None
+    assert step.number_of_items_without_value_type == 0
+
+
+def sdpi_snomed_context_of(make_context, sphn_sdpi_schema, snomed_terminology) -> Context:
+    """One more Context as sdpi_snomed_context (a test that compares two runs needs two)"""
+    context = make_context(snomed=snomed_terminology)
+    context.sphn_schema = sphn_sdpi_schema
+    context.data_store.sphn_schema = sphn_sdpi_schema
+    return context
+
+
+def dataset_step(*items) -> Dataset:
+    """A preparation step with only the given content items (no Specimen Identifier)"""
+    step = Dataset()
+    step.SpecimenPreparationStepContentItemSequence = Sequence(list(items))
+    return step
+
+
+@pytest.mark.parametrize("only_first", [False, True])
+def test_slide_without_value_types_gives_the_same_concepts(make_context, sphn_sdpi_schema, snomed_terminology, caplog, only_first):
+    with_types = sdpi_snomed_context_of(make_context, sphn_sdpi_schema, snomed_terminology)
+    read_series(with_types, [whole_slide_instance("1", **slide_attributes(he_slide_specimen(block_in_cassette=True)))])
+    without_types = sdpi_snomed_context_of(make_context, sphn_sdpi_schema, snomed_terminology)
+    with caplog.at_level(logging.WARNING):
+        read_series(without_types, [whole_slide_instance(uid, **slide_attributes(
+            without_value_types(he_slide_specimen(block_in_cassette=True), only_first=only_first))) for uid in ("1", "2")])
+    assert concept_summary(without_types.data_store) == concept_summary(with_types.data_store)
+    assert caplog.text.count("content items without a Value Type (0040,A040)") == 1
+    assert "no value could be read" not in caplog.text
+
+
+def test_specimen_identifier_from_the_steps(sdpi_snomed_context, caplog):
+    store = sdpi_snomed_context.data_store
+    description = collected(specimen_step("C1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "406951002", "silver stain"))))
+    del description.SpecimenIdentifier
+    with caplog.at_level(logging.WARNING):
+        sample = slide_sample(sdpi_snomed_context, description)
+    assert "all its preparation steps name 'C1', which is used for the specimen on the slide" in caplog.text
+    assert sample.has_identifier_list == ["C1"]
+    [retrieval] = retrievals(store)
+    [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
+    assert retrieval.has_output_list == [sample]
+    assert staining.has_input_list == [sample] and staining.has_predecessor_list == [retrieval]
+
+
+def test_specimen_identifier_is_not_guessed_from_different_identifiers(sdpi_snomed_context, caplog):
+    description = he_slide_specimen()
+    del description.SpecimenIdentifier
+    with caplog.at_level(logging.WARNING):
+        read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(description))])
+    assert "its preparation steps name different specimens ['S1-A', 'S1-A-1', 'S1-A-1-1']" in caplog.text
+    assert all(sample.has_identifier_list != ["S1-A-1-1"] for sample in sdpi_snomed_context.data_store.sphn_sample_list)
+
+
+def test_step_without_a_readable_value_gives_a_warning(sdpi_snomed_context, caplog):
+    # A content item with only a concept name, and an empty step
+    empty_item = text_content_item(PARENT_SPECIMEN_IDENTIFIER_NAME, "S1")
+    del empty_item.TextValue
+    description = collected(dataset_step(empty_item), dataset_step())
+    with caplog.at_level(logging.WARNING):
+        slide_sample(sdpi_snomed_context, description)
+    assert "no value could be read from preparation step 2; the step is ignored" in caplog.text
+    assert "no value could be read from preparation step 3; the step is ignored" in caplog.text
+    assert "preparation step 1" not in caplog.text

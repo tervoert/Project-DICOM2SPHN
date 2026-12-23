@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data) and step 7 (optional fallback collection date) on 2026-12-23. Step 8 (preparation steps without a Value Type) is not done yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date) and step 8 (preparation steps without a Value Type) on 2026-12-23.
 
 ## Goal
 
@@ -282,7 +282,7 @@ Done:
 - Run on Orthanc with the setting on in a temporary configuration (outputs and logs in the git-ignored `output/step7/`): 14 patients, all exported, no error.
   - `TCGA-38-4628`: 5 Tissue Sections, 3 Tissue Blocks (cassette), 5 parent samples, 2 retrievals (Removal 118292001), 11 sampling steps and 5 Stainings, all linked.
   - Huron (`1473695`, `2581674`, `8528631`): Tissue Sections with the fixation type and a parent sample "Tissue specimen". No Tissue Block: the files name no cassette. **The files give every step, also the collection step, the Specimen Identifier of the slide**, so the retrieval has the section as output, and the sampling step from the parent has no predecessor. The code follows the file.
-  - Huron `HDP202505`: two Tissue Sections without fixation type, parent, steps or Staining. One slide has no steps in the file; the steps of the other, which name a cassette, are lost (see [step 8](#8-preparation-steps-without-a-value-type)).
+  - Huron `HDP202505`: two Tissue Sections without fixation type, parent, steps or Staining. One slide has no steps in the file; the steps of the other, which name a cassette, were lost; step 8 fixed this (see [step 8](#8-preparation-steps-without-a-value-type-done-2026-12-23)).
   - `HOL202501` to `HOL202504`: rule 1, an SPHN Sample with 430346005 \|Liquid based cytologic material\|.
   - `A1D0C6E83F027327D8461063F4AC58A6`: rule 2, the smear (258433009) and its parent aspirate (119295008) with the same identifier, the retrieval (Aspiration) and the sampling step.
   - `MSB-07473`, `MSB-05702`: rule 4, an SPHN Sample without material type, and the Wright-Giemsa Staining with this sample as input.
@@ -328,9 +328,22 @@ Why: *has collection datetime* is required for every Sample, and Tissue Block an
 - a date around 1800 means "unknown". The schema marks the property as subject to de-identification, so a date shift can change the exact day. How the SPHN Connector handles this date is not checked.
 - the pathology system (LIS) is the better source: the same sample may also come from there, with its real date.
 
-### 8. Preparation steps without a Value Type
+### 8. Preparation steps without a Value Type (done 2026-12-23)
 
-Not done yet. Found on 2026-12-23 when step 7 was checked. The error is in the code of step 4, not in the fallback date.
+Done:
+
+- `dicom_specimen_reader.py`: `parse_specimen_step` uses the value that is present when the Value Type is missing (Concept Code Sequence, else Text Value) and counts the values it read. `create_specimen_description_concepts` takes the Specimen Identifier from the steps when they all name the same one, and gives a warning, once per series, for each of the three cases of the rules below.
+- Tests in `tests/unit/test_specimen.py`: an H&E chain without any Value Type, and with one item without it, gives the same concepts as with them; a present Value Type keeps its meaning; the Specimen Identifier from one identifier and not from three; a step with only a concept name and an empty step.
+- `HDP202505` on Orthanc (outputs and logs in the git-ignored `output/step8/`):
+  - Without the fallback date: the H&E Staining (104210008) is new, without input (no collection date). The two new warnings are logged.
+  - With the fallback date: one Tissue Section `HDP25-005-E5` (the same sample for both slides of the patient), its parent `HDP202505` (119376003 \|Tissue specimen\|), a retrieval (Removal 118292001), a sampling step (433465004) and the Staining with the retrieval and the sampling step as predecessors. **No Tissue Block**, as expected: the cassette is a container of `HDP25-005-E5` itself. As in the other Huron files, the collection step names the slide's specimen, so the retrieval has the section as output. Formaldehyde has no SPHN fixation type (a warning).
+- WG-26 list again (140 patients, 3 jobs, 23 min, without the fallback date): 136 exported, no error, the same 4 without export as in step 6. **135 patients are identical to step 6**; only `HDP202505` differs (the new Staining). The new warnings:
+  - No Value Type, and the Specimen Identifier from the steps: only `HDP202505`.
+  - A step without a readable value: `SYI202501` to `SYI202503` (SYI Soranus-05). Their Specimen Preparation Sequence holds a code item SCT 10200004 \|Liver\| instead of a step with content items. Nothing is lost.
+
+The plan was:
+
+Found on 2026-12-23 when step 7 was checked. The error is in the code of step 4, not in the fallback date.
 
 **What happens**: the base level of one slide of `HDP202505` (Huron TissueScope LE3.0, series ending in `1745273963.31`) has 7 preparation steps, among them a collection (Removal 118292001), a tissue cassette, formaldehyde, paraffin and an H&E staining. The output has only a Tissue Section without identifier: no retrieval, no sampling step, no Staining, and no warning. Two causes:
 
@@ -396,7 +409,7 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 
 - Container Identifier is nearly always present; the Container Type Code in 48 % (`Microscope slide`, as SCT 433466003 and as the retired SRT codes A-0101B and G-8439). The Barcode Value is in 32 %.
 - Every instance but 3 has exactly one Specimen Description item, but **only 121 of the 269 series (`VOLUME` images) have preparation steps**; the others give only a Specimen Identifier, often the same as the Container Identifier, or a placeholder (`?`, `Unknown`, `xyz`).
-- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step, also in the one with the cassette, and names the parent `HDP202505`, so it gives probably no Tissue Block (see [step 8](#8-preparation-steps-without-a-value-type)). Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (see [Decisions already made](#decisions-already-made)); do not guess it from the sampling method or the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
+- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step, also in the one with the cassette, and names the parent `HDP202505`, so it gives no Tissue Block (checked in [step 8](#8-preparation-steps-without-a-value-type-done-2026-12-23)). Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (see [Decisions already made](#decisions-already-made)); do not guess it from the sampling method or the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
 - **Limits of this test data for block and section**: the WG-26 data can test the full block and section mapping on only these 4 series, so use TCGA slides from IDC as well (see [Other IDC collections](#other-idc-collections)) and cover the other cases with synthetic datasets. For real block and section data (block and section identifiers, thickness, level, number of sections) the laboratory information system (LIS) is the better source; DICOM2SPHN does not read a LIS.
 - Typical content of the steps: processing type (specimen processing, staining, sampling), collection (excision, biopsy), sampling method (dissection), fixative (neutral buffered formalin, formalin, formaldehyde), embedding medium (paraffin wax), and the stains (**hematoxylin and eosin** in most, also spirit-soluble eosin and silver stain), with parent specimen identifiers and types.
 - **The same concept comes with SCT codes, retired SRT codes and DCM codes** (e.g. "Using substance" as SCT 424361007 and SRT G-C350; "Fixative" as SCT 430864009 and SRT F-6221B, also with the meaning "Tissue Fixative"), and with errors: `DCM:111797` instead of 111707, `SRT:F6221B` without the hyphen, `SRT:111726` with a DCM code value, a concept name meaning ending in `")`, and the code meaning as the value (`Fixative`, `Tissue stain`). Match on code values through the existing SRT → SCT mapping, never on the meaning, and log what is not recognized.
@@ -436,7 +449,7 @@ Points to watch:
 
 ## Later, not in this brief
 
-**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the first candidates after step 8; ask the user.
+**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the next candidates; ask the user.
 
 **Molecular Test, Molecular Test Result and Variant Finding** describe results. No source for them was found in the whole-slide images; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
 
