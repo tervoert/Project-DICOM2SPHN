@@ -41,6 +41,10 @@ from dicom2sphn.dicom_specimen_reader import (
     parse_specimen_step,
     set_whole_slide_specimen_metadata,
 )
+from dicom2sphn.import_config_settings import (
+    ImportConfigSettingsError,
+    get_fallback_sample_collection_datetime_from_dicom_options_settings,
+)
 from dicom2sphn.sdpi_concepts.sdpi_histology_slide import SDPIHistologySlide
 from dicom2sphn.sdpi_concepts.sdpi_staining import SDPIStaining
 from dicom2sphn.sdpi_concepts.sdpi_tissue_block import SDPITissueBlock
@@ -724,3 +728,108 @@ def test_parent_with_the_same_identifier_and_content_is_not_merged(sdpi_snomed_c
     assert len(store.sphn_sample_list) == 2
     assert store.sphn_sample_list[0] == store.sphn_sample_list[1]
     assert store.sphn_sample_list[0] is not store.sphn_sample_list[1]
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 7: optional fallback collection date
+# -----------------------------------------------------------------------------------------------------------------
+
+
+FALLBACK_DATETIME = datetime(1800, 1, 1, 12, 0, tzinfo=UTC)
+FALLBACK_SETTINGS = {"fallback_sample_collection_date": "1800-01-01", "fallback_sample_collection_time": "12:00:00"}
+
+
+def test_fallback_setting_without_keys_is_off(context):
+    assert get_fallback_sample_collection_datetime_from_dicom_options_settings({"dicom_options": {}}, context) is None
+
+
+def test_fallback_setting_with_both_keys_is_in_utc(context):
+    result = get_fallback_sample_collection_datetime_from_dicom_options_settings({"dicom_options": FALLBACK_SETTINGS}, context)
+    assert result == FALLBACK_DATETIME
+    assert result.isoformat() == "1800-01-01T12:00:00+00:00"
+
+
+@pytest.mark.parametrize("dicom_options", [
+    {"fallback_sample_collection_date": "1800-01-01"},
+    {"fallback_sample_collection_time": "12:00:00"},
+    {**FALLBACK_SETTINGS, "fallback_sample_collection_date": "01.01.1800"},
+    {**FALLBACK_SETTINGS, "fallback_sample_collection_time": "12:00"},
+    {**FALLBACK_SETTINGS, "fallback_sample_collection_date": 1800},
+])
+def test_fallback_setting_with_one_key_or_a_wrong_format_stops(context, dicom_options):
+    with pytest.raises(ImportConfigSettingsError):
+        get_fallback_sample_collection_datetime_from_dicom_options_settings({"dicom_options": dicom_options}, context)
+
+
+def test_fallback_is_not_used_with_a_real_date(sdpi_snomed_context, caplog):
+    store = sdpi_snomed_context.data_store
+    store.fallback_sample_collection_datetime = FALLBACK_DATETIME
+    with caplog.at_level(logging.WARNING):
+        read_series(sdpi_snomed_context, [whole_slide_instance("1", **slide_attributes(he_slide_specimen()))])
+    assert len(store.sphn_sample_list) == 3
+    assert all(sample.has_collection_datetime == COLLECTION_DATETIME for sample in store.sphn_sample_list)
+    assert "fallback sample collection DateTime" not in caplog.text
+
+
+def test_fallback_gives_the_chain_without_a_date(sdpi_snomed_context, caplog):
+    # The full chain as in the TCGA and Huron files: a part, a block in a cassette and the section, without a collection date
+    store = sdpi_snomed_context.data_store
+    store.fallback_sample_collection_datetime = FALLBACK_DATETIME
+    with caplog.at_level(logging.WARNING):
+        series = read_series(sdpi_snomed_context, [whole_slide_instance(uid, **slide_attributes(
+            he_slide_specimen(collection_datetime=None, block_in_cassette=True))) for uid in ("1", "2")])
+    assert caplog.text.count("the samples get the fallback sample collection DateTime '1800-01-01T12:00:00+00:00'") == 1
+    assert "are not created" not in caplog.text
+
+    [section] = series.has_slide.has_sample_list
+    assert isinstance(section, SDPITissueSection)
+    samples = {sample.has_identifier_list[0]: sample for sample in store.sphn_sample_list}
+    assert set(samples) == {"S1-A", "S1-A-1", "S1-A-1-1"}
+    assert isinstance(samples["S1-A-1"], SDPITissueBlock)
+    assert all(sample.has_collection_datetime == FALLBACK_DATETIME for sample in samples.values())
+
+    # The steps never get the fallback as start: the retrieval and the samplings have no start, the staining its own
+    [retrieval] = retrievals(store)
+    assert retrieval.has_start_datetime is None
+    assert retrieval.has_output_list[0] is samples["S1-A"]
+    samplings = [step for step in store.sphn_sample_processing_list if type(step) is SPHNSampleProcessing and step.has_input_list is not None]
+    assert len(samplings) == 2 and all(step.has_start_datetime is None for step in samplings)
+    [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
+    assert staining.has_input_list[0] is section
+    assert staining.has_start_datetime == datetime(2026, 3, 3, 8, 0, tzinfo=UTC)
+
+    # The retrieval without a start is written without sphn:hasStartDateTime
+    content = {}
+    retrieval.get_json_dict(content)
+    [written] = [item for item in content["sphn:SampleProcessing"] if item["id"] == retrieval.id]
+    assert "sphn:hasStartDateTime" not in written
+
+
+def test_fallback_without_a_collection_step_gives_no_retrieval(sdpi_context):
+    store = sdpi_context.data_store
+    store.fallback_sample_collection_datetime = FALLBACK_DATETIME
+    description = specimen_description("X1", specimen_step("X1", STAINING, code_content_item(
+        USING_SUBSTANCE_NAME, ("SCT", "406951002", "silver stain"))))
+    series = read_series(sdpi_context, [whole_slide_instance("1", **slide_attributes(description))])
+    [section] = series.has_slide.has_sample_list
+    assert section.has_collection_datetime == FALLBACK_DATETIME
+    assert retrievals(store) == []
+    [staining] = store.sphn_sample_processing_list
+    assert staining.has_input_list == [section] and staining.has_predecessor_list is None
+
+
+def test_fallback_gives_the_cytology_sample(sdpi_snomed_context):
+    # As the IDC "EDTA  WG" slides: rule 4 can now be seen in the output
+    store = sdpi_snomed_context.data_store
+    store.fallback_sample_collection_datetime = FALLBACK_DATETIME
+    description = specimen_description(
+        "C1",
+        specimen_step("C1", PROCESSING, code_content_item(FIXATIVE_NAME, ("SCT", "69519002", "EDTA"))),
+        specimen_step("C1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "373682001", "Wright stain")),
+                      code_content_item(USING_SUBSTANCE_NAME, ("SCT", "373646006", "Giemsa stain"))))
+    sample = slide_sample(sdpi_snomed_context, description)
+    assert type(sample) is SPHNSample
+    assert sample.has_material_type_code_list is None
+    assert sample.has_collection_datetime == FALLBACK_DATETIME
+    [staining] = [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
+    assert code_of(staining.has_code) == ("SNOMED", "104215003")

@@ -458,7 +458,7 @@ def get_collection_method_code(step: SpecimenStep, context: Context, indent: int
 
 
 #
-# Edwin 2026-12-22
+# Edwin 2026-12-23
 #
 def create_specimen_description_concepts(description_item: Dataset, dicom_timezone: tzinfo, context: Context, indent: int=0) -> SPHNSample|None:
     """
@@ -466,7 +466,8 @@ def create_specimen_description_concepts(description_item: Dataset, dicom_timezo
         lists of the data_store (the samples with an identifier and the retrieval and sampling steps without duplicates):
         - the sample on the slide (SDPI TissueSection, or SPHN Sample for a cytology slide, see get_slide_specimen_type)
           and its parent samples, with an SPHN SampleProcessing per sampling step (only when a collection step has a
-          DateTime of processing)
+          DateTime of processing, or with data_store.fallback_sample_collection_datetime when it is set; the fallback
+          is only the has_collection_datetime of the samples, never the start of a step)
         - the sample retrieval: an SPHN SampleProcessing without input per collection step, with the collected sample as
           output (only with the samples)
         - an SDPI Staining per staining step
@@ -519,6 +520,13 @@ def create_specimen_description_concepts(description_item: Dataset, dicom_timezo
                                           for step, node in collection_steps) if dt is not None]
     collection_datetime = min(collection_datetimes) if len(collection_datetimes) > 0 else None
 
+    # Without a date in the file: the optional fallback of the configuration (only for has_collection_datetime of the samples)
+    if collection_datetime is None and data_store.fallback_sample_collection_datetime is not None:
+        collection_datetime = data_store.fallback_sample_collection_datetime
+        log_whole_slide_warning_once(f"Whole-slide specimen {section_name} has no DateTime of processing of its collection step:"
+                                     f" the samples get the fallback sample collection DateTime '{collection_datetime.isoformat()}'"
+                                     " of the configuration", context, indent)
+
     samples: dict[SpecimenNode, SPHNSample] = {}
     # The steps that made a sample: its sample retrievals and its sampling step (the predecessors of the next step)
     producers: dict[SpecimenNode, list[SPHNSampleProcessing]] = {}
@@ -528,7 +536,8 @@ def create_specimen_description_concepts(description_item: Dataset, dicom_timezo
     if collection_datetime is None:
         log_whole_slide_warning_once(f"Whole-slide specimen {section_name} has no DateTime of processing of its collection step:"
                                      " the sample on the slide, its parent samples and the sample retrieval are not created"
-                                     " (sphn:hasCollectionDateTime is required)", context, indent)
+                                     " (sphn:hasCollectionDateTime is required; see fallback_sample_collection_date in the configuration)",
+                                     context, indent)
     else:
         # The fixation type: from the fixative of the specimen or of its nearest parent
         fixation_types: dict[SpecimenNode, str|None] = {}

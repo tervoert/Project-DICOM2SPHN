@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data) on 2026-12-23. Step 7 (optional fallback collection date) is not done yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data) and step 7 (optional fallback collection date) on 2026-12-23.
 
 ## Goal
 
@@ -64,7 +64,7 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 - **"No filter" gives no Optical Filter** (2026-12-22): a filter type code DCM 111609 |No filter| in the light path or image path group does not create an Optical Filter for that group.
 - **The full specimen chain is mapped** (2026-12-22), not only the staining: Sample → Tissue Block → Tissue Section → Staining, as far as the preparation steps state it. A **Tissue Block is only created for a specimen whose container is a tissue cassette** (SCT 434464009). The sampling method "Block sectioning" alone is not enough: in the HTAN slides its parent is the whole collected specimen (see [Other IDC collections](#other-idc-collections)). Without a cassette the parent stays a general SPHN Sample.
 - **Samples only with a collection date** (2026-12-22): *has collection datetime* is required (1:1) for every Sample. The Tissue Section and its parent samples are created only when a collection step of the specimen has a DateTime of processing (DCM 111702). All samples of the chain get the earliest of these dates. Without it they are left out with a warning; the Histology Slide and the Stainings are still created, the Stainings without an input sample. Step 7 adds an optional exception.
-- **Optional fallback collection date** (2026-12-23, not implemented yet): a setting, off by default, gives samples without a collection date a fixed artificial date such as 1800-01-01. The study, series, acquisition or scan date is never used: a slide can be scanned years after the collection, so that date would be wrong but look plausible. See [step 7](#7-optional-fallback-collection-date).
+- **Optional fallback collection date** (2026-12-23, implemented in step 7): a setting, off by default, gives samples without a collection date a fixed artificial date such as 1800-01-01. The study, series, acquisition or scan date is never used: a slide can be scanned years after the collection, so that date would be wrong but look plausible. See [step 7](#7-optional-fallback-collection-date-done-2026-12-23).
 - **Staining code from the stain substances** (2026-12-22): hematoxylin with water or spirit soluble eosin → 104210008 \|Hematoxylin and eosin stain method\|. One other substance of DICOM CID 8112 "Specimen Stain" → the SNOMED CT staining method of the same name, from a fixed table of 191 substances (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|). Several substances that are not H&E or Wright-Giemsa, the 26 substances without a method of the same name, texts and LOINC codes give no code, with a warning.
 - **Wright-Giemsa** (2026-12-22): a staining step with exactly the two substances Wright stain (373682001) and Giemsa stain (373646006) → 104215003 \|Wright-Giemsa stain method (procedure)\|. One of the two alone keeps its own method from the table.
 - **Material type of a liquid-based cytology slide** (2026-12-22): it comes from the preparation technique, not from the specimen type in the file. A slide made with a liquid-based technique (SCT 726444000 or a descendant, e.g. ThinPrep) gives an SPHN Sample with 430346005 \|Liquid based cytologic material (specimen)\|, also when the file says "Tissue specimen".
@@ -272,9 +272,26 @@ The plan was:
 - For the full block and section chain, use the TCGA slides of `TCGA-38-4628`; for immunostains `HTMCP-01-16-00266`, for fluorescence channels `HTA12_1` and `HTA7_940` (see [Other IDC collections](#other-idc-collections)). They are at the top of `scripts/patient_ids_wsi_idc.txt`; run them before the CPTAC-LUAD patients.
 - Run the regression comparison on the radiology test patients (see [tests/README.md](../tests/README.md#regression-comparison-on-real-data)) to show that CT, MR, PET and X-ray output did not change.
 
-### 7. Optional fallback collection date
+### 7. Optional fallback collection date (done 2026-12-23)
 
-Not done yet. Decision of 2026-12-23: samples without a collection date can be created with an artificial date, but only when the user of DICOM2SPHN switches it on.
+Done:
+
+- `import_config_settings.py`: `get_fallback_sample_collection_datetime_from_dicom_options_settings` reads the two optional keys (UTC); `DataStore.fallback_sample_collection_datetime` keeps the value (None: off). The keys are in `config-example.toml` and the local `config.toml`, commented out.
+- `dicom_specimen_reader.py` (`create_specimen_description_concepts`): without a valid DateTime of processing of a collection step, the samples get the fallback, with a warning once per series. The retrieval and sampling steps then have no start.
+- Tests in `tests/unit/test_specimen.py`: the setting (no keys, both keys, one key, wrong formats), a real date wins, the full chain with a cassette without a date, no collection step, and an "EDTA  WG" slide.
+- Run on Orthanc with the setting on in a temporary configuration (outputs and logs in the git-ignored `output/step7/`): 14 patients, all exported, no error.
+  - `TCGA-38-4628`: 5 Tissue Sections, 3 Tissue Blocks (cassette), 5 parent samples, 2 retrievals (Removal 118292001), 11 sampling steps and 5 Stainings, all linked.
+  - Huron (`1473695`, `2581674`, `8528631`, `HDP202505`): Tissue Sections with the fixation type and a parent sample "Tissue specimen". No Tissue Block: the files name no cassette. **The files give every step, also the collection step, the Specimen Identifier of the slide**, so the retrieval has the section as output, and the sampling step from the parent has no predecessor. The code follows the file.
+  - `HOL202501` to `HOL202504`: rule 1, an SPHN Sample with 430346005 \|Liquid based cytologic material\|.
+  - `A1D0C6E83F027327D8461063F4AC58A6`: rule 2, the smear (258433009) and its parent aspirate (119295008) with the same identifier, the retrieval (Aspiration) and the sampling step.
+  - `MSB-07473`, `MSB-05702`: rule 4, an SPHN Sample without material type, and the Wright-Giemsa Staining with this sample as input.
+  - `3f54b6373d0a6e20`: the slide with a real date keeps it (2017-11-16); 7 slides without it get the fallback. `PRAMANAPATIENT2` (real date) is identical to step 6.
+  - No sample has the same identifier with two different dates, so no slide in several series had the real date in only some of them.
+- Without the setting the output does not change: `3f54b6373d0a6e20` run with `config.toml` is identical to the step 6 output (`tests/regression/compare_outputs.py`).
+
+The plan was:
+
+Decision of 2026-12-23: samples without a collection date can be created with an artificial date, but only when the user of DICOM2SPHN switches it on.
 
 Why: *has collection datetime* is required for every Sample, and Tissue Block and Tissue Section inherit this. Most files have no date: step 6 gave 18 Tissue Sections for 1,371 slides. Without the sample, the fixation type, the parent samples, the block, the sample retrieval and the sampling steps are lost too.
 

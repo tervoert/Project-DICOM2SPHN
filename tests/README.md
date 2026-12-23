@@ -69,7 +69,8 @@ tests/
 │   │                                    the schema allows, filters of both groups, channels, deduplication, JSON
 │   ├── test_specimen.py                 Slide, tissue and staining: SDPI HistologySlide, TissueSection, TissueBlock, Staining,
 │   │                                    the stain substance table, the sample chain, deduplication over series, JSON,
-│   │                                    Wright-Giemsa, the sample retrieval and the cytology rules
+│   │                                    Wright-Giemsa, the sample retrieval, the cytology rules and the optional
+│   │                                    fallback collection date (setting and rules)
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
 │   │                                    scripts/find_studies_without_patient_id.py (without a server), and the comments

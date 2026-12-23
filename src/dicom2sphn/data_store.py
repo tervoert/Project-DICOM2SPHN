@@ -63,6 +63,8 @@ class DataStore:
     valid_sop_classes: dict[str, str]
     fallback_study_datetime: datetime
     fallback_contrast_agent_datetime: datetime
+    # Optional: the collection datetime of whole-slide samples without a collection date in DICOM (None: no fallback)
+    fallback_sample_collection_datetime: datetime|None = None
 
     # -----------------------------------------------------------------------------------------------------------------------------
     # Class variables set during the processing of the DICOM Patient - Study - Series - Instance hierarchical tree
@@ -355,7 +357,7 @@ class DataStore:
     acquisition_start_datetime: datetime|None = None
 
     #
-    # Edwin 2026-07-16
+    # Edwin 2026-12-23
     #
     def __init__(self,
                  sphn_data_release: SPHNDataRelease,
@@ -364,7 +366,8 @@ class DataStore:
                  sphn_schema: SPHNSchemaGraph,
                  valid_sop_classes: dict[str, str],
                  fallback_study_datetime: datetime,
-                 fallback_contrast_agent_datetime: datetime):
+                 fallback_contrast_agent_datetime: datetime,
+                 fallback_sample_collection_datetime: datetime|None = None):
         """
         Initializes the DataStore instance.
         """
@@ -377,6 +380,7 @@ class DataStore:
         assert isinstance(valid_sop_classes, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in valid_sop_classes.items())
         assert isinstance(fallback_study_datetime, datetime)
         assert isinstance(fallback_contrast_agent_datetime, datetime)
+        assert fallback_sample_collection_datetime is None or isinstance(fallback_sample_collection_datetime, datetime)
 
         self.sphn_data_release = sphn_data_release
         self.sphn_data_provider = sphn_data_provider
@@ -386,6 +390,7 @@ class DataStore:
 
         self.fallback_study_datetime = fallback_study_datetime
         self.fallback_contrast_agent_datetime = fallback_contrast_agent_datetime
+        self.fallback_sample_collection_datetime = fallback_sample_collection_datetime
         self.study_start_datetime = None
 
 

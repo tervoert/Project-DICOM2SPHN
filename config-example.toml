@@ -141,6 +141,11 @@ fallback_study_time = "12:00:00"   # "HH:MM:SS"
 fallback_contrast_agent_date = "1800-01-01" # "YYYY-MM-DD"
 fallback_contrast_agent_time = "12:00:00"   # "HH:MM:SS"
 
+# Optional: the collection date and time of samples (whole-slide images) without a collection date in DICOM.
+# Use a date that is clearly artificial. Commented out: these samples are not created (default).
+# fallback_sample_collection_date = "1800-01-01" # "YYYY-MM-DD"
+# fallback_sample_collection_time = "12:00:00"   # "HH:MM:SS"
+
 [data_processing]
 # DICOM series may contain multiple image frames (2D slices) and the metadata of each frame is stored in a corresponding 
 # SPHN Imaging Frame object. Therefore, a corresponding amount of SPHN Imaging Frame objects will be created.

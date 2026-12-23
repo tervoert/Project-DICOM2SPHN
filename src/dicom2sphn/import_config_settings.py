@@ -254,6 +254,13 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
     context.logger.info(" "*(indent+2) + f"Using StudyDateTime: '{fallback_study_datetime}' for DICOM Studies without a date/time.")
     context.logger.info(" "*(indent+2) + f"Using Contrast Agent Administration DateTime: '{fallback_contrast_agent_datetime}' for DICOM Studies without a date/time.")
 
+    fallback_sample_collection_datetime = get_fallback_sample_collection_datetime_from_dicom_options_settings(settings, context, indent=indent+2)
+
+    if fallback_sample_collection_datetime is None:
+        context.logger.info(" "*(indent+2) + "No fallback sample collection DateTime: whole-slide samples without a collection date are not created.")
+    else:
+        context.logger.info(" "*(indent+2) + f"Using sample collection DateTime: '{fallback_sample_collection_datetime}' for whole-slide samples without a collection date.")
+
     context.logger.info(" "*(indent+0) + "Successfully processed the StudyDate and StudyTime settings.")
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -269,7 +276,8 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
         sphn_schema=context.sphn_schema,
         valid_sop_classes=sop_classes_specified,
         fallback_study_datetime=fallback_study_datetime,
-        fallback_contrast_agent_datetime=fallback_contrast_agent_datetime
+        fallback_contrast_agent_datetime=fallback_contrast_agent_datetime,
+        fallback_sample_collection_datetime=fallback_sample_collection_datetime
         )
 
     context.data_store = data_store
@@ -1180,3 +1188,61 @@ def get_fallback_contrast_agent_datetime_from_dicom_options_settings(settings:di
     result_datetime = datetime.combine(result_date, result_time, tzinfo=UTC)
 
     return result_datetime
+
+
+#
+# Edwin 2026-12-23
+#
+def get_fallback_sample_collection_datetime_from_dicom_options_settings(settings:dict, context: Context, indent: int=0) -> datetime|None:
+    """
+    Get the optional Fallback Sample Collection Date and Time from the 'dicom_options' in the configuration settings
+    and return them as a combined datetime in UTC: the collection datetime of whole-slide samples without a collection
+    date in DICOM. Neither key: None (no fallback). Only one of the two keys, or a wrong format: an ImportConfigSettingsError.
+    """
+
+    # Checks
+    assert isinstance(settings,dict)
+    assert isinstance(context,Context)
+    assert isinstance(indent,int) and indent>=0
+
+    if "dicom_options" not in settings:
+        raise ImportConfigSettingsError("No 'dicom_options' settings found in the configuration settings.")
+
+    dicom_options_settings = settings["dicom_options"]
+
+    if not isinstance(dicom_options_settings, dict):
+        raise ImportConfigSettingsError("The 'dicom_options' settings have the wrong format.")
+
+    has_date = "fallback_sample_collection_date" in dicom_options_settings
+    has_time = "fallback_sample_collection_time" in dicom_options_settings
+
+    if not has_date and not has_time:
+        return None
+
+    for key, found in (("fallback_sample_collection_date", has_date), ("fallback_sample_collection_time", has_time)):
+        if not found:
+            raise ImportConfigSettingsError(f"No '{key}' found in the 'dicom_options' settings (set both"
+                                            " 'fallback_sample_collection_date' and 'fallback_sample_collection_time', or neither).")
+
+    fallback_sample_collection_date = dicom_options_settings["fallback_sample_collection_date"]
+    fallback_sample_collection_time = dicom_options_settings["fallback_sample_collection_time"]
+
+    if not isinstance(fallback_sample_collection_date, str):
+        raise ImportConfigSettingsError("The 'fallback_sample_collection_date' must be a string in the 'dicom_options' settings.")
+
+    if not isinstance(fallback_sample_collection_time, str):
+        raise ImportConfigSettingsError("The 'fallback_sample_collection_time' must be a string in the 'dicom_options' settings.")
+
+    # Validate the date and time formats
+    try:
+        result_date = datetime.strptime(fallback_sample_collection_date,"%Y-%m-%d").date()
+    except ValueError as e:
+        raise ImportConfigSettingsError(f"Failed to parse 'fallback_sample_collection_date' in the 'dicom_options' settings (expected format: 'YYYY-MM-DD'): {e}") from e
+
+    try:
+        result_time = datetime.strptime(fallback_sample_collection_time,"%H:%M:%S").time()
+    except ValueError as e:
+        raise ImportConfigSettingsError(f"Failed to parse 'fallback_sample_collection_time' in the 'dicom_options' settings (expected format: 'HH:MM:SS'): {e}") from e
+
+    # Combine date and time in UTC, as for the other fallback datetimes (see get_fallback_contrast_agent_datetime_from_dicom_options_settings)
+    return datetime.combine(result_date, result_time, tzinfo=UTC)

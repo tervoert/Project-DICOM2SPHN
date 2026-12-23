@@ -99,7 +99,7 @@ The main sections are:
 | `[SPHN.data_provider]` | Category, department and institution code of the data provider |
 | `[SPHN.source_system]` | Name, purpose and category of the source system (e.g. the PACS) |
 | `[dicomweb_api_user]` | DICOMweb base URL, username, password and request timeout |
-| `[dicom_options]` | Allowed SOP classes (by default all image SOP classes, see [Supported DICOM SOP Classes](docs/Supported_DICOM_SOP_Classes.md)), local timezone, and fallback dates and times for studies and contrast administrations |
+| `[dicom_options]` | Allowed SOP classes (by default all image SOP classes, see [Supported DICOM SOP Classes](docs/Supported_DICOM_SOP_Classes.md)), local timezone, and fallback dates and times for studies and contrast administrations. Optional: `fallback_sample_collection_date` and `fallback_sample_collection_time`, an artificial collection date for whole-slide samples without one (off by default; see [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md#current-state-in-dicom2sphn)) |
 | `[data_processing]` | Store only unique imaging procedures, series and/or frames (the frame start and end datetimes are only added when frames are not de-duplicated, see [Frame-DateTime.md](docs/Frame-DateTime.md)); optionally guess the contrast agent phase (see [Contrast-Agent-Phase.md](docs/Contrast-Agent-Phase.md)) and the cardiac and respiratory synchronization (see [Synchronization.md](docs/Synchronization.md)) from the Series Description |
 | `[whole_slide_imaging]` | Optional. The whole-slide instances to convert: `include_image_types` (Image Type value 3, default `["VOLUME"]`) and `volume_pyramid_levels` (`"base"`, the default, or `"all"`); see [Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md#configuration) |
 
