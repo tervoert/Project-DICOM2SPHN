@@ -223,7 +223,7 @@ Notes:
 
 ## Current state in DICOM2SPHN
 
-Implemented (steps 2 to 5 and 7 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22 and 2026-12-23):
+Implemented (steps 2 to 5, 7 and 8 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22 and 2026-12-23):
 
 * The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)). When the SDPI schema is loaded (`[SDPI] sdpi_rdf_schema_file_path`), a whole-slide series becomes an SDPI WholeSlideImagingSeries with SDPI WholeSlideImagingFrames; without it, a general SPHN ImagingSeries and ImagingFrame. The modality code is DCM `SM`.
 * **One SPHN ImagingFrame per instance**, not per tile. The SPHN ImagingSeries *has number of frames* counts these frames.
