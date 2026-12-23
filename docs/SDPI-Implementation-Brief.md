@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data) and step 7 (optional fallback collection date) on 2026-12-23.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data) and step 7 (optional fallback collection date) on 2026-12-23. Step 8 (preparation steps without a Value Type) is not done yet.
 
 ## Goal
 
@@ -10,13 +10,13 @@ DICOM VL Whole Slide Microscopy instances (modality `SM`) become:
 - one SDPI Whole Slide Imaging Frame per selected pyramid level (not per tile);
 - the slide, the tissue section and block, and the staining, as far as the Specimen module describes them.
 
-Today a whole-slide instance gives one SPHN ImagingFrame per tile, and none of the WSI attributes is read (see "Current state in DICOM2SPHN" in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn)).
+Before step 2 a whole-slide instance gave one SPHN ImagingFrame per tile, and none of the WSI attributes was read (for the state now see "Current state in DICOM2SPHN" in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn)).
 
 ## Sources
 
 | What | Where |
 |---|---|
-| Design of the mapping, the DICOM attribute table and the proposed configuration | [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md) |
+| Design of the mapping, the DICOM attribute table and the configuration | [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md) |
 | Staining, antibody, probe, marker panel, molecular test and result | [Staining-and-Markers.md](Staining-and-Markers.md) |
 | Sample Processing predecessors, `model_rebuild()` | [Sample-Processing.md](Sample-Processing.md) |
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
@@ -74,7 +74,7 @@ Value sets in `sdpi:`: `sdpi:OpticalFilter_opticalPathLocation` (Light Path, Ima
 
 ## Steps
 
-Do the steps in order. Each step ends with tests, `python -m pytest` green (and `ruff check src tests`, where Ruff is available), the docs updated, and a short report to the user. Commit only when the user asks.
+Do the steps in order. In a finished step, "Done" says what was built and what was found; the text after "The plan was" is the plan as it was written before, so "today" and "not yet" there mean the time before the step. Each step ends with tests, `python -m pytest` green (and `ruff check src tests`, where Ruff is available), the docs updated, and a short report to the user. Commit only when the user asks.
 
 ### 1. Load the SDPI schema (done 2026-12-22)
 
@@ -127,7 +127,7 @@ Done:
 - Run on Orthanc on 2026-12-22 (brightfield slides only):
   - `PX7832548325932` (Aperio, 4 series, 7 s), `3f54b6373d0a6e20` (8 series of several vendors, 42 s) and `95369d6b1530df5c` (21 series with a base level, 132 s): one optical path per series. Illumination type DCM 111744 or 111741, color full spectrum (also from the SRT code R-102C0), the LED illuminator SCT 445683001 and lenses with 40x where the files give them.
   - `2581674` (4 series): the illumination type `SRT R-102C0` (SNOMED CT 414298005, a color) and the color `DCM 11744` are left out, one warning per series. `100000` (1 series): the illumination type `DCM T0001` is left out.
-  - Not run on real data: fluorescence slides with several channels (3DHISTECH, HTAN), filters with wavelengths and the numerical aperture `075`. They are tested with synthetic data only. The HTAN slide `HTA7_940` can test them; it is on Orthanc since 2026-12-22.
+  - Not run on real data: fluorescence slides with several channels (3DHISTECH, HTAN), filters with wavelengths and the numerical aperture `075`. They are tested with synthetic data only. Step 6 ran them on the HTAN slides `HTA12_1` and `HTA7_940`.
 
 The plan was:
 
@@ -151,7 +151,7 @@ Done:
   - `95369d6b1530df5c` (21 series, 94 s): 9 slides (one slide is in 9 series), 1 Tissue Section, 4 H&E Stainings. The other specimens have no collection date, so no samples (a warning per slide).
   - `3f54b6373d0a6e20` (8 series): 8 slides, 1 Tissue Section, 2 H&E Stainings. `PX7832548325932` (4 series): 1 slide, 1 H&E Staining.
   - `2581674` (4 series): 2 slides, one H&E and one silver stain (117041003). The container type `SRT G-8439` (430856003 \|Tissue section\|, with the meaning "Microscope slide") is left out with a warning.
-  - No file of these patients has a tissue cassette or a sampling step with a collection date, so the Tissue Block, the parent samples and the sampling steps were tested with synthetic data only. Step 6 should look for them in the other WG-26 patients and the TCGA slides.
+  - No file of these patients has a tissue cassette or a sampling step with a collection date, so the Tissue Block, the parent samples and the sampling steps were tested with synthetic data only. Step 6 found none with a collection date; step 7 ran them on `TCGA-38-4628` with the fallback date.
 
 The plan was:
 
@@ -248,8 +248,8 @@ What these slides add:
 
 Done (outputs and logs in the git-ignored `output/step6/`):
 
-- **WG-26** (`scripts/patient_ids_wsi.txt`, 140 patients, 2 jobs, 37 min): 136 exported, no error. 4 exported nothing, correctly: `WG26-NOPID-04`, `-06` and `-08` have only a LABEL, OVERVIEW or LOCALIZER image (not in the default configuration), and in `Aliza-test-0035` the server returns HTTP 404 for the metadata of the base level (the study that is stored for two patients, see [Test data on Orthanc](#test-data-on-orthanc)). 277 whole-slide series of 20 manufacturer names.
-- **IDC** (`scripts/patient_ids_wsi_idc.txt`, 251 patients): all exported, no error. 1,172 whole-slide series: 1,150 Leica (CPTAC-LUAD, TCGA, CGCI) with one H&E Staining each, and the HTAN, smear and EDTA slides. The CPTAC-LUAD patients also have CT on Orthanc, which made the run slow (one patient took more than 10 min); the last 178 patients were run with a temporary configuration that allows only the whole-slide SOP class.
+- **WG-26** (`scripts/patient_ids_wsi.txt`, 140 patients, 2 jobs, 37 min): 136 exported, no error. 4 exported nothing, correctly: `WG26-NOPID-04`, `-06` and `-08` have only a LABEL, OVERVIEW or LOCALIZER image (not in the default configuration), and in `Aliza-test-0035` the server returns HTTP 404 for the metadata of the base level (the study that is stored for two patients, see [Test data on Orthanc](#test-data-on-orthanc)). 277 whole-slide series of 20 manufacturer names (18 without the different spellings `Aperio`/`aperio` and `Philips`/`PHILIPS`).
+- **IDC** (`scripts/patient_ids_wsi_idc.txt`, 251 patients): all exported, no error. 1,172 whole-slide series: 1,150 with one H&E Staining each (1,137 CPTAC-LUAD, 5 TCGA, 1 CGCI, 7 HTAN-WUSTL) and 22 others (10 CGCI immunostains and EBER probes, 9 HTAN fluorescence, 3 smear and EDTA slides). The CPTAC-LUAD patients also have CT on Orthanc, which made the run slow (one patient took more than 10 min); the last 178 patients were run with a temporary configuration that allows only the whole-slide SOP class.
 - **Regression** (`scripts/patient_ids_subset.txt`, 97 radiology patients, none with slides on Orthanc): the output of commit `4dc2270` (before step 2) and of the current code are identical for all 97 patients (`tests/regression/compare_outputs.py`).
 - **Per manufacturer** (WG-26, number of series with the attribute):
   - Always filled in: the frames, columns and rows, pixel spacing and focus method, for every manufacturer.
@@ -281,7 +281,8 @@ Done:
 - Tests in `tests/unit/test_specimen.py`: the setting (no keys, both keys, one key, wrong formats), a real date wins, the full chain with a cassette without a date, no collection step, and an "EDTA  WG" slide.
 - Run on Orthanc with the setting on in a temporary configuration (outputs and logs in the git-ignored `output/step7/`): 14 patients, all exported, no error.
   - `TCGA-38-4628`: 5 Tissue Sections, 3 Tissue Blocks (cassette), 5 parent samples, 2 retrievals (Removal 118292001), 11 sampling steps and 5 Stainings, all linked.
-  - Huron (`1473695`, `2581674`, `8528631`, `HDP202505`): Tissue Sections with the fixation type and a parent sample "Tissue specimen". No Tissue Block: the files name no cassette. **The files give every step, also the collection step, the Specimen Identifier of the slide**, so the retrieval has the section as output, and the sampling step from the parent has no predecessor. The code follows the file.
+  - Huron (`1473695`, `2581674`, `8528631`): Tissue Sections with the fixation type and a parent sample "Tissue specimen". No Tissue Block: the files name no cassette. **The files give every step, also the collection step, the Specimen Identifier of the slide**, so the retrieval has the section as output, and the sampling step from the parent has no predecessor. The code follows the file.
+  - Huron `HDP202505`: two Tissue Sections without fixation type, parent, steps or Staining. One slide has no steps in the file; the steps of the other, which name a cassette, are lost (see [step 8](#8-preparation-steps-without-a-value-type)).
   - `HOL202501` to `HOL202504`: rule 1, an SPHN Sample with 430346005 \|Liquid based cytologic material\|.
   - `A1D0C6E83F027327D8461063F4AC58A6`: rule 2, the smear (258433009) and its parent aspirate (119295008) with the same identifier, the retrieval (Aspiration) and the sampling step.
   - `MSB-07473`, `MSB-05702`: rule 4, an SPHN Sample without material type, and the Wright-Giemsa Staining with this sample as input.
@@ -295,7 +296,7 @@ Decision of 2026-12-23: samples without a collection date can be created with an
 
 Why: *has collection datetime* is required for every Sample, and Tissue Block and Tissue Section inherit this. Most files have no date: step 6 gave 18 Tissue Sections for 1,371 slides. Without the sample, the fixation type, the parent samples, the block, the sample retrieval and the sampling steps are lost too.
 
-**Configuration**, in `[dicom_options]` next to the other fallback dates, commented out in the default `config.toml`:
+**Configuration**, in `[dicom_options]` next to the other fallback dates, commented out in `config-example.toml`:
 
 ```toml
 # Optional: the collection date and time of samples (whole-slide images) without a collection date in DICOM.
@@ -327,13 +328,38 @@ Why: *has collection datetime* is required for every Sample, and Tissue Block an
 - a date around 1800 means "unknown". The schema marks the property as subject to de-identification, so a date shift can change the exact day. How the SPHN Connector handles this date is not checked.
 - the pathology system (LIS) is the better source: the same sample may also come from there, with its real date.
 
+### 8. Preparation steps without a Value Type
+
+Not done yet. Found on 2026-12-23 when step 7 was checked. The error is in the code of step 4, not in the fallback date.
+
+**What happens**: the base level of one slide of `HDP202505` (Huron TissueScope LE3.0, series ending in `1745273963.31`) has 7 preparation steps, among them a collection (Removal 118292001), a tissue cassette, formaldehyde, paraffin and an H&E staining. The output has only a Tissue Section without identifier: no retrieval, no sampling step, no Staining, and no warning. Two causes:
+
+1. The content items have no Value Type (0040,A040). `parse_specimen_step` reads a code only with `CODE` and a text only with `TEXT`, so it drops every value.
+2. The Specimen Description item has no Specimen Identifier (0040,0551), but all its steps name `HDP25-005-E5`. Also with cause 1 fixed, the steps would belong to another specimen than the one on the slide.
+
+**Proposed rules**
+
+- Value Type missing or empty: use the value that is present (Concept Code Sequence → code, Text Value → text), with a warning once per series. A Value Type that is present keeps its meaning.
+- Specimen Identifier missing in the Specimen Description item: when all steps with an identifier name the same one, use it for the specimen on the slide, with a warning once per series. With different identifiers, do not guess: warn only.
+- A step from which no value could be read gives a warning, so that steps are never lost silently again.
+
+**What to expect for this slide**: the parent is `HDP202505`, "Tissue specimen". The cassette, a vial and the slide are all given as containers of `HDP25-005-E5` itself, the specimen on the slide, and three steps name the same parent. So by the rule for the Tissue Block (the container of a parent specimen is a cassette) there is probably **no Tissue Block**. Follow the file and report the result to the user. Formaldehyde has no SPHN fixation type yet (a warning). The second slide of this patient (series ending in `1744061771.962`) has the identifier but no steps, so its output does not change.
+
+**Tests**
+
+- Synthetic: the steps of a normal slide without any Value Type give the same concepts as with it; one item without a Value Type; no Specimen Identifier with one and with two different identifiers in the steps; a step without a readable value (a warning).
+- Real data: `HDP202505` with and without the fallback date of step 7.
+- **How many other series have this is not known**: a count over the server was stopped because Orthanc was too slow. Of the 28 series with steps that were read (first content item of one instance), none had it. Run the WG-26 list again with the new warnings and count them. Outputs without these warnings must be the same as in step 6.
+
+## Test data
+
 ### Test data on Orthanc
 
 Inventory of 2026-12-21 (QIDO-RS, series level):
 
 - 251 studies with SM series: **310 SM series** (308 on a second count on 2026-12-22: the QIDO-RS list had two series twice, because one study is stored for two patients, `PX7832548325932` and `Aliza-test-0035`; 295 different Series Instance UIDs), 62 annotation (ANN) and 3 SR series, about 3,700 instances, 140 PatientIDs.
 - Manufacturers (SM series): 3DHISTECH 105, Hamamatsu 54, Leica/Aperio 61 (6 + 8 converted from SVS by PixelMed), Roche Ventana 28, Philips 16, Huron 12, Pramana 10, Objective Imaging 6, Hologic 4, Grundium 3, SYI 3, Motic 2, generic-tiff 2, and one each of PathQA, Google, SamanTree and Nference.
-- `scripts/patient_ids_wsi.txt`: all 140 PatientIDs, each with a comment that lists its SM series, other modalities and scanners. `scripts/patient_ids_wsi_subset.txt`: 13 PatientIDs that together cover all 18 manufacturer names. Both files are git-ignored (`scripts/patient_ids*.txt`).
+- `scripts/patient_ids_wsi.txt`: all 140 PatientIDs, each with a comment that lists its SM series, other modalities and scanners. `scripts/patient_ids_wsi_subset.txt`: 13 PatientIDs that together cover all 18 manufacturer names (upper and lower case not counted apart). Both files are git-ignored (`scripts/patient_ids*.txt`).
 - 30 studies (30 SM series, about 100 GB) had no PatientID. On 2026-12-21 they got the fake PatientIDs `WG26-NOPID-01` to `WG26-NOPID-30` (PatientName `WG26^NoPID01` …) on Orthanc, with a study modify that kept the Study, Series and SOP Instance UIDs. The files on the Orthanc workstation still have no PatientID. Decision (2026-12-22): empty PatientIDs are not expected, but the code handles them. A study that the server returns without the requested PatientID (missing, empty or another one) is skipped with a warning, because no SPHN SubjectPseudoIdentifier can be made without it. A PatientID with `*`, `?` or `\` is rejected with exit code 1. `scripts/find_studies_without_patient_id.py` lists the studies on the server that cannot be processed; on 2026-12-22 it found none among 21,548 studies. See [README.md](../README.md#the-patientid).
 - Patient `95369d6b1530df5c` collects 47 SM series of many vendors (the WG-26 NOLIS data); one run of it is long.
 - Patient `Aliza-test-0035` of the radiology list `scripts/patient_ids.txt` also has 2 SM series (Aperio converted by PixelMed). After step 2 its output changes, which the regression comparison must expect.
@@ -346,7 +372,7 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 
 **Image type and organization**
 
-- Image Type value 3 has more values than the four of the proposed configuration: `VOLUME` 3,216, `LABEL` 244, `OVERVIEW` 113, **`LOCALIZER` 71, `REGIONLOCALIZER` 54**, `THUMBNAIL` 36, **`MACRO` 2**. Skip values that the configuration does not list, and say in the docs which values exist.
+- Image Type value 3 has more values than the four of the first proposal for the configuration (all seven are allowed since step 2): `VOLUME` 3,216, `LABEL` 244, `OVERVIEW` 113, **`LOCALIZER` 71, `REGIONLOCALIZER` 54**, `THUMBNAIL` 36, **`MACRO` 2**. Skip values that the configuration does not list, and say in the docs which values exist.
 - Dimension Organization Type: `TILED_FULL` 2,024, **empty 1,495**, `3D` 169, `TILED_SPARSE` 48. Do not depend on it.
 - **Pyramid UID is almost never present** (only Leica, Philips and Google, 49 instances). Find the pyramid levels without it (per series, optical path and focal planes, the largest Total Pixel Matrix is the base).
 - Total Pixel Matrix Focal Planes is missing in 1,504 instances; where present it is 1 to 65. Extended Depth of Field is `YES` in 271 instances, with 5 to 14 focal planes.
@@ -370,7 +396,7 @@ On 2026-12-21 the user ran a read-only header inventory on the WG-26 files on th
 
 - Container Identifier is nearly always present; the Container Type Code in 48 % (`Microscope slide`, as SCT 433466003 and as the retired SRT codes A-0101B and G-8439). The Barcode Value is in 32 %.
 - Every instance but 3 has exactly one Specimen Description item, but **only 121 of the 269 series (`VOLUME` images) have preparation steps**; the others give only a Specimen Identifier, often the same as the Container Identifier, or a placeholder (`?`, `Unknown`, `xyz`).
-- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step and names the parent `HDP202505`. Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (see [Decisions already made](#decisions-already-made)); do not guess it from the sampling method or the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
+- **Block and section**: DICOM has no Block ID or Section ID attribute; each step names the specimen it applies to (Specimen Identifier), with its Parent Specimen Identifier, parent specimen type and container. Only **4 series** (3 Leica TCGA, 1 Huron) give the full chain *part (vial) → block (Tissue cassette) → slide (Block sectioning)*, e.g. `TCGA-AF-2687-01Z` → `TCGA-AF-2687-01Z-00` (cassette) → `TCGA-AF-2687-01Z-00-DX1` (slide). In 45 series (Leica, 3DHISTECH, Huron) a slide has a parent specimen identifier such as `D19-1001 A-1` for the slide `D19-1001 A-1-1`, with the type "Tissue specimen" and no container, so it is not stated that the parent is a block. The Huron chain repeats the slide identifier in every step, also in the one with the cassette, and names the parent `HDP202505`, so it gives probably no Tissue Block (see [step 8](#8-preparation-steps-without-a-value-type)). Section thickness, level and number of sections are in no file. Create a Tissue Block only when the parent's container is a tissue cassette (see [Decisions already made](#decisions-already-made)); do not guess it from the sampling method or the shape of an identifier. The Tissue Section is the specimen on the slide (the Specimen Description item).
 - **Limits of this test data for block and section**: the WG-26 data can test the full block and section mapping on only these 4 series, so use TCGA slides from IDC as well (see [Other IDC collections](#other-idc-collections)) and cover the other cases with synthetic datasets. For real block and section data (block and section identifiers, thickness, level, number of sections) the laboratory information system (LIS) is the better source; DICOM2SPHN does not read a LIS.
 - Typical content of the steps: processing type (specimen processing, staining, sampling), collection (excision, biopsy), sampling method (dissection), fixative (neutral buffered formalin, formalin, formaldehyde), embedding medium (paraffin wax), and the stains (**hematoxylin and eosin** in most, also spirit-soluble eosin and silver stain), with parent specimen identifiers and types.
 - **The same concept comes with SCT codes, retired SRT codes and DCM codes** (e.g. "Using substance" as SCT 424361007 and SRT G-C350; "Fixative" as SCT 430864009 and SRT F-6221B, also with the meaning "Tissue Fixative"), and with errors: `DCM:111797` instead of 111707, `SRT:F6221B` without the hyphen, `SRT:111726` with a DCM code value, a concept name meaning ending in `")`, and the code meaning as the value (`Fixative`, `Tissue stain`). Match on code values through the existing SRT → SCT mapping, never on the meaning, and log what is not recognized.
@@ -408,16 +434,16 @@ Points to watch:
 - The Numerical Aperture in the same file is `075`, probably meant as 0.75. Do not correct it silently: an aperture above 1.7 is not plausible and gives a warning (immersion oil allows up to about 1.52, special objectives up to about 1.7; limit raised from 1.5 on 2026-12-22).
 - In HTAN the slide is made by Block sectioning, but its parent is the collected specimen itself (type "Gross specimen", no cassette). That parent is not a Tissue Block but a general SPHN Sample, because there is no cassette (see [Decisions already made](#decisions-already-made)).
 
-### Later, not in this brief
+## Later, not in this brief
 
-**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the first candidates after step 6; ask the user.
+**Antibody, Probe and Marker Panel**: the WG-26 files have no data for them, but DICOM can carry it in the staining step, and some IDC collections do (see [Other IDC collections](#other-idc-collections)). They are the first candidates after step 8; ask the user.
 
 **Molecular Test, Molecular Test Result and Variant Finding** describe results. No source for them was found in the whole-slide images; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
 
 ## Updating the docs
 
-- [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md): "Current state in DICOM2SPHN", the steps (mark the done ones) and "Configuration" (no longer "proposed").
+- [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md): "Current state in DICOM2SPHN", the steps (mark the done ones) and "Configuration".
 - [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md): the whole-slide SOP class maps to the SDPI classes when the SDPI schema is loaded.
 - [README.md](../README.md): features and configuration.
 - [tests/README.md](../tests/README.md): the new test files and the SDPI schema file.
-- This brief: mark the steps that are done, or remove it when everything is implemented.
+- This brief: mark the steps that are done, also in the first paragraph, or remove it when everything is implemented.

@@ -223,7 +223,7 @@ Notes:
 
 ## Current state in DICOM2SPHN
 
-Implemented (steps 2 to 5 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22):
+Implemented (steps 2 to 5 and 7 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md), 2026-12-22 and 2026-12-23):
 
 * The VL Whole Slide Microscopy Image Storage SOP Class is allowed by default (see [Supported_DICOM_SOP_Classes.md](Supported_DICOM_SOP_Classes.md)). When the SDPI schema is loaded (`[SDPI] sdpi_rdf_schema_file_path`), a whole-slide series becomes an SDPI WholeSlideImagingSeries with SDPI WholeSlideImagingFrames; without it, a general SPHN ImagingSeries and ImagingFrame. The modality code is DCM `SM`.
 * **One SPHN ImagingFrame per instance**, not per tile. The SPHN ImagingSeries *has number of frames* counts these frames.
@@ -257,13 +257,15 @@ Implemented (steps 2 to 5 of [SDPI-Implementation-Brief.md](SDPI-Implementation-
 
 ### Steps for a whole-slide implementation
 
+This is the first, short list. Its numbers are not the step numbers of the [implementation brief](SDPI-Implementation-Brief.md#steps), which is the detailed plan.
+
 1. Done: recognize whole-slide instances by the SOP Class UID.
 2. Done: skip the tile loop: one SPHN frame per selected instance.
 3. Done: select the instances to convert with a configuration option (see [Configuration](#configuration)): which image types (`VOLUME`, `THUMBNAIL`, `LABEL`, `OVERVIEW`), and for `VOLUME` only the base level or all pyramid levels. The instances that are left out are skipped.
 4. Done: fill the ImageDimensions from the Total Pixel Matrix, and the PixelDimensions from the Pixel Measures as today.
 5. Done: check the Imaged Volume against Total Pixel Matrix × Pixel Spacing, with a warning.
 6. Read the optical paths and specimen attributes into the SDPI classes (draft SDPI dataset 2027.2). Done: the focus method, the extended depth of field, the optical paths, the slide, tissue and staining, the sample retrieval and the cytology slides. Not done: antibodies, probes and marker panels.
-7. Test with public whole-slide DICOM data, e.g. the NCI Imaging Data Commons or the sample data of the DICOM WSI working group (WG-26), from several scanner vendors.
+7. Done: test with public whole-slide DICOM data of several scanner vendors, from the NCI Imaging Data Commons and the DICOM WSI working group (WG-26). The results are in [step 6 of the brief](SDPI-Implementation-Brief.md#6-check-with-real-data-done-2026-12-23).
 
 ### Configuration
 

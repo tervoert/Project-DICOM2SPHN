@@ -6,7 +6,7 @@ Guidance for Claude sessions in this repository (desktop app, VS Code or termina
 
 DICOM2SPHN reads imaging metadata from a DICOMweb server (PACS) and writes JSON for the SPHN Connector, which turns it into RDF of the **SPHN RDF schema 2027.1 (pre-release)**. See [README.md](README.md).
 
-The pathology extension **SDPI** (release 2027.2, draft) adds whole-slide imaging, tissue samples, microscope optics, staining and biomarker results. It is designed in the docs, but **no Python classes exist for it yet**.
+The pathology extension **SDPI** (release 2027.2, draft) adds whole-slide imaging, tissue samples, microscope optics, staining and biomarker results. The classes for the whole-slide series and frame, optical paths, slide, tissue block and section, and staining are implemented in `sdpi_concepts/`. **Not implemented**: Antibody, Probe, Marker Panel, Molecular Test, Molecular Test Result and Variant Finding. The SDPI schema is optional (`[SDPI]` in `config.toml`). The state of each step is in [docs/SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md).
 
 ## Layout
 
@@ -17,6 +17,7 @@ src/dicom2sphn/
 ├── data_store.py            Holds the SPHN concept objects of the current patient
 ├── data_converter.py        DICOM values → SPHN codes, quantities, units
 ├── sphn_concepts/           One pydantic class per SPHN concept (sphn_<snake_case>.py)
+├── sdpi_concepts/           One pydantic class per SDPI concept (sdpi_<snake_case>.py, class SDPI<ClassName>)
 ├── sphn_schema_graph.py     Loads the SPHN RDF schema (rdflib), value set and code checks, namespaces
 ├── snomed_ct_terminology.py, ucum_terminology.py
 └── import_config_settings.py  Reads config.toml
@@ -70,9 +71,9 @@ English, short sentences, plain words. Say what is true now and what is not done
 
 | Topic | Doc |
 |---|---|
-| Whole-slide DICOM, pyramid, mapping to SPHN, SDPI attribute table, proposed `[whole_slide_imaging]` config | [docs/Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md) |
+| Whole-slide DICOM, pyramid, mapping to SPHN, SDPI attribute table, `[whole_slide_imaging]` config | [docs/Whole-Slide-Imaging.md](docs/Whole-Slide-Imaging.md) |
 | Staining, antibody, probe, marker panel, molecular test and result, marker database | [docs/Staining-and-Markers.md](docs/Staining-and-Markers.md) |
 | Sample Processing predecessors and `model_rebuild()` | [docs/Sample-Processing.md](docs/Sample-Processing.md) |
 | Image and pixel dimensions | [docs/Pixel-and-Image-Dimensions.md](docs/Pixel-and-Image-Dimensions.md) |
 | Supported SOP classes | [docs/Supported_DICOM_SOP_Classes.md](docs/Supported_DICOM_SOP_Classes.md) |
-| Plan for the SDPI implementation | [docs/SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md) |
+| Plan and state of the SDPI implementation, decisions, test data | [docs/SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md) |
