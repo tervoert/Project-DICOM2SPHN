@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22); step 6 (check with real data) is open.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data) on 2026-12-23.
 
 ## Goal
 
@@ -243,7 +243,28 @@ What these slides add:
 - Run `3f54b6373d0a6e20`, `PRAMANAPATIENT2`, `HOL202503` and the three IDC smears on Orthanc.
 - Update the rules in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), and the sentence in [Sample-Processing.md](Sample-Processing.md) that says the conversion does not write the sample retrieval yet.
 
-### 6. Check with real data
+### 6. Check with real data (done 2026-12-23)
+
+Done (outputs and logs in the git-ignored `output/step6/`):
+
+- **WG-26** (`scripts/patient_ids_wsi.txt`, 140 patients, 2 jobs, 37 min): 136 exported, no error. 4 exported nothing, correctly: `WG26-NOPID-04`, `-06` and `-08` have only a LABEL, OVERVIEW or LOCALIZER image (not in the default configuration), and in `Aliza-test-0035` the server returns HTTP 404 for the metadata of the base level (the study that is stored for two patients, see [Test data on Orthanc](#test-data-on-orthanc)). 277 whole-slide series of 20 manufacturer names.
+- **IDC** (`scripts/patient_ids_wsi_idc.txt`, 251 patients): all exported, no error. 1,172 whole-slide series: 1,150 Leica (CPTAC-LUAD, TCGA, CGCI) with one H&E Staining each, and the HTAN, smear and EDTA slides. The CPTAC-LUAD patients also have CT on Orthanc, which made the run slow (one patient took more than 10 min); the last 178 patients were run with a temporary configuration that allows only the whole-slide SOP class.
+- **Regression** (`scripts/patient_ids_subset.txt`, 97 radiology patients, none with slides on Orthanc): the output of commit `4dc2270` (before step 2) and of the current code are identical for all 97 patients (`tests/regression/compare_outputs.py`).
+- **Per manufacturer** (WG-26, number of series with the attribute):
+  - Always filled in: the frames, columns and rows, pixel spacing and focus method, for every manufacturer.
+  - Optical path: every series but Huron (12 series). Huron swaps the codes: the illumination type is a color (`SRT R-102C0 FULL Spectrum`) and the color is an illumination type with a wrong code (`DCM 11744`). Both are left out with a warning, so the optical path is empty and not written.
+  - Illumination color in 223 of 277 series; illuminator type only Leica (35 of 41), Aperio, Objective Imaging, Grundium and generic-tiff; lens type only Leica (35); magnification in 79; numerical aperture only Leica (16) and Grundium (3); wavelength only Motic, SamanTree and two 3DHISTECH series; no filter in any WG-26 file. Path description in 98: Hamamatsu, Pramana, Aperio (PixelMed), generic-tiff, Nference, Google and 21 of the 3DHISTECH series.
+  - Extended depth of field: 7 series (Hologic, Pramana, 3DHISTECH). In 19 series of 17 patients (mostly 3DHISTECH) the series has a pyramid with and one without extended depth of field, so the value is not stored (a warning).
+  - Slide identifier in 262 of 277, slide type in 171 (Hamamatsu only 2 of 54, Huron 1 of 12), barcode in 108.
+  - Fluorescence (IDC): `HTA12_1` 27 optical paths per series, `HTA7_940` 36, with wavelengths and filters; the 692 nm light path filter and the numerical aperture `075` give the warnings planned in [Other IDC collections](#other-idc-collections).
+- **Specimen**: 199 slides (WG-26) and 1,172 (IDC), but only **18 Tissue Sections** (all WG-26) with 18 sample retrievals (17 Biopsy, 1 Excision). No Tissue Block, parent sample or sampling step on real data: the files with the full chain (TCGA, Huron) have no collection date. Stainings: 57 H&E, 2 silver, hematoxylin and eosin as two steps (WG-26); 1,150 H&E, 2 Wright-Giemsa, 1 May-Grunwald Giemsa and 19 without code (LOINC, NCIt and RRID immunostains, an EBER probe, steps without substance) in IDC.
+- **Fixed during the check**:
+  - `scripts/run_patient_list.py` took the comment after the PatientID (`PX123  # Aperio`) as part of the ID, so the WSI lists found no patient. A comment after whitespace is now removed (test in `tests/unit/test_patient_id.py`).
+  - Orthanc answers the instance search with the Optical Path Sequence with HTTP 400 "Bad file format" for 22 series (21 `WG26-NOPID` studies that were modified on the server, and the SamanTree slide); their run stopped with an error. The search is now repeated without the Optical Path Sequence, with a warning (`search_whole_slide_instances`, test in `tests/unit/test_whole_slide_imaging.py`).
+- **Cases the code cannot handle, left as they are** (each gives a warning): the Primary Anatomic Structure Sequence written as a text (`SCT:41216001 "Prostate"`, 3 Leica slides); the illumination color SCT 134223000 \|Narrow\| (HTAN), which DICOM CID 8122 has but the SDPI value set does not allow; the container type `SRT G-8439`; annotations (ANN, Microscopy Bulk Simple Annotations) are not supported; the vendor compression method `PHILIPS_DP_1_0`; two CPTAC CT instances whose SOP Instance UID ends with a dot (HTTP 404).
+- **Speed**: Orthanc can take about 100 s for the plain instance list of one SM series (CPTAC-LUAD). Not a problem of the code.
+
+The plan was:
 
 - Run on the WG-26 data on Orthanc, first `scripts/patient_ids_wsi_subset.txt`, then `scripts/patient_ids_wsi.txt` (see [Test data on Orthanc](#test-data-on-orthanc)). Report per vendor which attributes of the table in Whole-Slide-Imaging.md are filled in, and every case the code cannot handle.
 - Then the CPTAC-LUAD slides from IDC (converted from SVS; in `scripts/patient_ids_wsi_idc.txt`). They are good for the pyramid and H&E, not for the specimen chain: IDC lists no fixative or embedding medium for any of the 1,137 series, and the one header that was read has only a staining step.

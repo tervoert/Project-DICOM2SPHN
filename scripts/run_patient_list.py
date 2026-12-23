@@ -2,7 +2,8 @@
 """Run Project-DICOM2SPHN for every DICOM PatientID listed in a text file.
 
 The input file contains one DICOM PatientID per line. Empty lines and lines
-starting with '#' are ignored, and duplicate PatientIDs are processed only once.
+starting with '#' are ignored, a comment after the PatientID (whitespace, then '#')
+is removed, and duplicate PatientIDs are processed only once.
 
 Every patient is processed in a separate 'python -m dicom2sphn' subprocess, so each
 run starts with a fresh logger, DataStore and DICOMweb session. With --jobs N, up to
@@ -61,12 +62,13 @@ def log(message: str) -> None:
 
 
 def read_patient_ids(patient_id_file: Path) -> list[str]:
-    """Read PatientIDs (one per line), skipping empty lines, '#' comments and duplicates."""
+    """Read PatientIDs (one per line), skipping empty lines, '#' comments and duplicates.
+    A comment after the PatientID starts with whitespace and '#' (e.g. 'PX123  # Aperio'); a '#' inside a PatientID is kept."""
     patient_ids: list[str] = []
     seen: set[str] = set()
     with patient_id_file.open(encoding="utf-8-sig") as f:  # utf-8-sig: tolerate a BOM (e.g. files saved by Excel/Notepad)
         for line in f:
-            patient_id = line.strip()
+            patient_id = re.split(r"\s+#", line.strip(), maxsplit=1)[0].strip()
             if not patient_id or patient_id.startswith("#"):
                 continue
             if patient_id in seen:

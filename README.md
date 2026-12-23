@@ -145,7 +145,7 @@ The default patient comes from the CPTAC-LUAD collection of [The Cancer Imaging 
 
 ## Processing a list of patients
 
-The script `scripts/run_patient_list.py` runs DICOM2SPHN for every DICOM PatientID in a text file. The file contains one PatientID per line. Empty lines and lines starting with `#` are ignored, and a PatientID that appears more than once is processed only once.
+The script `scripts/run_patient_list.py` runs DICOM2SPHN for every DICOM PatientID in a text file. The file contains one PatientID per line. Empty lines and lines starting with `#` are ignored, a comment after the PatientID (spaces, then `#`) is removed, and a PatientID that appears more than once is processed only once.
 
 ```bash
 python scripts/run_patient_list.py patient_ids.txt -c config.toml

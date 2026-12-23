@@ -10,6 +10,7 @@ dicom_whole_slide_imaging_reader.py:
           on the SDPI WholeSlideImagingSeries after the last instance
 """
 import pydicom
+import requests
 from pydicom import Dataset
 
 from .context import Context
@@ -83,6 +84,32 @@ WSI_UNIT_DIMENSIONLESS = ("UCUM", "cblnbcbr", "{#}")
 # -----------------------------------------------------------------------------------------------------------------
 # Selection of the instances of a series
 # -----------------------------------------------------------------------------------------------------------------
+
+#
+# Edwin 2026-12-22
+#
+def search_whole_slide_instances(dw_client, study_instance_uid: str, series_instance_uid: str, context: Context, indent: int=0) -> list[Dataset]:
+    """
+    Returns the instances of a whole-slide series from a QIDO-RS instance search with WSI_QIDO_INCLUDE_FIELDS.
+    Orthanc answers HTTP 400 ("Bad file format") when it cannot read the Optical Path Sequence of an instance (seen for
+        a SamanTree slide). Then the search is repeated without the Optical Path Sequence, with a warning: the pyramids
+        are then found without the Optical Path Identifiers (the channels of a fluorescence slide can be merged). The
+        optical paths of the series still come from the metadata (WADO-RS) of the converted instances.
+    """
+    assert isinstance(context, Context)
+
+    try:
+        response_json = dw_client.search_for_instances(study_instance_uid=study_instance_uid, series_instance_uid=series_instance_uid,
+                                                       fields=list(WSI_QIDO_INCLUDE_FIELDS), get_remaining=False)
+    except requests.exceptions.HTTPError as error:
+        context.logger.warning(" "*(indent+0) + f"The DICOMweb server could not search the whole-slide instances of series '{series_instance_uid}'"
+                               f" with the Optical Path Sequence ('{error}'); searched again without it: the pyramid levels are found"
+                               " without the Optical Path Identifiers")
+        fields = [field for field in WSI_QIDO_INCLUDE_FIELDS if field != "00480105"]
+        response_json = dw_client.search_for_instances(study_instance_uid=study_instance_uid, series_instance_uid=series_instance_uid,
+                                                       fields=fields, get_remaining=False)
+    return [Dataset.from_json(item_json) for item_json in response_json]
+
 
 #
 # Edwin 2026-12-22

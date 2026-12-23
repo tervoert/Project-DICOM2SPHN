@@ -354,13 +354,17 @@ def test_sdpi_equality(sdpi_context):
 class FakeDICOMwebClient:
     """Answers the QIDO-RS instance search and the WADO-RS metadata of a list of datasets"""
 
-    def __init__(self, datasets: list[Dataset], missing_metadata: set[str] | None = None):
+    def __init__(self, datasets: list[Dataset], missing_metadata: set[str] | None = None, bad_optical_path: bool = False):
         self.datasets = datasets
         self.missing_metadata = missing_metadata or set()
+        self.bad_optical_path = bad_optical_path    # HTTP 400 for a search with the Optical Path Sequence, as Orthanc for one slide
         self.search_fields: list = []
 
     def search_for_instances(self, study_instance_uid, series_instance_uid, fields=None, get_remaining=False):
         self.search_fields.append(fields)
+        if self.bad_optical_path and fields is not None and "00480105" in fields:
+            import requests
+            raise requests.exceptions.HTTPError("400 Client Error: Bad Request")
         if fields is None:      # The default response: no Image Type, no Total Pixel Matrix
             return [dataset(SOPClassUID=d.SOPClassUID, SOPInstanceUID=d.SOPInstanceUID, NumberOfFrames=d.NumberOfFrames).to_json_dict()
                     for d in self.datasets]
@@ -414,3 +418,13 @@ def test_series_processor_with_sdpi(sdpi_context):
     assert columns == [10000, 40000]                # the thumbnail has no metadata (HTTP 404) and is skipped
     assert series.has_focus_method_code.has_identifier == "570101010000100"
     assert sdpi_context.data_store.skipped_whole_slide_image_type_dict == {"LABEL": 1}
+
+
+def test_series_processor_searches_again_without_the_optical_path_sequence(sdpi_context, caplog):
+    client = FakeDICOMwebClient(whole_slide_series(), bad_optical_path=True)
+    with caplog.at_level(logging.WARNING):
+        series = run_series(sdpi_context, client)
+    assert "searched again without it" in caplog.text
+    assert "00480105" in client.search_fields[1] and "00480105" not in client.search_fields[2]
+    assert type(series) is SDPIWholeSlideImagingSeries
+    assert len(series.has_imaging_frame_list) == 1

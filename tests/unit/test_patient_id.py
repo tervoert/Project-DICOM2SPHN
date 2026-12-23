@@ -181,3 +181,16 @@ def test_script_reads_all_pages(find_script):
     studies = list(find_script.search_all_studies(session, "http://server/dicom-web", 2, 20))
     assert len(studies) == 5
     assert session.offsets == [0, 2, 4]
+
+
+def test_run_patient_list_reads_comments(tmp_path):
+    # scripts/run_patient_list.py: whole-line comments, comments after the PatientID, duplicates; a '#' inside an ID is kept
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "scripts" / "run_patient_list.py"
+    spec = importlib.util.spec_from_file_location("run_patient_list", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    ids = tmp_path / "ids.txt"
+    ids.write_text("# header\n\nPX1  # Aperio, 4 SM\nPX2\t# tab\nPX#3\nPX1\n  PX4  \n", encoding="utf-8")
+    assert module.read_patient_ids(ids) == ["PX1", "PX2", "PX#3", "PX4"]

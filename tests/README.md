@@ -72,7 +72,8 @@ tests/
 │   │                                    Wright-Giemsa, the sample retrieval and the cytology rules
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
-│   │                                    and scripts/find_studies_without_patient_id.py (without a server)
+│   │                                    scripts/find_studies_without_patient_id.py (without a server), and the comments
+│   │                                    in the patient list of scripts/run_patient_list.py
 │   └── test_software_version.py         Software name and version
 └── regression/
     └── compare_outputs.py   Semantic comparison of two output folders

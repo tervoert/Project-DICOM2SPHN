@@ -13,8 +13,8 @@ from .context import Context
 from .data_converter import DataConverter
 from .dicom_specimen_reader import set_whole_slide_specimen_metadata
 from .dicom_whole_slide_imaging_reader import (
-    WSI_QIDO_INCLUDE_FIELDS,
     is_whole_slide_instance,
+    search_whole_slide_instances,
     select_whole_slide_instances,
     set_whole_slide_imaging_series_metadata,
 )
@@ -180,13 +180,8 @@ class DWSeriesProcessor:
             logger.debug(" "*(indent+2) + "Whole-slide instances found: querying the DICOMweb server for the image type and Total Pixel Matrix")
 
             # The default QIDO-RS response has no Image Type, Total Pixel Matrix or Optical Path Sequence
-            instance_search_response_json = dw_client.search_for_instances(
-                study_instance_uid = data_store.study_instance_uid,
-                series_instance_uid = data_store.series_instance_uid,
-                fields = list(WSI_QIDO_INCLUDE_FIELDS),
-                get_remaining = False
-            )
-            instance_search_response_ds_list = [Dataset.from_json(item_json) for item_json in instance_search_response_json]
+            instance_search_response_ds_list = search_whole_slide_instances(dw_client, data_store.study_instance_uid,
+                                                                            data_store.series_instance_uid, context, indent=indent+4)
 
             instance_search_response_ds_list = select_whole_slide_instances(instance_search_response_ds_list, context, indent=indent+4)
             number_of_instances_in_current_series = len(instance_search_response_ds_list)
