@@ -2,7 +2,7 @@
 
 This is a design note for the SDPI pathology extension of SPHN. It describes how the **staining** of a pathology sample is modeled, how the **antibodies, marker panels and probes** used in a staining are described, where the **results** of a staining (biomarker readouts and scores) go, and how a separate **pathology marker database** fits in.
 
-It was written on 2026-12-17 and last updated on 2026-12-20. It is based on:
+It was written on 2026-12-17 and last updated on 2026-12-23. It is based on:
 
 * the SDPI rows (release 2027.2) in the workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`, Concepts sheet, the block after Tissue Section;
 * the SPHN 2027.1 pre-release dataset in the same workbook;
@@ -10,7 +10,7 @@ It was written on 2026-12-17 and last updated on 2026-12-20. It is based on:
 * the marker list and the "recommended structure" in Viktor's email on a pathology marker database;
 * SNOMED CT CH release 2025-12-07 (`snomed-ct-CH-20251207.ttl`), in which every SNOMED CT code in this note was checked.
 
-**Nothing of this is implemented in DICOM2SPHN yet.** For the whole-slide image itself, see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md). For the SampleProcessing chain, see [Sample-Processing.md](Sample-Processing.md).
+**In DICOM2SPHN only the Staining is implemented** (2026-12-22), with a code from the stain substances (see [DICOM](#dicom)). The Antibody is planned in [step 10 of the implementation brief](SDPI-Implementation-Brief.md#10-antibody-probe-and-marker-panel). The probe, the marker panel and the test results are not implemented. For the whole-slide image itself, see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md). For the SampleProcessing chain, see [Sample-Processing.md](Sample-Processing.md).
 
 
 ## Contents
@@ -372,6 +372,47 @@ The marker-database proposal lists, per marker: *scoring*, *interpretation*, *co
 * the same result can come from different methods (HER2 by IHC or by FISH; MMR by IHC or MSI by PCR).
 
 So the results go in the SPHN result concepts, with the stained sample as the link.
+
+### The SPHN lab concepts: Lab Test Event, Lab Test and Lab Result
+
+SPHN records a laboratory result with three concepts. The molecular test concepts of the next section are built on them.
+
+```
+ Lab Test Event ── hasLabTest (1:n) ─► Lab Test ── hasResult (1:n) ─► Lab Result
+   who, when, which sample               what was tested                the outcome
+                                              ▲                               ▲
+                                              │ subclass                      │ subclass
+                                      sdpi:Molecular Test ── hasResult ─► sdpi:Molecular Test Result
+```
+
+| SPHN concept | Properties (SPHN 2027.1 pre-release) |
+|---|---|
+| **Lab Test Event**: one or more tests on a sample at a given time | lab test 1:n, sample 0:1, datetime 0:1, report datetime 0:1, administrative case 0:1, subject pseudo identifier 1:1, source system 1:n |
+| **Lab Test**: one test | code 1:1 (LOINC or SNOMED CT), instrument 0:1 and test kit 0:1 (Lab Analyzer), result 1:n |
+| **Lab Result**: one outcome | code 0:1, quantity 0:1, string value 0:1, numerical reference 0:1 (Reference Range or Reference Value) |
+
+What SDPI adds:
+
+| SDPI concept | Inherited | New in the subclass |
+|---|---|---|
+| Molecular Test | code, instrument, test kit, result (narrowed to Molecular Test Result) | description, sdpi:target, sdpi:biomarker feature code |
+| Molecular Test Result | code (with a fixed value set), quantity, string value, numerical reference | sdpi:finding, sdpi:compartment, sdpi:cell type code, sdpi:subcellular location code |
+
+What follows from the cardinalities:
+
+* **The patient, the source system, the date and the sample are on the event only.** A test or a result is always reached through its Lab Test Event.
+* **One event has at most one sample.** Results from two tissue sections need two events.
+* **A Molecular Test has at most one target.** ER and PR are two Molecular Tests. They are usually on two sections, one per stain, and then also in two events.
+* **One test can have several results**, e.g. PD-L1 in the tumor and in the immune cells: one Molecular Test Result per compartment.
+
+Example, ER 90 % with strong staining:
+
+1. **Staining**: input = the Tissue Section, with the ER antibody.
+2. **Lab Test Event**: sample = the same Tissue Section, with the patient, the source system and the date of the reading.
+3. **Molecular Test**: the LOINC code of the ER immunostain, target = the ER protein.
+4. **Molecular Test Result**: quantity 90 %, code 260404005 \|Strong\|, compartment *Tumor*.
+
+The staining and the event are not linked directly. They share the Tissue Section.
 
 ### Biomarker readouts: Molecular Test and Molecular Test Result (from SPO)
 
