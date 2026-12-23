@@ -12,6 +12,7 @@ from pydicom import Dataset
 from pydicom.uid import UID
 
 from .context import Context
+from .dicom_clinical_trial_reader import get_clinical_trial_metadata_from_dicom
 from .dicom_imaging_device_reader import get_imaging_device_metadata_from_dicom
 from .dicom_imaging_procedure_code_reader import (
     create_sphn_imaging_procedure_code_list,
@@ -510,6 +511,9 @@ class DWInstanceProcessor:
 
         # Get SPHN ImagingStudy metadata from the entire DICOM SOP Instance Header
         get_study_metadata_from_dicom(instance_ds, context, indent=indent+4)
+
+        # The clinical trial protocol of the study (only with add_clinical_trial_study; Edwin 2026-12-23)
+        get_clinical_trial_metadata_from_dicom(instance_ds, context, indent=indent+4)
 
         # Get SPHN ImagingSeries metadata from the entire DICOM SOP Instance Header
         get_series_metadata_from_dicom(instance_ds, context, indent=indent+4)

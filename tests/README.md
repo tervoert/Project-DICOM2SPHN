@@ -57,6 +57,8 @@ tests/
 │   ├── test_synchronization.py          Cardiac and respiratory synchronization
 │   ├── test_intent.py                   Intent of the imaging procedure
 │   ├── test_imaging_procedure_code.py   Codes of the imaging procedure
+│   ├── test_clinical_trial_study.py     ClinicalTrialStudy: the setting, protocol ID and name, several studies and protocols,
+│   │                                    duplicate imaging procedures, JSON
 │   ├── test_physiologic_state.py        Physiologic state and cardiac procedural state of PET frames
 │   ├── test_whole_slide_imaging.py      Whole-slide images: [whole_slide_imaging] settings, instance selection, Total Pixel Matrix,
 │   │                                    Imaged Volume check, Focus Method, Extended Depth of Field, the SDPI classes, and a series

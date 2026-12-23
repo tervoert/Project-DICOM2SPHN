@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date) and step 8 (preparation steps without a Value Type) on 2026-12-23. Step 9 (clinical trial study, for all image types) is not done yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date) step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23.
 
 ## Goal
 
@@ -364,9 +364,24 @@ Found on 2026-12-23 when step 7 was checked. The error is in the code of step 4,
 - Real data: `HDP202505` with and without the fallback date of step 7.
 - **How many other series have this is not known**: a count over the server was stopped because Orthanc was too slow. Of the 28 series with steps that were read (first content item of one instance), none had it. Run the WG-26 list again with the new warnings and count them. Outputs without these warnings must be the same as in step 6.
 
-### 9. Clinical trial study
+### 9. Clinical trial study (done 2026-12-23)
 
-Not done yet. Asked by the user on 2026-12-23. This step is about **all image types** (CT, MR, PET, X-ray and whole-slide), not only whole-slide images, and does not need the SDPI schema.
+Done:
+
+- `sphn_concepts/sphn_clinical_trial_study.py` (`SPHNClinicalTrialStudy`), the reader `dicom_clinical_trial_reader.py`, the setting `add_clinical_trial_study = false` in `[data_processing]` (chosen by the user), and the calls in `dw_instance_processor.py` and `dw_patient_processor.py`. The trials are written in the JSON after the Imaging Procedures. The rules below are implemented as proposed. See [Clinical-Trial-Study.md](Clinical-Trial-Study.md).
+- 29 tests in `tests/unit/test_clinical_trial_study.py`.
+- Real data, setting on (104 patients: the 97 radiology patients of `scripts/patient_ids_subset.txt` and 7 IDC patients; outputs in the git-ignored `output/step9/`): 13 patients have a protocol. Each gets one ClinicalTrialStudy, and that is the only difference to step 6. The values:
+  - Radiology (ACRIN/I-SPY collections): `6657` "MRI EVALUATION OF STAGE III BREAST PATIENTS" (ISPY1, 2 patients), `6698` "BREAST DWI-MRI BIOMARKERS FOR RESPONSE TO NEOADJUVANT TREATMENT" (2 patients), `6668` (2 ACRIN-NSCLC-FDG-PET patients). Up to 5 Imaging Procedures per trial.
+  - `6668` comes with two names, "POSITRON EMISSION TOMOGRAPHY PRE-AND POST-TREATMENT" and "Positron_Emission_Tomography_Pre-_and_Post-treatment_Assessment_". For `ACRIN-NSCLC-FDG-PET-131` both are in the patient's studies: the first is kept, with the warning.
+  - Whole-slide (IDC): `HTAN-HMS` and `HTAN-WUSTL` without a name, `TCGA-LUAD`, `CGCI-HTMCP-DLBCL`, `CMB-AML`, `CMB-MML` and `BoneMarrowWSI-PediatricLeukemia` (ID and name the same). Their other Protocol IDs are DOIs of the IDC collections (issuer `DOI`), logged at debug level. No NCT number was found.
+  - No value looks like a placeholder. The values name collections of TCIA and IDC, not trials of a hospital.
+  - No study with two protocols was found.
+- Setting off: the 13 patients are identical to step 6, and their logs have no trial lines.
+- Whether the SPHN Connector accepts the concept is not checked.
+
+The plan was:
+
+Asked by the user on 2026-12-23. This step is about **all image types** (CT, MR, PET, X-ray and whole-slide), not only whole-slide images, and does not need the SDPI schema.
 
 **The SPHN concept**: `sphn:ClinicalTrialStudy` ("describes a study, research or clinical trial") in the official SPHN 2027.1 schema has only these properties. All three can come from DICOM:
 

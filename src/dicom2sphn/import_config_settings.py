@@ -361,6 +361,9 @@ def import_config_settings(config_file: Path, context: Context, indent: int=0) -
         raise ImportConfigSettingsError(f"The setting 'guess_synchronization_from_text' must be a boolean or string ('True'/'False'), got: '{result_5}'.")
     context.guess_synchronization_from_text = result_5_bool
 
+    # Optional: the SPHN ClinicalTrialStudy from the DICOM Clinical Trial Subject Module (default: false; Edwin 2026-12-23)
+    context.add_clinical_trial_study = read_add_clinical_trial_study_setting(data_processing_settings, context, indent=indent+2)
+
     context.logger.info(" "*(indent+0) + "Successfully processed the data processing settings.")
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -1246,3 +1249,26 @@ def get_fallback_sample_collection_datetime_from_dicom_options_settings(settings
 
     # Combine date and time in UTC, as for the other fallback datetimes (see get_fallback_contrast_agent_datetime_from_dicom_options_settings)
     return datetime.combine(result_date, result_time, tzinfo=UTC)
+
+
+#
+# Edwin 2026-12-23
+#
+def read_add_clinical_trial_study_setting(data_processing_settings: dict, context: Context, indent: int=0) -> bool:
+    """
+    Returns the optional setting 'add_clinical_trial_study' of the 'data_processing' settings (default: false): add an
+    SPHN ClinicalTrialStudy from the DICOM Clinical Trial Subject Module (see docs/Clinical-Trial-Study.md).
+    A value that is not a boolean or the string 'true' or 'false' gives an ImportConfigSettingsError.
+    """
+    assert isinstance(data_processing_settings, dict)
+    assert isinstance(context, Context)
+    assert isinstance(indent,int) and indent>=0
+
+    value = data_processing_settings.get("add_clinical_trial_study", False)
+    result = value if isinstance(value, bool) else None
+    if isinstance(value, str):
+        result = {"true": True, "false": False}.get(value.strip().lower())
+    if result is None:
+        raise ImportConfigSettingsError(f"The setting 'add_clinical_trial_study' must be a boolean or string ('True'/'False'), got: '{value}'.")
+    context.logger.info(" "*(indent+0) + f"add_clinical_trial_study = {result}")
+    return result

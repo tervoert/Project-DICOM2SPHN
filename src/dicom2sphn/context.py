@@ -43,6 +43,7 @@ class Context(BaseModel):
 
     guess_contrast_agent_phase_from_series_description: bool = False   # See docs/Contrast-Agent-Phase.md
     guess_synchronization_from_text: bool = False                      # Series Description (0008,103E), Protocol Name (0018,1030); see docs/Synchronization.md
+    add_clinical_trial_study: bool = False                             # SPHN ClinicalTrialStudy from the Clinical Trial Subject Module; see docs/Clinical-Trial-Study.md
 
     wsi_include_image_types: list[str] = Field(default_factory=lambda: ["VOLUME"])  # [whole_slide_imaging]; see docs/Whole-Slide-Imaging.md
     wsi_volume_pyramid_levels: str = "base"                                          # "base" or "all"

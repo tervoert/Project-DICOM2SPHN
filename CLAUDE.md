@@ -76,4 +76,5 @@ English, short sentences, plain words. Say what is true now and what is not done
 | Sample Processing predecessors and `model_rebuild()` | [docs/Sample-Processing.md](docs/Sample-Processing.md) |
 | Image and pixel dimensions | [docs/Pixel-and-Image-Dimensions.md](docs/Pixel-and-Image-Dimensions.md) |
 | Supported SOP classes | [docs/Supported_DICOM_SOP_Classes.md](docs/Supported_DICOM_SOP_Classes.md) |
+| Clinical trial study (all image types), `add_clinical_trial_study` | [docs/Clinical-Trial-Study.md](docs/Clinical-Trial-Study.md) |
 | Plan and state of the SDPI implementation, decisions, test data | [docs/SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md) |

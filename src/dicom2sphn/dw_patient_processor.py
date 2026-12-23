@@ -9,6 +9,7 @@ from datetime import timedelta
 from pydicom import Dataset
 
 from .context import Context
+from .dicom_clinical_trial_reader import add_clinical_trial_studies_of_the_study
 from .dw_study_processor import DWStudyProcessor
 from .tools import is_valid_string
 
@@ -141,6 +142,8 @@ class DWPatientProcessor:
             # toDo: Edwin - 2025-07-27 - Check if the SPHN ImagingProcedure is having any data
 
             # Add the SPHN ImagingProcedure to the SPHN ImagingProcedure list in the data_store
+            # stored_imaging_procedure: the one in the list for this study (its own, or the equal one stored before)
+            stored_imaging_procedure = None
             if data_store.sphn_imaging_procedure is not None:
 
                 assert isinstance(data_store.sphn_imaging_procedure_list, list)
@@ -149,8 +152,11 @@ class DWPatientProcessor:
                 if not context.add_only_unique_sphn_imaging_procedures \
                     or data_store.sphn_imaging_procedure not in data_store.sphn_imaging_procedure_list:
                     data_store.sphn_imaging_procedure_list.append(data_store.sphn_imaging_procedure)
+                    stored_imaging_procedure = data_store.sphn_imaging_procedure
                     logger.debug(" "*(indent+2) + "Added the SPHN ImagingProcedure to the list in the data_store")
                 else:
+                    stored_imaging_procedure = next(procedure for procedure in data_store.sphn_imaging_procedure_list
+                                                    if procedure == data_store.sphn_imaging_procedure)
                     logger.debug(" "*(indent+2) + "SPHN ImagingProcedure not added to the list" +
                                 " in the data_store as a similar SPHN ImagingProcedure already existed." +
                                 f" in study number : '{data_store.current_study_number}'" +
@@ -162,6 +168,9 @@ class DWPatientProcessor:
                             f" in study number : '{data_store.current_study_number}'" +
                             f" for patient with PatientID: '{data_store.patient_id}'"
                 )
+
+            # The SPHN ClinicalTrialStudies of the study's protocols (only with add_clinical_trial_study; Edwin 2026-12-23)
+            add_clinical_trial_studies_of_the_study(stored_imaging_procedure, context, indent=indent+2)
 
             # ---------------------------------------------------------------------------------------------------------
 

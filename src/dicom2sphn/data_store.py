@@ -17,6 +17,7 @@ from .sdpi_concepts.sdpi_histology_slide import SDPIHistologySlide
 from .sdpi_concepts.sdpi_optical_path import SDPIOpticalPath
 from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
 from .sphn_concepts.sphn_body_site import SPHNBodySite
+from .sphn_concepts.sphn_clinical_trial_study import SPHNClinicalTrialStudy
 from .sphn_concepts.sphn_code import SPHNCode
 from .sphn_concepts.sphn_contrast_agent_administration_event import (
     SPHNContrastAgentAdministrationEvent,
@@ -144,6 +145,10 @@ class DataStore:
     sphn_sample_list: list[SPHNSample]                                              # Written through the slides and the steps
     sphn_sample_processing_list: list[SPHNSampleProcessing]                         # The sampling steps and the SDPI Stainings, written at patient level
 
+    # Clinical trial studies (only with add_clinical_trial_study, see docs/Clinical-Trial-Study.md): one per protocol,
+    # written at patient level after the Imaging Procedures
+    sphn_clinical_trial_study_dict: dict[tuple[str, str], SPHNClinicalTrialStudy]  # Key: ('id', Protocol ID) or ('name', Protocol Name)
+
     #
     # Study level
     #
@@ -156,6 +161,10 @@ class DataStore:
     intent_candidate_list: list[tuple[int, tuple[str, str, str], str]]|None=None       # The SPHN Intent candidates of the imaging study (dicom_intent_reader.py)
     intent_checked_text_list: list[tuple[int, str, str]]|None=None                    # The texts already checked for intent keywords in the imaging study
     imaging_procedure_code_candidate_list: list[tuple[int, tuple[str, str, str], str]]|None=None  # The DICOM imaging procedure codes of the study (dicom_imaging_procedure_code_reader.py)
+    # The clinical trial protocols of the study (dicom_clinical_trial_reader.py): key as in sphn_clinical_trial_study_dict,
+    # value (Protocol ID, the first Protocol Name that is not empty)
+    clinical_trial_protocol_dict: dict[tuple[str, str], tuple[str|None, str|None]]|None=None
+    clinical_trial_logged_message_set: set[str]|None=None                         # Messages already logged in the study
 
     sphn_imaging_series_list: list[SPHNImagingSeries]
 
@@ -400,6 +409,7 @@ class DataStore:
         self.sdpi_histology_slide_dict = {}
         self.sphn_sample_list = []
         self.sphn_sample_processing_list = []
+        self.sphn_clinical_trial_study_dict = {}
 
         self.skipped_sop_class_uid_dict = {}
         self.skipped_frame_type_dict = {}
@@ -475,6 +485,10 @@ class DataStore:
         for sample_processing in self.sphn_sample_processing_list:
             sample_processing.get_json_dict(content, 'fake_id')
 
+        # The SPHN ClinicalTrialStudies: they refer to the Imaging Procedures written above (Edwin 2026-12-23)
+        for clinical_trial_study in self.sphn_clinical_trial_study_dict.values():
+            clinical_trial_study.get_json_dict(content, 'fake_id')
+
         # Create the final output dictionary
         output_dict = {
             "id": self.file_id,
@@ -548,6 +562,7 @@ class DataStore:
         self.sdpi_histology_slide_dict = {}
         self.sphn_sample_list = []
         self.sphn_sample_processing_list = []
+        self.sphn_clinical_trial_study_dict = {}
 
     # -----------------------------------------------------------------------------------------------------------------
     # Imaging Study level - SPHN ImagingProcedure
@@ -572,6 +587,8 @@ class DataStore:
         self.intent_candidate_list = None
         self.intent_checked_text_list = None
         self.imaging_procedure_code_candidate_list = None
+        self.clinical_trial_protocol_dict = {}
+        self.clinical_trial_logged_message_set = set()
         self.study_contrast_agent_given = False
         self.sphn_imaging_series_list = []
 

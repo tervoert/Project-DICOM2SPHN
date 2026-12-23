@@ -177,6 +177,11 @@ guess_contrast_agent_phase_from_series_description = true
 # 'ECG gated', 'BestDiast' (see docs/Synchronization.md).
 guess_synchronization_from_text = true
 
+# Set to true to add an SPHN ClinicalTrialStudy for each clinical trial or research protocol of the patient, from the
+# DICOM Clinical Trial Protocol ID (0012,0020) and Name (0012,0021), linked to the SPHN Imaging Procedures of the studies
+# that name it. Off by default: de-identification can replace the Protocol ID (see docs/Clinical-Trial-Study.md).
+add_clinical_trial_study = false
+
 [whole_slide_imaging]
 # VL Whole Slide Microscopy images (SOP Class 1.2.840.10008.5.1.4.1.1.77.1.6) store each pyramid level as one instance
 # cut into tiles. One SPHN ImagingFrame is created per instance, not per tile (see docs/Whole-Slide-Imaging.md).
