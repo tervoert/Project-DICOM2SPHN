@@ -129,6 +129,7 @@ def make_context(request: pytest.FixtureRequest, sphn_schema: SPHNSchemaGraph) -
         store.skipped_study_patient_id_dict = {}
         store.sdpi_histology_slide_list = []
         store.sdpi_histology_slide_dict = {}
+        store.sdpi_antibody_list = []
         store.sphn_sample_list = []
         store.sphn_sample_processing_list = []
         store.sphn_clinical_trial_study_dict = {}

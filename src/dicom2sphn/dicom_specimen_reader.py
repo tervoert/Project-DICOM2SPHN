@@ -17,6 +17,7 @@ dicom_specimen_reader.py:
         a Value Type and a description item without a Specimen Identifier are handled with a warning (parse_specimen_step,
         create_specimen_description_concepts).
 """
+import copy
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
 
@@ -29,12 +30,14 @@ from .dicom_whole_slide_imaging_reader import (
     get_allowed_whole_slide_codes,
     log_whole_slide_warning_once,
 )
+from .sdpi_concepts.sdpi_antibody import ANTIBODY_PRODUCT_CODING_SYSTEM, SDPIAntibody
 from .sdpi_concepts.sdpi_histology_slide import SDPIHistologySlide
 from .sdpi_concepts.sdpi_staining import SDPIStaining
 from .sdpi_concepts.sdpi_tissue_block import SDPITissueBlock
 from .sdpi_concepts.sdpi_tissue_section import SDPITissueSection
 from .sdpi_concepts.sdpi_whole_slide_imaging_series import SDPIWholeSlideImagingSeries
 from .sphn_concepts.sphn_code import SPHNCode
+from .sphn_concepts.sphn_protein import PROTEIN_CODING_SYSTEM, SPHNProtein
 from .sphn_concepts.sphn_sample import SPHNSample
 from .sphn_concepts.sphn_sample_processing import SPHNSampleProcessing
 from .tools import (
@@ -62,6 +65,17 @@ EMBEDDING_MEDIUM_NAMES = (("SNOMED", "430863003"), ("DCM", "111716"))  # Tissue 
 SPECIMEN_CONTAINER = ("SNOMED", "434711009")                # Specimen container
 # Specimen collection (SNOMED-RT P3-02000): the concept name of the collection method; one file codes it as DCM 17636008
 SPECIMEN_COLLECTION_NAMES = (("SNOMED", "17636008"), ("DCM", "17636008"))
+# The marker and antibody content items of a staining step (as in the HTAN files of IDC), as get_staining_code_key gives them
+COMPONENT_INVESTIGATED = ("SNOMED", "246094008")            # Component investigated: the marker (a code and a text)
+STAINING_TECHNIQUE = ("SNOMED", "703857004")                # Staining technique, e.g. 406858009 |Fluorescent stain method|
+CLONE = ("NCIT", "C37925")                                  # Clone
+MANUFACTURER_NAME = ("UMLS", "C0947322")                    # Manufacturer Name
+BRAND_NAME = ("DCM", "111529")                              # Brand Name: the catalog number in the HTAN-HMS files
+# Not stored (SDPI has no property for them), only logged (debug)
+CHANNEL = ("NCIT", "C44170")                                # Channel
+CYCLE = ("NCIT", "C25472")                                  # Cycle
+DILUTION = ("UMLS", "C4281604")                             # Dilution
+USING_FLUOROPHORE = ("UMLS", "C0598447")                    # Using Fluorophore
 
 # The processing types (TID 8001 Processing type values)
 PROCESSING_TYPE_COLLECTION = ("SNOMED", "17636008")         # Specimen collection (SNOMED-RT P3-02000)
@@ -73,6 +87,7 @@ SLIDE_TYPE_CODE = "433466003"                               # Microscope slide: 
 TISSUE_CASSETTE_CODE = "434464009"                          # Tissue cassette: the container of a tissue block
 SPECIMEN_CODE = "123038009"                                 # Specimen: sphn:Sample sphn:hasMaterialTypeCode (descendants)
 REMOVAL_CODE = "118292001"                                  # Removal (procedure): the collection method of a sample retrieval (and descendants)
+STAINING_METHOD_CODES = ("127790008", "426329006")          # Staining method, FISH: sphn:hasCode of the SDPI Staining (and descendants)
 
 # The cytology slides (get_slide_specimen_type)
 LIQUID_BASED_TECHNIQUE_CODE = "726444000"                   # Liquid-based preparation technique (and descendants, e.g. ThinPrep)
@@ -115,6 +130,15 @@ class SpecimenStep:
     embedding_medium_code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
     container_code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
     collection_method: tuple[str, str, str|None]|None = None
+    # The marker and antibody items of a staining step (get_staining_antibody)
+    component_code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
+    component_text_list: list[str] = field(default_factory=list)
+    staining_technique: tuple[str, str, str|None]|None = None
+    clone: str|None = None
+    manufacturer_name: str|None = None
+    brand_name: str|None = None
+    # Not stored, only logged: (name, value) of Channel, Cycle, Dilution and Using Fluorophore
+    not_stored_list: list[tuple[str, str]] = field(default_factory=list)
     # Every concept name and code value of the step (for the liquid-based technique, which Hologic writes as a name)
     code_list: list[tuple[str, str, str|None]] = field(default_factory=list)
     # The content items whose value was read without a Value Type (0040,A040), and the number of values read (code,
@@ -176,6 +200,17 @@ def _get_first_code(sequence) -> tuple[str, str, str|None]|None:
 #
 def _get_text(value) -> str|None:
     return str(value).strip() if is_valid_string(value) else None
+
+
+#
+# Edwin 2026-12-23
+#
+def get_staining_code_key(code: tuple[str, str, str|None]|None) -> tuple[str, str]|None:
+    """
+    Returns (coding system, code value) of a code of normalize_specimen_code, with the coding system in upper case
+        (NCIt and NCIT, LN, UMLS, RRID): the keys of the marker tables of DataConverter. SNOMED CT stays "SNOMED".
+    """
+    return None if code is None else (code[0].upper(), code[1])
 
 
 #
@@ -243,6 +278,23 @@ def parse_specimen_step(step_item: Dataset) -> SpecimenStep:
             step.container_code_list.append(code)
         elif name_key in SPECIMEN_COLLECTION_NAMES and code is not None:
             step.collection_method = code
+        else:
+            upper_name_key = get_staining_code_key(name)
+            if upper_name_key == COMPONENT_INVESTIGATED:
+                if code is not None:
+                    step.component_code_list.append(code)
+                elif text is not None:
+                    step.component_text_list.append(text)
+            elif upper_name_key == STAINING_TECHNIQUE:
+                step.staining_technique = code
+            elif upper_name_key == CLONE:
+                step.clone = text
+            elif upper_name_key == MANUFACTURER_NAME:
+                step.manufacturer_name = text
+            elif upper_name_key == BRAND_NAME:
+                step.brand_name = text
+            elif upper_name_key in (CHANNEL, CYCLE, DILUTION, USING_FLUOROPHORE) and (code is not None or text is not None):
+                step.not_stored_list.append((name[2] or name[1], text if text is not None else f"{code[2] or code[1]} ({code[0]} {code[1]})"))
 
     return step
 
@@ -266,12 +318,83 @@ def get_specimen_module_key(instance_ds: Dataset) -> tuple:
 
 
 #
-# Edwin 2026-12-22
+# Edwin 2026-12-23
+#
+def _get_matching_description_item(kept_sequence: Sequence, item: Dataset, position: int, number_of_items: int) -> Dataset|None:
+    """
+    Returns the item of the kept Specimen Description Sequence that describes the same specimen as an item of a later
+        instance: the one with the same Specimen Identifier. Without an identifier (or with one that is not unique):
+        the item at the same position, only when both sequences have the same number of items. Else None.
+    """
+    identifier = _get_text(item.get("SpecimenIdentifier", None))
+    if identifier is not None:
+        matches = [kept for kept in kept_sequence if _get_text(kept.get("SpecimenIdentifier", None)) == identifier]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) == 0:
+            return None
+    return kept_sequence[position] if len(kept_sequence) == number_of_items else None
+
+
+#
+# Edwin 2026-12-23
+#
+def _get_step_content(step_item: Dataset) -> list:
+    """Returns the content items of a preparation step, to compare steps (the JSON form, without the order of the keys)"""
+    return [content_item.to_json_dict() for content_item in step_item.get("SpecimenPreparationStepContentItemSequence", None) or []]
+
+
+#
+# Edwin 2026-12-23
+#
+def add_specimen_steps_of_instance(specimen_ds: Dataset, instance_ds: Dataset, context: Context, indent: int=0) -> int:
+    """
+    Adds the preparation steps of a later instance of the series to the kept Specimen Module (specimen_ds), for each
+        specimen (matched by Specimen Identifier, else by position when both have the same number of specimens):
+        a step is added when no step that was kept before this instance has the same content items. Steps that occur
+        twice in one instance are kept as they are. This gives e.g. one staining step per channel when each instance
+        of a multiplexed slide has only the staining of its own channel (HTAN-HMS).
+    Returns the number of steps added.
+    """
+    assert isinstance(specimen_ds, Dataset)
+    assert isinstance(instance_ds, Dataset)
+    assert isinstance(context, Context)
+
+    kept_sequence = specimen_ds.get("SpecimenDescriptionSequence", None) or Sequence()
+    instance_sequence = instance_ds.get("SpecimenDescriptionSequence", None) or Sequence()
+    number_of_added_steps = 0
+
+    for position, item in enumerate(instance_sequence):
+        kept_item = _get_matching_description_item(kept_sequence, item, position, len(instance_sequence))
+        if kept_item is None:
+            continue
+        kept_steps = kept_item.get("SpecimenPreparationSequence", None)
+        kept_contents = [_get_step_content(step_item) for step_item in kept_steps or []]
+        new_steps = [step_item for step_item in item.get("SpecimenPreparationSequence", None) or []
+                     if _get_step_content(step_item) not in kept_contents]
+        if len(new_steps) == 0:
+            continue
+        if kept_steps is None:
+            kept_item.SpecimenPreparationSequence = Sequence()
+            kept_steps = kept_item.SpecimenPreparationSequence
+        for step_item in new_steps:
+            kept_steps.append(copy.deepcopy(step_item))
+        number_of_added_steps += len(new_steps)
+
+    if number_of_added_steps > 0:
+        context.logger.debug(" "*(indent+0) + f"Whole-slide specimen: {number_of_added_steps} preparation step(s) of this instance added")
+    return number_of_added_steps
+
+
+#
+# Edwin 2026-12-23
 #
 def collect_whole_slide_specimen(instance_ds: Dataset, context: Context, indent: int=0) -> None:
     """
-    Keeps the Specimen Module of the first whole-slide instance of the series (data_store.whole_slide_specimen_ds).
-    A later instance with a different slide (get_specimen_module_key) gives a warning once per series; the first is used.
+    Keeps the Specimen Module of the first whole-slide instance of the series (data_store.whole_slide_specimen_ds), and
+        adds the preparation steps of the later instances with the same slide (add_specimen_steps_of_instance).
+    A later instance with a different slide (get_specimen_module_key) gives a warning once per series; the first is used
+        and the steps of that instance are not added.
     Only with the SDPI schema.
     """
     assert isinstance(instance_ds, Dataset)
@@ -289,13 +412,16 @@ def collect_whole_slide_specimen(instance_ds: Dataset, context: Context, indent:
         specimen_ds = Dataset()
         for keyword in SPECIMEN_MODULE_KEYWORDS:
             if keyword in instance_ds:
-                setattr(specimen_ds, keyword, instance_ds.get(keyword))
+                # A copy: the steps of later instances are added to it
+                setattr(specimen_ds, keyword, copy.deepcopy(instance_ds.get(keyword)))
         data_store.whole_slide_specimen_ds = specimen_ds
         data_store.whole_slide_specimen_key = key
         context.logger.debug(" "*(indent+0) + f"Whole-slide specimen: Container Identifier '{key[0]}', Barcode '{key[1]}', Specimen Identifiers {list(key[2])}")
     elif key != data_store.whole_slide_specimen_key:
         log_whole_slide_warning_once(f"The whole-slide instances of series '{data_store.series_instance_uid}' have a different"
                                      f" slide or specimen ({data_store.whole_slide_specimen_key} and {key}); the first is used", context, indent)
+    else:
+        add_specimen_steps_of_instance(data_store.whole_slide_specimen_ds, instance_ds, context, indent)
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -303,16 +429,20 @@ def collect_whole_slide_specimen(instance_ds: Dataset, context: Context, indent:
 # -----------------------------------------------------------------------------------------------------------------
 
 #
-# Edwin 2026-12-22
+# Edwin 2026-12-23
 #
 def get_staining_method_code(step: SpecimenStep, context: Context, indent: int=0) -> str|None:
     """
-    Returns the SNOMED CT staining method of a staining step from its substances ("Using substance"), or None:
-        - hematoxylin with water or spirit soluble eosin: 104210008 |Hematoxylin and eosin stain method|
-        - Wright stain with Giemsa stain: 104215003 |Wright-Giemsa stain method|
-        - one substance of DICOM CID 8112: its staining method (DataConverter.specimen_stain_substance_2_staining_method)
-        - other substances, several substances, a text or a non SNOMED CT code (e.g. a LOINC immunostain): None, with a
-          warning once per series
+    Returns the SNOMED CT staining method of a staining step, or None:
+        1. from its substances ("Using substance"):
+            - hematoxylin with water or spirit soluble eosin: 104210008 |Hematoxylin and eosin stain method|
+            - Wright stain with Giemsa stain: 104215003 |Wright-Giemsa stain method|
+            - one substance of DICOM CID 8112: its staining method (DataConverter.specimen_stain_substance_2_staining_method)
+        2. else its Staining Technique (SCT 703857004), when it is a staining method that the SDPI Staining allows
+           (127790008 |Staining method| or 426329006 |FISH|, or a descendant), e.g. 406858009 |Fluorescent stain method|
+        3. else an immunostain of the marker table in the substances (a LOINC "... Ag Immune stain"):
+           13269000 |Immunocytochemical stain|
+        4. else None, with a warning once per series (a probe, e.g. EBER, gets its own warning: no SDPI Probe yet)
     """
     assert isinstance(step, SpecimenStep)
     assert isinstance(context, Context)
@@ -322,11 +452,8 @@ def get_staining_method_code(step: SpecimenStep, context: Context, indent: int=0
     described = [f"{code[2] or code[1]} ({code[0]} {code[1]})" for code in step.substance_code_list] + \
                 [f"'{text}' (text)" for text in step.substance_text_list]
 
-    if len(described) == 0:
-        log_whole_slide_warning_once("Whole-slide staining step without a substance: the SDPI Staining has no code", context, indent)
-        return None
-
-    if len(other_substances) == 0:
+    # 1. The substances
+    if len(described) > 0 and len(other_substances) == 0:
         hematoxylin = DataConverter.staining_hematoxylin_substance
         eosins = snomed_substances - {hematoxylin}
         if hematoxylin in snomed_substances and len(eosins) > 0 and eosins <= DataConverter.staining_eosin_substances:
@@ -338,9 +465,137 @@ def get_staining_method_code(step: SpecimenStep, context: Context, indent: int=0
             if method is not None:
                 return method
 
-    log_whole_slide_warning_once(f"Whole-slide staining substances {described} have no SNOMED CT staining method"
-                                 " (only hematoxylin and eosin, Wright and Giemsa, or one substance of DICOM CID 8112); the SDPI Staining has no code", context, indent)
+    # 2. The Staining Technique
+    technique = step.staining_technique
+    if technique is not None:
+        if any(_is_snomed_code_or_descendant(technique, allowed, context) for allowed in STAINING_METHOD_CODES):
+            return technique[1]
+        log_whole_slide_warning_once(f"Whole-slide Staining Technique '{technique}' is not a staining method of the SDPI Staining"
+                                     " (127790008 or 426329006, or a descendant; checked with the SNOMED CT terminology); not used", context, indent)
+
+    # 3. An immunostain
+    substance_keys = [get_staining_code_key(code) for code in step.substance_code_list]
+    if any(key in DataConverter.staining_immunostain_codes for key in substance_keys):
+        return DataConverter.staining_immunostain_method
+
+    # 4. No code
+    probes = [DataConverter.staining_probe_codes[key] for key in substance_keys if key in DataConverter.staining_probe_codes]
+    if len(probes) > 0:
+        log_whole_slide_warning_once(f"Whole-slide staining step with the probe {probes} ({described}): no SDPI Probe, as its target"
+                                     " has no code yet, and no SNOMED CT staining method; the SDPI Staining has no code", context, indent)
+    elif len(described) == 0:
+        log_whole_slide_warning_once("Whole-slide staining step without a substance: the SDPI Staining has no code", context, indent)
+    else:
+        log_whole_slide_warning_once(f"Whole-slide staining substances {described} have no SNOMED CT staining method"
+                                     " (only hematoxylin and eosin, Wright and Giemsa, or one substance of DICOM CID 8112); the SDPI Staining has no code", context, indent)
     return None
+
+
+#
+# Edwin 2026-12-23
+#
+def get_staining_marker(step: SpecimenStep) -> tuple[tuple[str, str]|None, str, tuple[str, str]|None]:
+    """
+    Returns the marker of a staining step: (its code key, a name for the log, (marker name, UniProtKB accession) or None).
+        The marker is the first coded "Component investigated" (with its text for a code of
+        DataConverter.staining_marker_text_2_protein), else an immunostain in "Using substance". (None, ..., None)
+        when the step names no marker.
+    """
+    assert isinstance(step, SpecimenStep)
+
+    texts = [text.strip().lower() for text in step.component_text_list]
+    for code in step.component_code_list:
+        key = get_staining_code_key(code)
+        name = f"{code[2] or code[1]} ({code[0]} {code[1]})" + (f" '{step.component_text_list[0]}'" if len(step.component_text_list) > 0 else "")
+        if key in DataConverter.staining_marker_2_protein:
+            return (key, name, DataConverter.staining_marker_2_protein[key])
+        by_text = DataConverter.staining_marker_text_2_protein.get(key, {})
+        for text in texts:
+            if text in by_text:
+                return (key, name, by_text[text])
+        return (key, name, None)
+
+    for code in step.substance_code_list:
+        key = get_staining_code_key(code)
+        if key in DataConverter.staining_immunostain_codes:
+            return (key, f"{code[2] or code[1]} ({code[0]} {code[1]})", DataConverter.staining_marker_2_protein.get(key))
+
+    if len(step.component_text_list) > 0:
+        return (None, f"'{step.component_text_list[0]}' (text)", None)
+    return (None, "", None)
+
+
+#
+# Edwin 2026-12-23
+#
+def get_staining_antibody(step: SpecimenStep, context: Context, indent: int=0) -> SDPIAntibody|None:
+    """
+    Returns the SDPI Antibody of a staining step, or None. An Antibody is created when the step names an antibody
+        product (an RRID, or an antibody substance of DataConverter.staining_antibody_substance_codes) or an immunostain
+        in "Using substance", and its marker (get_staining_marker) has a UniProtKB accession in the marker table:
+        - has target: an SPHN Protein with the UniProtKB accession
+        - has product code: the RRID (coding system "RRID"); has clone: Clone; has vendor name: Manufacturer Name;
+          has identifier: Brand Name (the catalog number)
+    No Antibody, with a warning once per series that names the marker: an antibody or immunostain whose marker is not in
+        the table, or one without a target (a cytokeratin cocktail, collagen type IV). A secondary antibody (its marker is
+        the protein of an animal) and DNA (Hoechst has an RRID) are only logged. A step without an antibody or
+        immunostain gives no Antibody: it is not guessed from the marker.
+    Channel, Cycle, Dilution and Using Fluorophore are not stored (no SDPI property), only logged.
+    """
+    assert isinstance(step, SpecimenStep)
+    assert isinstance(context, Context)
+
+    logger = context.logger
+    sphn_schema = context.data_store.sphn_schema
+
+    if len(step.not_stored_list) > 0:
+        logger.debug(" "*(indent+0) + f"Whole-slide staining step: not stored (no SDPI property) {step.not_stored_list}")
+
+    substance_keys = [get_staining_code_key(code) for code in step.substance_code_list]
+    product_codes = [code for code in step.substance_code_list if get_staining_code_key(code)[0] == ANTIBODY_PRODUCT_CODING_SYSTEM]
+    is_antibody = len(product_codes) > 0 or any(key in DataConverter.staining_antibody_substance_codes for key in substance_keys)
+    is_immunostain = any(key in DataConverter.staining_immunostain_codes for key in substance_keys)
+
+    marker_key, marker_name, protein = get_staining_marker(step)
+
+    if not is_antibody and not is_immunostain:
+        if marker_key is not None or marker_name != "":
+            logger.debug(" "*(indent+0) + f"Whole-slide staining step with the marker {marker_name} names no antibody: no SDPI Antibody")
+        return None
+
+    if marker_key in DataConverter.staining_marker_without_target:
+        reason, warn = DataConverter.staining_marker_without_target[marker_key]
+        message = f"Whole-slide staining step with the marker {marker_name}: {reason}, no SDPI Antibody"
+        if warn:
+            log_whole_slide_warning_once(message, context, indent)
+        else:
+            logger.info(" "*(indent+0) + message)
+        return None
+
+    if protein is None:
+        log_whole_slide_warning_once(f"Whole-slide staining step with an antibody or immunostain: the marker {marker_name or 'is missing and'}"
+                                     " is not in the marker table (no UniProtKB accession), no SDPI Antibody", context, indent)
+        return None
+
+    product_code = None
+    if len(product_codes) > 0:
+        if len(product_codes) > 1:
+            log_whole_slide_warning_once(f"Whole-slide staining step with the marker {marker_name} has {len(product_codes)} RRIDs; the first is used", context, indent)
+        product_code = SPHNCode(sphn_schema=sphn_schema, has_coding_system_and_version=ANTIBODY_PRODUCT_CODING_SYSTEM,
+                                has_identifier=product_codes[0][1], has_name=product_codes[0][2])
+
+    antibody = SDPIAntibody(
+        sphn_schema = sphn_schema,
+        has_target = SPHNProtein(sphn_schema=sphn_schema, has_code=SPHNCode(
+            sphn_schema=sphn_schema, has_coding_system_and_version=PROTEIN_CODING_SYSTEM, has_identifier=protein[1], has_name=protein[0])),
+        has_product_code = product_code,
+        has_vendor_name = step.manufacturer_name,
+        has_identifier = step.brand_name,
+        has_clone = step.clone
+    )
+    logger.debug(" "*(indent+0) + f"Whole-slide staining step: SDPI Antibody against {protein[0]} (UniProtKB {protein[1]})"
+                 f" from the marker {marker_name}")
+    return antibody
 
 
 #
@@ -680,17 +935,23 @@ def create_specimen_description_concepts(description_item: Dataset, dicom_timezo
             continue
         method = get_staining_method_code(step, context, indent)
         stained_sample = samples.get(node)
+        # One SDPI Antibody per product and patient: an equal one of an earlier step or slide is reused
+        antibody = get_staining_antibody(step, context, indent)
+        if antibody is not None:
+            antibody = get_or_add_concept(data_store.sdpi_antibody_list, antibody)
         staining = SDPIStaining(
             sphn_schema = sphn_schema,
             has_code = SPHNCode(sphn_schema=sphn_schema, has_coding_system_and_version="SNOMED", has_identifier=method) if method is not None else None,
             has_start_datetime = _parse_datetime(step.processing_datetime, dicom_timezone, context, indent),
             has_input_list = [stained_sample] if stained_sample is not None else None,
             has_predecessor_list = producers.get(node),
+            has_antibody_list = [antibody] if antibody is not None else None,
             has_subject_pseudo_identifier_list = [subject],
             has_source_system_list = [source_system]
         )
         data_store.sphn_sample_processing_list.append(staining)
-        logger.debug(" "*(indent+0) + f"Whole-slide specimen {section_name}: SDPI Staining with code '{method}'")
+        logger.debug(" "*(indent+0) + f"Whole-slide specimen {section_name}: SDPI Staining with code '{method}'"
+                     + (" and an SDPI Antibody" if antibody is not None else ""))
 
     return samples.get(section_node)
 

@@ -946,3 +946,107 @@ def test_step_without_a_readable_value_gives_a_warning(sdpi_snomed_context, capl
     assert "no value could be read from preparation step 2; the step is ignored" in caplog.text
     assert "no value could be read from preparation step 3; the step is ignored" in caplog.text
     assert "preparation step 1" not in caplog.text
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 10 part A: the preparation steps of all instances of the series (e.g. one staining step per channel)
+# -----------------------------------------------------------------------------------------------------------------
+
+SILVER = ("SCT", "406951002", "silver stain")
+GIEMSA = ("SCT", "373646006", "Giemsa stain")
+
+
+def stain_step(specimen_identifier: str, substance: tuple[str, str, str]):
+    return specimen_step(specimen_identifier, STAINING, code_content_item(USING_SUBSTANCE_NAME, substance))
+
+
+def he_chain_without_staining():
+    """The H&E slide of he_slide_specimen without its staining step"""
+    description = he_slide_specimen()
+    description.SpecimenPreparationSequence = Sequence(list(description.SpecimenPreparationSequence)[:-1])
+    return description
+
+
+def with_steps(description, *steps):
+    description.SpecimenPreparationSequence = Sequence(list(description.SpecimenPreparationSequence) + list(steps))
+    return description
+
+
+def stainings(store) -> list[SDPIStaining]:
+    return [step for step in store.sphn_sample_processing_list if isinstance(step, SDPIStaining)]
+
+
+def test_one_staining_step_per_instance(sdpi_snomed_context):
+    # As in HTAN-HMS: each instance (channel) has the shared steps and the staining of its own channel
+    store = sdpi_snomed_context.data_store
+    instances = [whole_slide_instance(uid, **slide_attributes(with_steps(he_chain_without_staining(), stain_step("S1-A-1-1", substance))))
+                 for uid, substance in (("1", SILVER), ("2", GIEMSA), ("3", SILVER))]
+    series = read_series(sdpi_snomed_context, instances)
+    [section] = series.has_slide.has_sample_list
+    [sectioning] = [step for step in store.sphn_sample_processing_list
+                    if type(step) is SPHNSampleProcessing and step.has_output_list == [section]]
+    # The third instance repeats the staining of the first: two Stainings
+    assert sorted(code_of(staining.has_code) for staining in stainings(store)) == [("SNOMED", "104208006"), ("SNOMED", "117041003")]
+    assert all(staining.has_input_list == [section] and staining.has_predecessor_list == [sectioning] for staining in stainings(store))
+    # The shared steps are not repeated
+    assert len(store.sphn_sample_list) == 3
+    assert len([step for step in store.sphn_sample_processing_list if type(step) is SPHNSampleProcessing]) == 3
+
+
+def test_the_same_steps_in_every_instance_give_no_duplicates(sdpi_snomed_context):
+    store = sdpi_snomed_context.data_store
+    read_series(sdpi_snomed_context, [whole_slide_instance(uid, **slide_attributes(he_slide_specimen())) for uid in ("1", "2", "3")])
+    assert len(stainings(store)) == 1
+    assert len(store.sphn_sample_processing_list) == 4
+    assert len(store.whole_slide_specimen_ds.SpecimenDescriptionSequence[0].SpecimenPreparationSequence) == 5
+
+
+def test_a_step_twice_in_one_instance_stays(sdpi_context):
+    store = sdpi_context.data_store
+    description = specimen_description("X1", stain_step("X1", SILVER), stain_step("X1", SILVER))
+    later = specimen_description("X1", stain_step("X1", SILVER), stain_step("X1", SILVER), stain_step("X1", GIEMSA))
+    read_series(sdpi_context, [whole_slide_instance("1", **slide_attributes(description)),
+                               whole_slide_instance("2", **slide_attributes(later))])
+    assert sorted(code_of(staining.has_code)[1] for staining in stainings(store)) == ["104208006", "117041003", "117041003"]
+
+
+def test_two_specimens_are_matched_by_identifier(sdpi_context):
+    # The second instance lists the two specimens in the other order
+    store = sdpi_context.data_store
+    first = slide_attributes(specimen_description("X1", stain_step("X1", SILVER)),
+                             specimen_description("X2", stain_step("X2", SILVER), uid="1.2.3.9.2"))
+    second = slide_attributes(specimen_description("X2", stain_step("X2", GIEMSA), uid="1.2.3.9.2"),
+                              specimen_description("X1", stain_step("X1", SILVER)))
+    read_series(sdpi_context, [whole_slide_instance("1", **first), whole_slide_instance("2", **second)])
+    kept = {item.SpecimenIdentifier: len(item.SpecimenPreparationSequence) for item in store.whole_slide_specimen_ds.SpecimenDescriptionSequence}
+    assert kept == {"X1": 1, "X2": 2}
+    assert len(stainings(store)) == 3
+
+
+def test_specimens_without_identifier_are_matched_by_position(sdpi_context):
+    store = sdpi_context.data_store
+    instances = []
+    for uid, substance in (("1", SILVER), ("2", GIEMSA)):
+        description = specimen_description("X1", stain_step("X1", substance))
+        del description.SpecimenIdentifier
+        instances.append(whole_slide_instance(uid, **slide_attributes(description)))
+    read_series(sdpi_context, instances)
+    assert len(stainings(store)) == 2
+
+
+def test_steps_of_another_slide_are_not_added(sdpi_context, caplog):
+    store = sdpi_context.data_store
+    with caplog.at_level(logging.WARNING):
+        read_series(sdpi_context, [
+            whole_slide_instance("1", **slide_attributes(specimen_description("X1", stain_step("X1", SILVER)), container_identifier="A")),
+            whole_slide_instance("2", **slide_attributes(specimen_description("X1", stain_step("X1", GIEMSA)), container_identifier="B"))])
+    assert "have a different slide or specimen" in caplog.text
+    assert [code_of(staining.has_code)[1] for staining in stainings(store)] == ["117041003"]
+
+
+def test_the_instance_datasets_are_not_changed(sdpi_context):
+    first = whole_slide_instance("1", **slide_attributes(specimen_description("X1", stain_step("X1", SILVER))))
+    second = whole_slide_instance("2", **slide_attributes(specimen_description("X1", stain_step("X1", GIEMSA))))
+    read_series(sdpi_context, [first, second])
+    assert len(first.SpecimenDescriptionSequence[0].SpecimenPreparationSequence) == 1
+    assert len(second.SpecimenDescriptionSequence[0].SpecimenPreparationSequence) == 1

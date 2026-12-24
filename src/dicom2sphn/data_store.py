@@ -13,6 +13,7 @@ from pydicom import Dataset
 
 from dicom2sphn.protocols import LoggerProtocol
 
+from .sdpi_concepts.sdpi_antibody import SDPIAntibody
 from .sdpi_concepts.sdpi_histology_slide import SDPIHistologySlide
 from .sdpi_concepts.sdpi_optical_path import SDPIOpticalPath
 from .sphn_concepts.sphn_anatomical_projection import SPHNAnatomicalProjection
@@ -144,6 +145,7 @@ class DataStore:
     sdpi_histology_slide_dict: dict[tuple, SDPIHistologySlide]                      # Key: the Specimen Module key of the slide (dicom_specimen_reader.get_specimen_module_key)
     sphn_sample_list: list[SPHNSample]                                              # Written through the slides and the steps
     sphn_sample_processing_list: list[SPHNSampleProcessing]                         # The sampling steps and the SDPI Stainings, written at patient level
+    sdpi_antibody_list: list[SDPIAntibody]                                          # One per product, written through the Stainings (Edwin 2026-12-23)
 
     # Clinical trial studies (only with add_clinical_trial_study, see docs/Clinical-Trial-Study.md): one per protocol,
     # written at patient level after the Imaging Procedures
@@ -407,6 +409,7 @@ class DataStore:
         self.sphn_imaging_series_list = []
         self.sdpi_histology_slide_list = []
         self.sdpi_histology_slide_dict = {}
+        self.sdpi_antibody_list = []
         self.sphn_sample_list = []
         self.sphn_sample_processing_list = []
         self.sphn_clinical_trial_study_dict = {}
@@ -560,6 +563,7 @@ class DataStore:
         self.sphn_imaging_procedure_list = []
         self.sdpi_histology_slide_list = []
         self.sdpi_histology_slide_dict = {}
+        self.sdpi_antibody_list = []
         self.sphn_sample_list = []
         self.sphn_sample_processing_list = []
         self.sphn_clinical_trial_study_dict = {}

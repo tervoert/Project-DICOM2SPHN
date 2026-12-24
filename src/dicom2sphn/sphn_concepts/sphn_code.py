@@ -11,7 +11,8 @@ from ..tools import generate_id, is_valid_string
 from .sphn_concept import SPHNConcept
 
 # The implemented coding systems
-CodingSystemList = ['SNOMED', 'UCUM', 'DCM', 'UID', 'EDAM', 'GTIN', 'EDQM']
+# UniProtKB (the code of an SPHN Protein) and RRID (the product code of an SDPI Antibody) are written as an SPHN Code
+CodingSystemList = ['SNOMED', 'UCUM', 'DCM', 'UID', 'EDAM', 'GTIN', 'EDQM', 'UniProtKB', 'RRID']
 
 #
 # The SPHN Code class representing the SPHN Code concept in the SPHN schema.

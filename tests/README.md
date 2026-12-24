@@ -72,8 +72,11 @@ tests/
 │   ├── test_specimen.py                 Slide, tissue and staining: SDPI HistologySlide, TissueSection, TissueBlock, Staining,
 │   │                                    the stain substance table, the sample chain, deduplication over series, JSON,
 │   │                                    Wright-Giemsa, the sample retrieval, the cytology rules and the optional
-│   │                                    fallback collection date (setting and rules), and preparation steps without a
-│   │                                    Value Type or Specimen Identifier
+│   │                                    fallback collection date (setting and rules), preparation steps without a
+│   │                                    Value Type or Specimen Identifier, and the steps of all instances of a series
+│   ├── test_antibody.py                 SDPI Antibody and SPHN Protein: the marker table, RRID, clone and vendor, LOINC
+│   │                                    immunostains, markers without an antibody or a target, secondary antibodies,
+│   │                                    the EBER probe, the staining code, one Antibody per product, JSON
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
 │   │                                    scripts/find_studies_without_patient_id.py (without a server), and the comments

@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is not done yet.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not.
 
 ## Goal
 
@@ -421,9 +421,27 @@ Asked by the user on 2026-12-23. This step is about **all image types** (CT, MR,
 
 **Docs**: a short design note `docs/Clinical-Trial-Study.md` with the table and the rules, the setting in [README.md](../README.md) and `config-example.toml`, the new test file in [tests/README.md](../tests/README.md), and the doc in the table of [CLAUDE.md](../CLAUDE.md).
 
-### 10. Antibody, probe and marker panel
+### 10. Antibody, probe and marker panel (done 2026-12-23)
 
-Not done yet. Asked by the user on 2026-12-23. It has two parts: **part A** corrects an error in step 4 and does not need any decision; **part B** adds the Antibody class; its open questions were decided by the user on 2026-12-23. Do part A first. Probe and Marker Panel are not built in this step (decisions 3 to 5).
+Done:
+
+- **Part A** (a staining step per channel): `add_specimen_steps_of_instance` in `dicom_specimen_reader.py` adds the steps of later instances, as in the rule below. The first instance's Specimen Module is copied, so the datasets are not changed. 7 tests at the end of `tests/unit/test_specimen.py`.
+- **Part A, real data**: the WG-26 list (136 exported patients) is identical to step 8. In the IDC list (251 patients) 220 are identical to step 6. `HTA7_940` has 36 Stainings (35 more), and `HTA12_1` has 224 (216 more). 29 CPTAC patients differed only in radiology items, because the step 6 IDC run used a config that read only the whole-slide SOP class; the code is not the cause.
+- **Correction to the table below**: `HTA12_1` has 8 multiplexed series with 28 channels each, not "8 images with one marker each". The first instance of a series shows only one channel.
+- **Part B**: `sphn_concepts/sphn_protein.py` (`SPHNProtein`, code UniProtKB only) and `sdpi_concepts/sdpi_antibody.py` (`SDPIAntibody`, product code RRID only). Both are written inline in the JSON. `SDPIStaining` has *has antibody* (0:n). `SPHNCode` accepts `UniProtKB` and `RRID`. Equal Antibodies of a patient are one object (`data_store.sdpi_antibody_list`).
+- **Marker table** in `data_converter.py`: 28 markers with 31 codes (30 codes and one text entry for "Lamin B1" under `NCIt:C17307`). Also the immunostain codes, the antibody substance codes, the markers without one protein target (secondary antibodies, DNA, cytokeratin, collagen IV) and the EBER probe. 15 accessions are from the marker database v0.1. 13 were looked up in UniProtKB (reviewed, human) and are **to be checked by the user**: CD4 P01730, CD8a P01732, CD11b P11215, CD31 P16284, CD79a P11912, CD163 Q86VB7, E-cadherin P12830, FOXP3 Q9BZS1, granzyme B P10144, lamin B1 P20700, PCNA P12004, PD-1 Q15116, PD-L2 Q9BQ51.
+- **Staining code**: the substance first (H&E and the others of step 4), then a Staining Technique under 127790008 or 426329006, then an immunostain → 13269000. A Staining Technique that is not a staining method gives a warning. The EBER probe gives no code and a warning.
+- 23 tests in `tests/unit/test_antibody.py`.
+- **Real data, part B** (outputs in the git-ignored `output/step10/`):
+  - `HTA7_940`: 36 Stainings with 406858009 \|Fluorescent staining\|; 19 with an Antibody, 19 different (Ki-67 twice). Pan-cytokeratin and collagen IV give a warning.
+  - `HTMCP-01-16-00266`: 9 Stainings with 13269000 and an Antibody, 1 H&E, 1 EBER without a code and with the probe warning.
+  - `HTA12_1`: 231 Stainings (224 with 406858009, 7 H&E). 56 have an Antibody: the multiplexed steps name an NCIt antibody concept for CD20, CD3, CD4, CD45, Ki-67, SMA and vimentin, so 7 different Antibodies, in 8 series each, without a product code. The plan expected 1; that number was wrong (see the correction above). CD45RA and CD45RO are not in the marker table: a warning per series (8 each), no Antibody.
+- **Regression, part B against part A**: WG-26 140 patients, 136 exported, 4 with nothing to export, no errors: 136 identical. IDC 251 patients, all exported, no errors: 248 identical; only the 3 patients above differ, by their Stainings.
+- **Open**: the 13 accessions above; CD45RA and CD45RO are isoforms of PTPRC (CD45) and have no Antibody now; the NCIt antibody concepts of `HTA12_1` could be the *type code*, but NCIT is not an implemented coding system; SCT 21122009 "Smooth muscle antibody" is in the antibody substance list but not in the SNOMED CT CH release. Whether the SPHN Connector accepts UniProtKB and RRID codes is not checked.
+
+The plan was:
+
+Asked by the user on 2026-12-23. It has two parts: **part A** corrects an error in step 4 and does not need any decision; **part B** adds the Antibody class; its open questions were decided by the user on 2026-12-23. Do part A first. Probe and Marker Panel are not built in this step (decisions 3 to 5).
 
 **What the files have**: read on 2026-12-23 from Orthanc for `HTA7_940` (all 72 instances), `HTMCP-01-16-00266` and `HTA12_1` (the first instance of each series). The WG-26 files name no antibody or probe.
 
@@ -587,7 +605,7 @@ Points to watch:
 
 ## Later, not in this brief
 
-**Probe and Marker Panel**: not built in [step 10](#10-antibody-probe-and-marker-panel). Probe waits for a code for the EBER target, Marker Panel for a file that names a panel.
+**Probe and Marker Panel**: not built in [step 10](#10-antibody-probe-and-marker-panel-done-2026-12-23). Probe waits for a code for the EBER target, Marker Panel for a file that names a panel.
 
 **Molecular Test, Molecular Test Result and Variant Finding** describe results. No source for them was found in the whole-slide images; they come from the laboratory system. Molecular Test and Molecular Test Result also need Python classes for their SPHN parents (sphn:LabTest, sphn:LabResult) and for some ranges (e.g. sphn:Organism, sphn:LabAnalyzer, sphn:ReferenceValue), which the code does not have yet. Start them only when the user asks.
 

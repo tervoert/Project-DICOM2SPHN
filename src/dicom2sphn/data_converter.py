@@ -4266,3 +4266,88 @@ class DataConverter:
     # Wright stain with Giemsa stain (both substances, nothing else) is mapped to the Wright-Giemsa method
     staining_wright_giemsa_substances: ClassVar[frozenset[str]] = frozenset({"373682001", "373646006"})  # Wright stain, Giemsa stain
     staining_wright_giemsa_method: ClassVar[str] = "104215003"                                  # Wright-Giemsa stain method
+
+    # -----------------------------------------------------------------------------------------------------------------
+    # Markers and antibodies of the staining steps (step 10 of docs/SDPI-Implementation-Brief.md, Edwin 2026-12-23)
+    # The keys are (coding system, code value) as dicom_specimen_reader.get_staining_code_key gives them: SNOMED CT as
+    #   "SNOMED", other coding schemes in upper case (NCIT, UMLS, LN, FMA, 99PMP, RRID).
+    # -----------------------------------------------------------------------------------------------------------------
+
+    # The marker of "Component investigated" (SCT 246094008) or of an immunostain in "Using substance" → (marker name,
+    #   UniProtKB accession of the reviewed human entry, the target of the SDPI Antibody).
+    #   The accessions of 15 markers are from the SDPI pathology marker database v0.1 (2026-12-19); the others (marked
+    #   "UniProt") were looked up on 2026-12-23 in UniProtKB (gene name, Homo sapiens, reviewed) and are to be checked
+    #   by the user. Only codes that occur in the test files are listed.
+    staining_marker_2_protein: ClassVar[Mapping[tuple[str, str], tuple[str, str]]] = {
+        ("SNOMED", "31001006"):  ("CD68", "P34810"),            # Lymphocyte antigen CD68
+        ("SNOMED", "24655002"):  ("CD4", "P01730"),             # Lymphocyte antigen CD4 (UniProt)
+        ("SNOMED", "4167003"):   ("CD31", "P16284"),            # Lymphocyte antigen CD31, PECAM1 (UniProt)
+        ("SNOMED", "83475004"):  ("Desmin", "P17661"),          # Desmin
+        ("SNOMED", "82753007"):  ("CD20", "P11836"),            # Lymphocyte antigen CD20, MS4A1
+        ("SNOMED", "19677004"):  ("CD45", "P08575"),            # Receptor-type tyrosine-protein phosphatase C, PTPRC
+        ("SNOMED", "75925000"):  ("Vimentin", "P08670"),        # Vimentin
+        ("SNOMED", "44706009"):  ("CD3", "P07766"),             # Lymphocyte antigen CD3; CD3E, as in the marker database
+        ("SNOMED", "27130004"):  ("CD11b", "P11215"),           # Lymphocyte antigen CD11b, ITGAM (UniProt)
+        ("SNOMED", "130636000"): ("Granzyme B", "P10144"),      # Granzyme B, GZMB (UniProt)
+        ("NCIT", "C96024"):      ("PD-L1", "Q9NZQ7"),           # PDL1, CD274
+        ("NCIT", "C104064"):     ("CD163", "Q86VB7"),           # CD163 (UniProt)
+        ("NCIT", "C94697"):      ("PD-1", "Q15116"),            # PD1, PDCD1 (UniProt)
+        ("NCIT", "C104394"):     ("FOXP3", "Q9BZS1"),           # FOXP3 (UniProt)
+        ("NCIT", "C17323"):      ("PCNA", "P12004"),            # PCNA (UniProt)
+        ("NCIT", "C25899"):      ("CDX2", "Q99626"),            # CDX2
+        ("NCIT", "C104109"):     ("CD8a", "P01732"),            # CD8a, CD8A (UniProt)
+        ("NCIT", "C45438"):      ("PD-L2", "Q9BQ51"),           # PD-L2, PDCD1LG2 (UniProt)
+        ("UMLS", "C0208804"):    ("Ki-67", "P46013"),           # KI67, MKI67
+        ("LN", "LP35599-7"):     ("Smooth muscle actin", "P62736"),  # Smooth Muscle Actin (a LOINC part), ACTA2
+        ("FMA", "61792"):        ("E-cadherin", "P12830"),      # E-Cadherin, CDH1 (UniProt)
+        # Immunostains (LOINC "... Ag Immune stain" and one private code), in "Using substance"
+        ("LN", "29593-1"):       ("Ki-67", "P46013"),           # Ki-67 nuclear Ag Immune stain
+        ("LN", "10438-0"):       ("CD20", "P11836"),            # CD20 Ag Immune stain
+        ("LN", "10439-8"):       ("CD3", "P07766"),             # CD3 Ag Immune stain
+        ("LN", "14229-9"):       ("p53", "P04637"),             # P53 protein Ag Immune stain, TP53
+        ("LN", "47018-7"):       ("CD79a", "P11912"),           # CD79a Ag Immune stain (UniProt)
+        ("LN", "47009-6"):       ("BCL6", "P41182"),            # BCL6 Ag Immune stain
+        ("LN", "33054-8"):       ("BCL2", "P10415"),            # BCL2 Ag Immune stain
+        ("LN", "40551-4"):       ("CD10", "P08473"),            # CD10 Ag Immune stain, MME
+        ("99PMP", "315003"):     ("IRF4/MUM1", "Q15306"),       # IRF4/MUM1 Ag Immune stain (a private code of the CGCI files)
+    }
+
+    # Markers whose code is too general: the text of "Component investigated" decides (lower case, without spaces at the ends)
+    staining_marker_text_2_protein: ClassVar[Mapping[tuple[str, str], Mapping[str, tuple[str, str]]]] = {
+        ("NCIT", "C17307"): {"lamin b1": ("Lamin B1", "P20700")},   # NCIt Lamin (general), LMNB1 (UniProt)
+    }
+
+    # The immunostains of staining_marker_2_protein: the step is an immunostain (staining method 13269000)
+    staining_immunostain_codes: ClassVar[frozenset[tuple[str, str]]] = frozenset({
+        ("LN", "29593-1"), ("LN", "10438-0"), ("LN", "10439-8"), ("LN", "14229-9"), ("LN", "47018-7"),
+        ("LN", "47009-6"), ("LN", "33054-8"), ("LN", "40551-4"), ("99PMP", "315003"),
+    })
+    staining_immunostain_method: ClassVar[str] = "13269000"                                    # Immunocytochemical stain
+
+    # Antibody substances in "Using substance" without a product code (besides any RRID, which names a product)
+    staining_antibody_substance_codes: ClassVar[frozenset[tuple[str, str]]] = frozenset({
+        ("NCIT", "C70798"),     # Anti-CD45 Monoclonal Antibody
+        ("NCIT", "C112884"),    # Anti-CD4 Monoclonal Antibody
+        ("NCIT", "C112883"),    # Anti-CD3 Monoclonal Antibody
+        ("NCIT", "C158687"),    # Anti-CD45RA Monoclonal Antibody
+        ("NCIT", "C118804"),    # Anti-Vimentin Antibody
+        ("NCIT", "C118798"),    # Anti-CD20 Antibody
+        ("NCIT", "C153104"),    # CD45RO Antibody
+        ("NCIT", "C118803"),    # Anti-KI-67 Antibody
+        ("SNOMED", "21122009"), # Smooth muscle antibody (not in the SNOMED CT CH release that the tests use)
+    })
+
+    # Markers that give no SDPI Antibody: (the reason, True for a warning; False: only logged, as they are expected)
+    staining_marker_without_target: ClassVar[Mapping[tuple[str, str], tuple[str, bool]]] = {
+        ("SNOMED", "146671000146103"): ("a secondary antibody (rat protein)", False),
+        ("SNOMED", "146321000146106"): ("a secondary antibody (rabbit protein)", False),
+        ("SNOMED", "146681000146101"): ("a secondary antibody (mouse protein)", False),
+        ("SNOMED", "24851008"):  ("DNA, not a protein", False),                 # Hoechst 33342 has an RRID, but is no antibody
+        ("SNOMED", "259987000"): ("a cytokeratin cocktail, not one protein", True),  # Cytokeratin (pan-cytokeratin AE1/AE3)
+        ("SNOMED", "89048009"):  ("collagen type IV, not one protein", True),   # Collagen type IV (several chains)
+    }
+
+    # Probes in "Using substance": no SDPI Probe yet (no code for the target), the SDPI Staining gets a warning
+    staining_probe_codes: ClassVar[Mapping[tuple[str, str], str]] = {
+        ("LN", "68466-2"): "EBER",                              # Epstein-Barr virus-encoded RNA (EBER) probe
+    }

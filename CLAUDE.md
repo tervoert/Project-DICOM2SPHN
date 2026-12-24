@@ -6,7 +6,7 @@ Guidance for Claude sessions in this repository (desktop app, VS Code or termina
 
 DICOM2SPHN reads imaging metadata from a DICOMweb server (PACS) and writes JSON for the SPHN Connector, which turns it into RDF of the **SPHN RDF schema 2027.1 (pre-release)**. See [README.md](README.md).
 
-The pathology extension **SDPI** (release 2027.2, draft) adds whole-slide imaging, tissue samples, microscope optics, staining and biomarker results. The classes for the whole-slide series and frame, optical paths, slide, tissue block and section, and staining are implemented in `sdpi_concepts/`. **Not implemented**: Antibody, Probe, Marker Panel, Molecular Test, Molecular Test Result and Variant Finding. The SDPI schema is optional (`[SDPI]` in `config.toml`). The state of each step is in [docs/SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md).
+The pathology extension **SDPI** (release 2027.2, draft) adds whole-slide imaging, tissue samples, microscope optics, staining and biomarker results. The classes for the whole-slide series and frame, optical paths, slide, tissue block and section, staining and antibody are implemented in `sdpi_concepts/` (the antibody target is an SPHN Protein in `sphn_concepts/`). **Not implemented**: Probe, Marker Panel, Molecular Test, Molecular Test Result and Variant Finding. The SDPI schema is optional (`[SDPI]` in `config.toml`). The state of each step is in [docs/SDPI-Implementation-Brief.md](docs/SDPI-Implementation-Brief.md).
 
 ## Layout
 
