@@ -4276,8 +4276,10 @@ class DataConverter:
     # The marker of "Component investigated" (SCT 246094008) or of an immunostain in "Using substance" → (marker name,
     #   UniProtKB accession of the reviewed human entry, the target of the SDPI Antibody).
     #   The accessions of 15 markers are from the SDPI pathology marker database v0.1 (2026-12-19); the others (marked
-    #   "UniProt") were looked up on 2026-12-23 in UniProtKB (gene name, Homo sapiens, reviewed) and are to be checked
-    #   by the user. Only codes that occur in the test files are listed.
+    #   "UniProt") were looked up on 2026-12-23 in UniProtKB (gene name, Homo sapiens, reviewed); the user checked them
+    #   at UniProt on 2026-12-31. Only codes that occur in the test files are listed.
+    #   CD45RA and CD45RO are not listed: they are isoforms of CD45 (PTPRC). Mapped to CD45 (P08575), their antibodies
+    #   would become one object when the file gives no product, clone or vendor. They give a warning and no Antibody.
     staining_marker_2_protein: ClassVar[Mapping[tuple[str, str], tuple[str, str]]] = {
         ("SNOMED", "31001006"):  ("CD68", "P34810"),            # Lymphocyte antigen CD68
         ("SNOMED", "24655002"):  ("CD4", "P01730"),             # Lymphocyte antigen CD4 (UniProt)
@@ -4324,7 +4326,12 @@ class DataConverter:
     })
     staining_immunostain_method: ClassVar[str] = "13269000"                                    # Immunocytochemical stain
 
-    # Antibody substances in "Using substance" without a product code (besides any RRID, which names a product)
+    # Antibody substances in "Using substance" without a product code (besides any RRID, which names a product).
+    #   They only tell that the step uses an antibody; they are never written to the output. They are not the
+    #   *has type code* of the Antibody: its value set is NCIt C16295 |Antibody| or SNOMED CT 68498002 |Antibody|, but
+    #   C70798, C112883, C112884 and C158687 are under NCIt C20401 |Monoclonal Antibody|, which is not under C16295.
+    #   SNOMED CT 21122009 |Smooth muscle antibody| is not in the SNOMED CT CH release nor in the SNOMED CT
+    #   International Edition 2026-07; it is kept only to recognize the antibody in the input.
     staining_antibody_substance_codes: ClassVar[frozenset[tuple[str, str]]] = frozenset({
         ("NCIT", "C70798"),     # Anti-CD45 Monoclonal Antibody
         ("NCIT", "C112884"),    # Anti-CD4 Monoclonal Antibody
@@ -4334,7 +4341,7 @@ class DataConverter:
         ("NCIT", "C118798"),    # Anti-CD20 Antibody
         ("NCIT", "C153104"),    # CD45RO Antibody
         ("NCIT", "C118803"),    # Anti-KI-67 Antibody
-        ("SNOMED", "21122009"), # Smooth muscle antibody (not in the SNOMED CT CH release that the tests use)
+        ("SNOMED", "21122009"), # Smooth muscle antibody (not in SNOMED CT CH nor International 2026-07, see above)
     })
 
     # Markers that give no SDPI Antibody: (the reason, True for a warning; False: only logged, as they are expected)

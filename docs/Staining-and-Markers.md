@@ -2,12 +2,12 @@
 
 This is a design note for the SDPI pathology extension of SPHN. It describes how the **staining** of a pathology sample is modeled, how the **antibodies, marker panels and probes** used in a staining are described, where the **results** of a staining (biomarker readouts and scores) go, and how a separate **pathology marker database** fits in.
 
-It was written on 2026-12-17 and last updated on 2026-12-23. It is based on:
+It was written on 2026-12-17 and last updated on 2026-12-31. It is based on:
 
 * the SDPI rows (release 2027.2) in the workbook `SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx`, Concepts sheet, the block after Tissue Section;
 * the SPHN 2027.1 pre-release dataset in the same workbook;
 * the SPO dataset 2026.1 (Swiss Personalized Oncology), [SPO-2026-1-dataset.xlsx](https://git.dcc.sib.swiss/project-space/spo/rdf-schema/-/blob/main/version-2-release-2026-1/dataset/SPO-2026-1-dataset.xlsx?ref_type=heads), schema documentation at [biomedit.ch/rdf/sphn-schema/spo](https://www.biomedit.ch/rdf/sphn-schema/spo);
-* the marker list and the "recommended structure" in Viktor's email on a pathology marker database;
+* the marker list and the "recommended structure" in VK's email on a pathology marker database;
 * SNOMED CT CH release 2025-12-07 (`snomed-ct-CH-20251207.ttl`), in which every SNOMED CT code in this note was checked.
 
 **In DICOM2SPHN the Staining (2026-12-22) and the Antibody (2026-12-23) are implemented**, with a code from the stain substances or the staining technique, and an Antibody with a Protein target from a fixed marker table (see [DICOM](#dicom) and [step 10 of the implementation brief](SDPI-Implementation-Brief.md#10-antibody-probe-and-marker-panel-done-2026-12-23)). The probe, the marker panel and the test results are not implemented. For the whole-slide image itself, see [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md). For the SampleProcessing chain, see [Sample-Processing.md](Sample-Processing.md).
@@ -102,7 +102,7 @@ The answer in short:
  ┆  label of a staining (chromogen, counterstain, fluorophore,                               ┆
  ┆    hapten): not yet a schema property (open point 6) ─────────────► label value set       ┆
  ┆                                                                                           ┆
- ┆  holds per marker: group (Viktor's A–H), diagnostic category, scoring system,             ┆
+ ┆  holds per marker: group (VK's A–H), diagnostic category, scoring system,                 ┆
  ┆  clinical relevance, evidence level                                                       ┆
  └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
 ```
@@ -360,7 +360,7 @@ So a label code needs:
 * SNOMED CT where a code exists (CID 8112);
 * plus ChEBI as an extra coding system with a listed value set, or a request to SNOMED International for DAB, AEC, DAPI, FITC, and the Alexa and Cy dyes.
 
-A first label value set, with these codes for 50 labels, is in the marker database (sheet *Labels*, see [Version 0.1](#version-01-draft-2026-12-19)).
+A first label value set, with these codes for 50 labels, is in the marker database (sheet *Labels*, see [Version 0.2](#version-02-draft-2026-12-31)).
 
 
 ## Results and scoring: not on the staining step
@@ -602,7 +602,7 @@ Recommendation:
 
 ## The pathology marker database
 
-Viktor's email proposes "a controlled IHC ontology rather than a flat marker list", with a recommended structure per marker and a core list of about 150 markers in eight groups:
+VK's email proposes "a controlled IHC ontology rather than a flat marker list", with a recommended structure per marker and a core list of about 150 markers in eight groups:
 
 * A. broad lineage (AE1/AE3, CD45, SOX10, …)
 * B. carcinoma subtyping / site of origin (CK7, CK20, GATA3, TTF1, …)
@@ -642,7 +642,7 @@ One entry per marker (target), with:
 | target code | UniProtKB P40692 | the key used in patient data |
 | gene | HGNC:7127 (MLH1) | always, also for protein targets |
 | variant | Variant Descriptor, if mutation-specific | e.g. BRAF V600E, IDH1 R132H |
-| group | G. molecularly informative IHC | Viktor's groups A–H; a marker can be in several groups |
+| group | G. molecularly informative IHC | VK's groups A–H; a marker can be in several groups |
 | diagnostic category | DNA mismatch repair | |
 | primary use | predictive / diagnostic | diagnostic, predictive, prognostic, research |
 | organ systems | GI, endometrium | |
@@ -670,7 +670,7 @@ The marker HER2 shows why both tables are needed: the marker entry says "predict
 
 ### How to create it
 
-1. **Start from Viktor's list** (groups A–H): one row per marker.
+1. **Start from VK's list** (groups A–H): one row per marker.
 2. **Map every marker to codes:** HGNC symbol and ID for the gene, UniProtKB accession for the protein (human, reviewed entries), Variant Descriptor for mutation-specific antibodies. Check CD names and synonyms carefully (e.g. CD56 = NCAM1, Ki-67 = MKI67, EMA = MUC1).
 3. **Add the knowledge columns** with a pathologist; mark the evidence level and the source (guideline, literature).
 4. **Add reagents** from the clones used in the participating labs, with vendor datasheets and RRIDs.
@@ -679,13 +679,17 @@ The marker HER2 shows why both tables are needed: the marker entry says "predict
    * converted to **SKOS** (RDF) for use with the SPHN RDF data: each marker a `skos:Concept`, the groups as `skos:Collection` or a `skos:broader` hierarchy, and the target code as a mapping (`skos:exactMatch` to the UniProt or HGNC IRI).
 6. **Version it** (date or release number) and keep it in a repository, with a change log. Patient data does not depend on its version, because it only uses the external codes.
 
-### Version 0.1 (draft, 2026-12-19)
+### Version 0.2 (draft, 2026-12-31)
 
-Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.1.xlsx`. It is kept with the SDPI documents, outside this repository, together with CSV files of the Markers and Labels sheets.
+Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.2.xlsx`. It is kept with the SDPI documents, outside this repository, together with CSV files of the Markers and Labels sheets.
 
-* **Markers:** Viktor's 103 entries, merged into 93 markers, plus CD68 from the worked example in his email: 94 markers in total, with ids `SDPI-MK-0001` and up. Each marker has:
-  * its HGNC symbol, HGNC ID, gene name and UniProtKB accession, all checked against the HGNC REST service; all 98 symbols are *Approved*;
-  * its groups A–H and the application text from the email;
+* **Markers:** 107 in total, with ids `SDPI-MK-0001` to `SDPI-MK-0107`:
+  * VK's 103 entries, merged into 93 markers;
+  * CD68, from the worked example in the same email;
+  * 13 markers from the DICOM test data, added in version 0.2: CD4, CD8a, CD11b, CD31, CD79a, CD163, E-cadherin, FOXP3, granzyme B, lamin B1, PCNA, PD-1 and PD-L2. They are not in groups A–H.
+* **Each marker has:**
+  * its HGNC symbol, HGNC ID, gene name and UniProtKB accession, all checked against the HGNC REST service; all 108 different symbols are *Approved*;
+  * its groups A–H and the application text from the email (not for CD68 and the 13 added markers, which have no group);
   * HGNC aliases for text mining;
   * a mapping note.
 * **Filled from the email only:** the primary use is set to *predictive* for group H, as the email asks. All other knowledge columns are empty, for the pathologists.
@@ -763,7 +767,7 @@ What a LIS fills in is not known; no LIS data was checked. See [Whole-Slide-Imag
 
 **From the DICOM stain substance to the Staining code** (implemented in DICOM2SPHN on 2026-12-22). DICOM gives the stain as a substance (CID 8112 "Specimen Stain", 217 SNOMED CT substances), the Staining *code* is a procedure. DICOM's own list of staining procedures (CID 8130 "Staining Protocol") has only 3 codes. So DICOM2SPHN maps the substance to the SNOMED CT staining method of the same name: 191 of the 217 substances have one under 127790008 (e.g. 406951002 silver stain → 117041003 \|Silver stain method\|, 12710003 hematoxylin → 406866000 \|Hematoxylin stain method\|). Hematoxylin together with an eosin gives 104210008 \|Hematoxylin and eosin stain method\|, Wright stain together with Giemsa stain 104215003 \|Wright-Giemsa stain method\|. The other cases give no code: several substances that are not H&E or Wright-Giemsa, the 26 substances without a method of the same name (e.g. alcian blue 8GX, Luxol fast blue, Prussian blue, Van Gieson), and texts. Without such a substance, the Staining Technique of the step (SCT 703857004, e.g. 406858009 \|Fluorescent stain method\|) is the code, and a LOINC immunostain gives 13269000 \|Immunocytochemical stain\|. An EBER probe gives no code: SNOMED CT has no procedure for CISH, and the file does not say which technique was used.
 
-**From the DICOM staining step to the Antibody** (implemented in DICOM2SPHN on 2026-12-23). A staining step gets an Antibody when it names an antibody product (an RRID, or an NCIt or SNOMED CT antibody substance) or an immunostain in "Using substance", and its marker is in a fixed **marker table** in `data_converter.py`. The table maps the codes of the files (SNOMED CT, NCIt, UMLS, LOINC, FMA and one private code) to the UniProtKB accession of the reviewed human protein, the *target* (an SPHN Protein). It has 28 markers: 15 accessions come from the marker database v0.1, 13 were looked up in UniProtKB on 2026-12-23 and are to be checked. It is in the code, not read from the marker database, because the database is a draft outside the repository that pathologists have not reviewed. The clone, the vendor name and the catalog number are filled when the file gives them. Not filled: the type code, the clonality, the organism and the reactive organism (no file gives them as a code). No Antibody for secondary antibodies (their "component" is the protein of an animal), DNA (Hoechst has an RRID), cytokeratin cocktails, collagen type IV, markers that are not in the table (e.g. CD45RA and CD45RO, which are isoforms of CD45), and steps that name a marker but no antibody. The fluorophore, channel, cycle and dilution are not stored: SDPI has no property for them (see [Fluorophore and chromogen](#fluorophore-and-chromogen)). Probes and marker panels are not built. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
+**From the DICOM staining step to the Antibody** (implemented in DICOM2SPHN on 2026-12-23). A staining step gets an Antibody when it names an antibody product (an RRID, or an NCIt or SNOMED CT antibody substance) or an immunostain in "Using substance", and its marker is in a fixed **marker table** in `data_converter.py`. The table maps the codes of the files (SNOMED CT, NCIt, UMLS, LOINC, FMA and one private code) to the UniProtKB accession of the reviewed human protein, the *target* (an SPHN Protein). It has 28 markers: 15 accessions come from the marker database v0.1, 13 were looked up in UniProtKB on 2026-12-23 and checked at UniProt by the user on 2026-12-31. It is in the code, not read from the marker database, because the database is a draft outside the repository that pathologists have not reviewed. The clone, the vendor name and the catalog number are filled when the file gives them. Not filled: the type code, the clonality, the organism and the reactive organism (no file gives them as a code). No Antibody for secondary antibodies (their "component" is the protein of an animal), DNA (Hoechst has an RRID), cytokeratin cocktails, collagen type IV, markers that are not in the table (e.g. CD45RA and CD45RO, which are isoforms of CD45; they are not mapped to CD45, because without a product, clone or vendor the three antibodies would become one object, see open point 10), and steps that name a marker but no antibody. The fluorophore, channel, cycle and dilution are not stored: SDPI has no property for them (see [Fluorophore and chromogen](#fluorophore-and-chromogen)). Probes and marker panels are not built. See [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn).
 
 
 ## Open points
@@ -776,9 +780,10 @@ What a LIS fills in is not known; no LIS data was checked. See [Whole-Slide-Imag
 | 4 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
 | 5 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
 | 6 | Fluorophore / chromogen and the link to the Optical Path (options B and C in [Fluorophore and chromogen](#fluorophore-and-chromogen)). DICOM has no such link. For the codes: SNOMED CT and NCIT have only a few; ChEBI has most (DAB, DAPI, FITC, Cy3/Cy5, Alexa Fluor 488) but is no SPHN coding system. Decide: add ChEBI to SDPI, or request the codes from SNOMED International | SDPI; SNOMED International for the codes |
-| 7 | Marker database: draft v0.1 built from Viktor's list (94 markers with HGNC and UniProtKB codes, see [Version 0.1](#version-01-draft-2026-12-19)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
+| 7 | Marker database: draft v0.2 built from VK's list and the DICOM test data (107 markers with HGNC and UniProtKB codes, see [Version 0.2](#version-02-draft-2026-12-31)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
 | 8 | FHIR mapping table once the model is stable | SDPI |
 | 9 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
+| 10 | May the *target* of an Antibody be a UniProtKB isoform? CD45RO is P08575-4; CD45RA has no single exact isoform. Until then DICOM2SPHN writes no Antibody for CD45RA and CD45RO | SDPI |
 
 
 ## See also
