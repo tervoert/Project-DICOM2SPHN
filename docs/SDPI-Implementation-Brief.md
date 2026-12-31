@@ -619,14 +619,17 @@ None of these slides is on Orthanc (checked over DICOMweb on 2026-12-31). The CT
 | `MSB-00440` (`cmb_mml`) | 0.2 GB for the slide | A slide with "None used" as stain; the CT is already on Orthanc |
 | `MSB-07686` (`cmb_lca`) | 0.2 GB for the slide | A slide of a patient whose CT and PET are already on Orthanc; the index gives no fixative for the slide |
 | `GTEX-17HHY` (`gtex`) | 11 MB for the smallest slide, 7.3 GB for all 31 | PAXgene as fixative |
-| `HTA9_1` (`htan_ohsu`) | from 0.13 GB per series, 332 GB for all | Fluorescence with other antibodies, e.g. against ER |
+| `HTA9_1` (`htan_ohsu`) | 0.33 GB for the two parts below, 332 GB for all | Multiplexed images: one small series, and one with 55 channels and antibodies against ER, HER2, EGFR and BCL2 |
 
 - Start with the first five, about 5.6 GB. For `GTEX-17HHY` and `HTA9_1`, download single series only. For `MSB-00440` and `MSB-07686`, download only the slide series: `1.3.6.1.4.1.5962.99.1.3900475390.676943277.1756247164926.4.0` and `1.3.6.1.4.1.5962.99.1.4005369985.556154057.1756352059521.4.0`.
+- For `HTA9_1`, take two parts:
+  - The complete series `1.3.6.1.4.1.5962.99.1.2001435088.1627843431.1655563876816.4.0` (multiplex IHC, 120 instances, 200 MB): CD3, CD8, CD20, CD45, Ki-67, ds DNA and hematoxylin.
+  - The three smallest pyramid levels of `1.3.6.1.4.1.5962.99.1.2013779705.1546490180.1655576221433.4.0` (CyCIF, 165 of 330 instances, 132 MB of 9.8 GB). This is the smallest series with an antibody against ER. The real base level (7627 × 7614) is then missing, so the code takes 953 × 951 as the base, as for `HTA7_940`. Do not use it to test the size of the slide.
 - **Expect warnings and no Antibody** for most markers of the two CGCI patients: they are not in the marker table of `data_converter.py`. Several (e.g. ER, PR, p40, p63, TTF1, synaptophysin, chromogranin A) are in the marker database v0.2.
 - Not chosen: the other H&E collections (more of the same), `cgci_blgsp` (almost only markers that are already tested), and more of `htan_hms` and `htan_tnp_sardana` (43 GB or more per fluorescence series, similar to `HTA7_940`).
 - These slides do not add scanner variety: nearly all IDC slides were converted with the same software (PixelMed). The slide index has no collection date and no block or section details.
 - Once these two slides are on Orthanc, the output of `MSB-00440` and `MSB-07686` changes. If they are in a radiology list, the regression comparison must expect that.
-- Download with the Python package `idc-index` in a separate environment, to a folder outside the repository, e.g. `idc download HTMCP-02-06-01032`. This command was not tried.
+- Download with the Python package `idc-index` in a separate environment, to a folder outside the repository, e.g. `idc download HTMCP-02-06-01032`. This command was not tried. The AWS command line tool also works without an account: `aws s3 cp --recursive --no-sign-request` with the `series_aws_url` of the IDC index (tried as a dry run for `HTA9_1`).
 
 ## Later, not in this brief
 
