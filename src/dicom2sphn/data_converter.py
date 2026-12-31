@@ -4276,8 +4276,8 @@ class DataConverter:
     # The marker of "Component investigated" (SCT 246094008) or of an immunostain in "Using substance" → (marker name,
     #   UniProtKB accession of the reviewed human entry, the target of the SDPI Antibody).
     #   The accessions of 15 markers are from the SDPI pathology marker database v0.1 (2026-12-19); the others (marked
-    #   "UniProt") were looked up on 2026-12-23 in UniProtKB (gene name, Homo sapiens, reviewed); the user checked them
-    #   at UniProt on 2026-12-31. Only codes that occur in the test files are listed.
+    #   "UniProt") were looked up on 2026-12-23 in UniProtKB (gene name, Homo sapiens, reviewed), checked at
+    #   UniProt and approved by the user on 2026-12-31. Only codes that occur in the test files are listed.
     #   CD45RA and CD45RO are not listed: they are isoforms of CD45 (PTPRC). Mapped to CD45 (P08575), their antibodies
     #   would become one object when the file gives no product, clone or vendor. They give a warning and no Antibody.
     staining_marker_2_protein: ClassVar[Mapping[tuple[str, str], tuple[str, str]]] = {
