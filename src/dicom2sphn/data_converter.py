@@ -4268,7 +4268,8 @@ class DataConverter:
     staining_wright_giemsa_method: ClassVar[str] = "104215003"                                  # Wright-Giemsa stain method
 
     # -----------------------------------------------------------------------------------------------------------------
-    # Markers and antibodies of the staining steps (step 10 of docs/SDPI-Implementation-Brief.md, Edwin 2026-12-23)
+    # Markers and antibodies of the staining steps (steps 10 and 11 of docs/SDPI-Implementation-Brief.md, Edwin 2026-12-23,
+    #   2026-12-31)
     # The keys are (coding system, code value) as dicom_specimen_reader.get_staining_code_key gives them: SNOMED CT as
     #   "SNOMED", other coding schemes in upper case (NCIT, UMLS, LN, FMA, 99PMP, RRID).
     # -----------------------------------------------------------------------------------------------------------------
@@ -4278,6 +4279,8 @@ class DataConverter:
     #   The accessions of 15 markers are from the SDPI pathology marker database v0.1 (2026-12-19); the others (marked
     #   "UniProt") were looked up on 2026-12-23 in UniProtKB (gene name, Homo sapiens, reviewed), checked at
     #   UniProt and approved by the user on 2026-12-31. Only codes that occur in the test files are listed.
+    #   The markers added in step 11 (2026-12-31) are from the marker database v0.2 or (marked "UniProt") from UniProtKB
+    #   (gene name, human, reviewed); the user approved them on 2026-12-31.
     #   CD45RA and CD45RO are not listed: they are isoforms of CD45 (PTPRC). Mapped to CD45 (P08575), their antibodies
     #   would become one object when the file gives no product, clone or vendor. They give a warning and no Antibody.
     staining_marker_2_protein: ClassVar[Mapping[tuple[str, str], tuple[str, str]]] = {
@@ -4302,6 +4305,11 @@ class DataConverter:
         ("UMLS", "C0208804"):    ("Ki-67", "P46013"),           # KI67, MKI67
         ("LN", "LP35599-7"):     ("Smooth muscle actin", "P62736"),  # Smooth Muscle Actin (a LOINC part), ACTA2
         ("FMA", "61792"):        ("E-cadherin", "P12830"),      # E-Cadherin, CDH1 (UniProt)
+        ("SNOMED", "54237000"):  ("CD8a", "P01732"),            # Lymphocyte antigen CD8, as CD8a (step 11)
+        ("LN", "LP37239-8"):     ("BCL2", "P10415"),            # BCL2 Antigen (a LOINC part) (step 11)
+        ("NCIT", "C17069"):      ("Estrogen receptor", "P03372"),   # Estrogen Receptor, ESR1 (step 11)
+        ("NCIT", "C17319"):      ("HER2", "P04626"),            # ERBB2 (step 11)
+        ("SNOMED", "86960007"):  ("EGFR", "P00533"),            # Epidermal growth factor-urogastrone receptor (step 11, UniProt)
         # Immunostains (LOINC "... Ag Immune stain" and one private code), in "Using substance"
         ("LN", "29593-1"):       ("Ki-67", "P46013"),           # Ki-67 nuclear Ag Immune stain
         ("LN", "10438-0"):       ("CD20", "P11836"),            # CD20 Ag Immune stain
@@ -4312,6 +4320,18 @@ class DataConverter:
         ("LN", "33054-8"):       ("BCL2", "P10415"),            # BCL2 Ag Immune stain
         ("LN", "40551-4"):       ("CD10", "P08473"),            # CD10 Ag Immune stain, MME
         ("99PMP", "315003"):     ("IRF4/MUM1", "Q15306"),       # IRF4/MUM1 Ag Immune stain (a private code of the CGCI files)
+        # Immunostains added in step 11
+        ("LN", "10519-7"):       ("Vimentin", "P08670"),        # Vimentin Ag Immune stain
+        ("LN", "40556-3"):       ("Estrogen receptor", "P03372"),   # Estrogen receptor Ag Immune stain, ESR1
+        ("LN", "40557-1"):       ("Progesterone receptor", "P06401"),   # Progesterone receptor Ag Immune stain, PGR
+        ("99PMP", "315002"):     ("p63", "Q9H3D4"),             # p63 Ag Immune stain (a private code of the CGCI files), TP63
+        ("LN", "40564-7"):       ("TTF-1", "P43699"),           # Thyroid transcription factor 1 Ag Immune stain, NKX2-1
+        ("LN", "10514-8"):       ("Synaptophysin", "P08247"),   # Synaptophysin Ag Immune stain, SYP
+        ("LN", "10472-9"):       ("Chromogranin A", "P10645"),  # Chromogranin Ag Immune stain, as chromogranin A (CHGA)
+        ("LN", "49556-4"):       ("p16INK4a", "P42771"),        # Cyclin-dependent kinase inhibitor 2A (p16INK4a) Ag Immune stain, CDKN2A (UniProt)
+        ("LN", "10469-5"):       ("CEA", "P06731"),             # Carcinoembryonic Ag Immune stain, CEACAM5 (UniProt)
+        ("99PMP", "315001"):     ("EpCAM", "P16422"),           # MOC-31 anti-EpCAM Ag Immune stain (a private code of the CGCI files) (UniProt)
+        ("LN", "47010-4"):       ("EpCAM", "P16422"),           # Ber-EP4 Ag Immune stain, EPCAM (UniProt)
     }
 
     # Markers whose code is too general: the text of "Component investigated" decides (lower case, without spaces at the ends)
@@ -4319,11 +4339,39 @@ class DataConverter:
         ("NCIT", "C17307"): {"lamin b1": ("Lamin B1", "P20700")},   # NCIt Lamin (general), LMNB1 (UniProt)
     }
 
-    # The immunostains of staining_marker_2_protein: the step is an immunostain (staining method 13269000)
+    # The immunostains in "Using substance": the step is an immunostain (staining method 13269000), with or without a
+    #   target in staining_marker_2_protein (step 11: the list does not depend on the marker table)
     staining_immunostain_codes: ClassVar[frozenset[tuple[str, str]]] = frozenset({
         ("LN", "29593-1"), ("LN", "10438-0"), ("LN", "10439-8"), ("LN", "14229-9"), ("LN", "47018-7"),
         ("LN", "47009-6"), ("LN", "33054-8"), ("LN", "40551-4"), ("99PMP", "315003"),
+        # Step 11
+        ("LN", "49556-4"),      # p16INK4a Ag Immune stain
+        ("LN", "47010-4"),      # Ber-EP4 Ag Immune stain
+        ("LN", "99086-1"),      # p40 Ag Immune stain: no target, see staining_marker_without_target
+        ("LN", "40557-1"),      # Progesterone receptor Ag Immune stain
+        ("LN", "40556-3"),      # Estrogen receptor Ag Immune stain
+        ("LN", "10519-7"),      # Vimentin Ag Immune stain
+        ("LN", "10469-5"),      # Carcinoembryonic Ag Immune stain
+        ("LN", "10514-8"),      # Synaptophysin Ag Immune stain
+        ("LN", "10472-9"),      # Chromogranin Ag Immune stain
+        ("LN", "40564-7"),      # Thyroid transcription factor 1 Ag Immune stain
+        ("99PMP", "315001"),    # MOC-31 anti-EpCAM Ag Immune stain (a private code of the CGCI files)
+        ("99PMP", "315002"),    # p63 Ag Immune stain (a private code of the CGCI files)
+        ("UMLS", "C4317108"),   # Immunohistochemical stain: names no marker
+        ("LN", "10442-2"),      # CD56 Ag Immune stain (other CGCI patients of IDC; no target)
+        ("LN", "29603-8"),      # CD5 Ag Immune stain (other CGCI patients of IDC; no target)
+        ("LN", "50309-4"),      # CD138 Ag Immune stain (other CGCI patients of IDC; no target)
     })
+    # Immunostains that name no marker: the warning says that the marker is missing
+    staining_immunostain_codes_without_marker: ClassVar[frozenset[tuple[str, str]]] = frozenset({
+        ("UMLS", "C4317108"),   # Immunohistochemical stain
+    })
+    # Immunostains whose code names the clone: the clone of the SDPI Antibody when the step has no Clone. MOC-31 and
+    #   Ber-EP4 are two clones against EpCAM; without the clone their two antibodies would become one object.
+    staining_immunostain_clone: ClassVar[Mapping[tuple[str, str], str]] = {
+        ("99PMP", "315001"): "MOC-31",
+        ("LN", "47010-4"):   "Ber-EP4",
+    }
     staining_immunostain_method: ClassVar[str] = "13269000"                                    # Immunocytochemical stain
 
     # Antibody substances in "Using substance" without a product code (besides any RRID, which names a product).
@@ -4342,6 +4390,13 @@ class DataConverter:
         ("NCIT", "C153104"),    # CD45RO Antibody
         ("NCIT", "C118803"),    # Anti-KI-67 Antibody
         ("SNOMED", "21122009"), # Smooth muscle antibody (not in SNOMED CT CH nor International 2026-07, see above)
+        # Step 11 (HTA9_1)
+        ("NCIT", "C112888"),    # Anti-CD8 Monoclonal Antibody
+        ("NCIT", "C118801"),    # Anti-BCL2 Antibody
+        ("NCIT", "C118805"),    # Anti-Estrogen Receptor Antibody
+        ("NCIT", "C129670"),    # ERBB2 Antibody
+        ("NCIT", "C122777"),    # EGFR Antibody
+        ("NCIT", "C114565"),    # Anti-ds DNA Antibody: an antibody against DNA, no target (staining_marker_without_target)
     })
 
     # Markers that give no SDPI Antibody: (the reason, True for a warning; False: only logged, as they are expected)
@@ -4352,7 +4407,15 @@ class DataConverter:
         ("SNOMED", "24851008"):  ("DNA, not a protein", False),                 # Hoechst 33342 has an RRID, but is no antibody
         ("SNOMED", "259987000"): ("a cytokeratin cocktail, not one protein", True),  # Cytokeratin (pan-cytokeratin AE1/AE3)
         ("SNOMED", "89048009"):  ("collagen type IV, not one protein", True),   # Collagen type IV (several chains)
+        ("SNOMED", "13925004"):  ("double-stranded DNA, not a protein (an anti-ds DNA antibody)", True),  # Double stranded DNA (step 11)
+        # p40 Ag Immune stain (step 11, decision 2)
+        ("LN", "99086-1"):       ("p40, the ΔNp63 form of p63: with the target p63 it would be one object with the p63 antibody", True),
     }
+
+    # Values of "Clone" (NCIt C37925, lower case) that are not a clone: not stored as has clone. "NA" (e.g. the
+    #   hematoxylin step of HTA9_1) also does not make a step with a text substance an antibody step (step 11)
+    staining_clone_not_a_clone: ClassVar[frozenset[str]] = frozenset({"na", "n/a", "polyclonal"})
+    staining_clone_not_applicable: ClassVar[frozenset[str]] = frozenset({"na", "n/a"})
 
     # Probes in "Using substance": no SDPI Probe yet (no code for the target), the SDPI Staining gets a warning
     staining_probe_codes: ClassVar[Mapping[tuple[str, str], str]] = {

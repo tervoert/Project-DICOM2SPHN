@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned on 2026-12-31. Step 12 (two errors in the JSON for the SPHN Connector) is planned on 2026-12-31 and not started; do it after step 11.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned and done on 2026-12-31. Step 12 (two errors in the JSON for the SPHN Connector) is planned on 2026-12-31 and not started; do it after step 11.
 
 ## Goal
 
@@ -524,9 +524,30 @@ Asked by the user on 2026-12-23. It has two parts: **part A** corrects an error 
 
 **Docs**: "Current state" in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), the DICOM chapter of [Staining-and-Markers.md](Staining-and-Markers.md#dicom), [CLAUDE.md](../CLAUDE.md) (the list of classes that are not implemented), [README.md](../README.md) and [tests/README.md](../tests/README.md).
 
-### 11. Immunostains, unstained slides and antibodies in the new IDC slides (planned 2026-12-31)
+### 11. Immunostains, unstained slides and antibodies in the new IDC slides (done 2026-12-31)
 
-Not started. The user added 7 IDC patients to Orthanc on 2026-12-31 (see [More IDC slides](#more-idc-slides-added-2026-12-31)). All 7 are exported without an error, but the output has four gaps (parts A to D). Part E is a small addition. The user decided the open questions on 2026-12-31 (see the table below), so all parts can be built.
+Done:
+
+- **Part A**: `staining_immunostain_codes` in `data_converter.py` (25 codes) no longer depends on the marker table. It has the codes listed below. `staining_immunostain_codes_without_marker` has `UMLS:C4317108`: it gives 13269000 and the warning "the marker is missing".
+- **Part B**: a staining step whose only substance is SCT 262001002 \|None used\| gives no Staining, and an info message "the slide is not stained" (`create_specimen_description_concepts` in `dicom_specimen_reader.py`).
+- **Part C**: the 5 NCIt antibody substances, the anti-ds DNA antibody and the marker codes of the tables below. SCT 13925004 (ds DNA) and LOINC 99086-1 (p40) are in `staining_marker_without_target`, with a warning. The marker table now has 39 markers with 47 codes (46 codes and the text entry for lamin B1), with 38 accessions.
+- **Part D**: `get_staining_antibody` also accepts a substance text with a Clone. The Clones `NA` and `n/a` mean "no antibody"; `polyclonal` is not stored as *clone*. `staining_immunostain_clone` gives the clone MOC-31 for `99PMP:315001` and Ber-EP4 for `LN:47010-4`.
+- **Part E**: `SPECIMEN_FIXATIVE_2_FIXATION_TYPE` is keyed by coding system and code: 434162003 → NeutralBufferedFormalin, 431510009 → AldehydeBased, `NCIT:C185113` → PAXgeneTissue.
+- 32 new tests: 27 in `tests/unit/test_antibody.py` (section "Step 11") and 5 in `tests/unit/test_specimen.py`. `test_marker_table` also checks the new tables. 882 tests in all.
+- **Real data** (normal configuration, outputs in the git-ignored `output/step11/`): all 7 patients exported, no errors. The numbers are as expected in the table below:
+  - `HTMCP-02-06-01032`: 5 Stainings with a code, 3 Antibodies (TTF-1, synaptophysin, chromogranin A).
+  - `HTMCP-03-06-02026`: 13 with a code, 10 Antibodies, 9 different (p16 twice). MOC-31 and Ber-EP4 are two Antibodies.
+  - `MSB-04347`: 1 with 13269000, no Antibody, the warning "the marker is missing". `MSB-00440`: no Staining, the info message.
+  - `MSB-07686` (1, H&E) and `GTEX-17HHY` (31, H&E): no change.
+  - `HTA9_1`: 79 with 406858009, 25 Antibodies, 24 different. The 13 CyCIF Antibodies have no clone. The 12 multiplex IHC Antibodies have their clone (e.g. PD-L1 E1L3N).
+- **Warnings** in these patients: p40 (once in each HTMCP patient); pan-cytokeratin and ds DNA in `HTA9_1`; 9 `HTA9_1` markers not in the table: CCR2 (NCIt C101577), CD11c (SCT 46959001), CD169 and CD208 (both `UMLS:C0142251`), CD66b (SCT 8164002), EOMES (NCIt C102928), HLA class I (NCIt C20706), HLA class II (NCIt C20705) and T-bet (NCIt C104249); the known Narrow illumination color.
+- **Part E, real data** (a temporary configuration with the fallback date 1800-01-01, deleted after use): the 31 samples of `GTEX-17HHY` have the fixation type PAXgeneTissue. `HTMCP-03-06-02026` names no fixative. No fixative warnings.
+- **Regression against step 10**: WG-26 140 patients, 136 exported, 4 with nothing to export, no errors: 136 identical. IDC 258 patients, all exported, no errors: the 251 old patients are identical; the 7 new ones are the same as in the separate run. So no patient in the two lists showed the general formalin with a collection date.
+- **Not done**: `MSB-07686` was not run with the radiology list `scripts/patient_ids.txt`; its output in the IDC list did not change.
+
+The plan was:
+
+The user added 7 IDC patients to Orthanc on 2026-12-31 (see [More IDC slides](#more-idc-slides-added-2026-12-31)). All 7 are exported without an error, but the output has four gaps (parts A to D). Part E is a small addition. The user decided the open questions on 2026-12-31 (see the table below), so all parts can be built.
 
 **What the output has now** (normal configuration, code of commit `17ed3a1`):
 
@@ -761,7 +782,7 @@ Points to watch:
 
 ### More IDC slides (added 2026-12-31)
 
-The user added these slides to Orthanc on 2026-12-31: 54 slide series, each with the number of instances of the IDC index (release v26), except `HTA9_1`, which has the two parts below. `GTEX-17HHY` has all 31 slides. The headers were read on the same day (one instance per series, 6 of the 31 GTEx slides, all channels of `HTA9_1`); what they show is in [step 11](#11-immunostains-unstained-slides-and-antibodies-in-the-new-idc-slides-planned-2026-12-31). No slide gives a collection date. All are CC BY 4.0. The text below is the plan for the download.
+The user added these slides to Orthanc on 2026-12-31: 54 slide series, each with the number of instances of the IDC index (release v26), except `HTA9_1`, which has the two parts below. `GTEX-17HHY` has all 31 slides. The headers were read on the same day (one instance per series, 6 of the 31 GTEx slides, all channels of `HTA9_1`); what they show is in [step 11](#11-immunostains-unstained-slides-and-antibodies-in-the-new-idc-slides-done-2026-12-31). No slide gives a collection date. All are CC BY 4.0. The text below is the plan for the download.
 
 | Patient (collection) | Size | What it adds |
 |---|---|---|

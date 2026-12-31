@@ -73,10 +73,13 @@ tests/
 │   │                                    the stain substance table, the sample chain, deduplication over series, JSON,
 │   │                                    Wright-Giemsa, the sample retrieval, the cytology rules and the optional
 │   │                                    fallback collection date (setting and rules), preparation steps without a
-│   │                                    Value Type or Specimen Identifier, and the steps of all instances of a series
+│   │                                    Value Type or Specimen Identifier, the steps of all instances of a series,
+│   │                                    and the fixation types (formalin, PAXgene)
 │   ├── test_antibody.py                 SDPI Antibody and SPHN Protein: the marker table, RRID, clone and vendor, LOINC
 │   │                                    immunostains, markers without an antibody or a target, secondary antibodies,
-│   │                                    the EBER probe, the staining code, one Antibody per product, JSON
+│   │                                    the EBER probe, the staining code, one Antibody per product, JSON; step 11:
+│   │                                    immunostains without a target or a marker, p40, "None used", the antibodies
+│   │                                    of HTA9_1 (NCIt codes, a text with a Clone), the two EpCAM clones
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
 │   │                                    scripts/find_studies_without_patient_id.py (without a server), and the comments

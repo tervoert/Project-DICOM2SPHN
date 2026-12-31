@@ -1,8 +1,9 @@
 """
-Tests of the SDPI Antibody and the SPHN Protein (step 10 part B of docs/SDPI-Implementation-Brief.md): the marker and
-antibody content items of the staining steps, the marker table, the staining code of immunostains and fluorescent
-stainings, and the concept classes. The steps are modelled on the IDC files HTAN-HMS (HTA7_940), HTAN-WUSTL (HTA12_1)
-and CGCI-HTMCP-DLBCL (HTMCP-01-16-00266).
+Tests of the SDPI Antibody and the SPHN Protein (step 10 part B and step 11 of docs/SDPI-Implementation-Brief.md): the
+marker and antibody content items of the staining steps, the marker table, the staining code of immunostains and
+fluorescent stainings, unstained slides, and the concept classes. The steps are modelled on the IDC files HTAN-HMS
+(HTA7_940), HTAN-WUSTL (HTA12_1), HTAN-OHSU (HTA9_1), CGCI-HTMCP (HTMCP-01-16-00266, HTMCP-02-06-01032,
+HTMCP-03-06-02026) and CMB (MSB-04347, MSB-00440).
 """
 
 import logging
@@ -118,7 +119,12 @@ def protein(context: Context, accession: str, name: str | None = None) -> SPHNPr
 def test_marker_table():
     accessions = {protein for _, protein in DataConverter.staining_marker_2_protein.values()}
     assert all(len(accession) == 6 and accession[0] in "OPQ" for accession in accessions)
-    assert DataConverter.staining_immunostain_codes <= set(DataConverter.staining_marker_2_protein)
+    # Every immunostain has a target, a reason for none, or is one of the immunostains without a target (step 11)
+    without_target = {("LN", "10442-2"), ("LN", "29603-8"), ("LN", "50309-4"), ("UMLS", "C4317108")}
+    assert DataConverter.staining_immunostain_codes <= set(DataConverter.staining_marker_2_protein) \
+        | set(DataConverter.staining_marker_without_target) | without_target
+    assert DataConverter.staining_immunostain_codes_without_marker <= DataConverter.staining_immunostain_codes
+    assert set(DataConverter.staining_immunostain_clone) <= DataConverter.staining_immunostain_codes
     assert all(system == system.upper() for system, _ in DataConverter.staining_marker_2_protein)
     assert not set(DataConverter.staining_marker_without_target) & set(DataConverter.staining_marker_2_protein)
 
@@ -273,6 +279,159 @@ def test_staining_json_with_antibody(sdpi_snomed_context):
     assert target["sphn:hasCode"]["sphn:hasIdentifier"] == "P01732"
     assert "sdpi:Antibody" not in content and "sphn:Protein" not in content
     assert list(written).index("sdpi:hasAntibody") < list(written).index("sphn:hasCode")
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 11: immunostains, unstained slides and antibodies in the new IDC slides
+# -----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("substance, accession", [
+    (("LN", "10519-7", "Vimentin Ag Immune stain"), "P08670"),
+    (("LN", "40556-3", "Estrogen receptor Ag Immune stain"), "P03372"),
+    (("LN", "40557-1", "Progesterone receptor Ag Immune stain"), "P06401"),
+    (("99PMP", "315002", "p63 Ag Immune stain"), "Q9H3D4"),
+    (("LN", "40564-7", "Thyroid transcription factor 1 Ag Immune stain"), "P43699"),
+    (("LN", "10514-8", "Synaptophysin Ag Immune stain"), "P08247"),
+    (("LN", "10472-9", "Chromogranin Ag Immune stain"), "P10645"),
+    (("LN", "49556-4", "p16INK4a Ag Immune stain"), "P42771"),
+    (("LN", "10469-5", "Carcinoembryonic Ag Immune stain"), "P06731"),
+])
+def test_new_immunostains(sdpi_context, caplog, substance, accession):
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_context, immunostain_step(substance))
+    assert code_of(staining.has_code) == ("SNOMED", "13269000")
+    [antibody] = staining.has_antibody_list
+    assert antibody.has_target.has_code.has_identifier == accession
+    assert antibody_warnings(caplog) == []
+
+
+def test_immunostain_without_a_target_gets_a_code(sdpi_context, caplog):
+    # CD56 of other CGCI patients: an immunostain, but not in the marker table
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_context, immunostain_step(("LN", "10442-2", "CD56 Ag Immune stain")))
+    assert code_of(staining.has_code) == ("SNOMED", "13269000")
+    assert staining.has_antibody_list is None
+    assert "the marker CD56 Ag Immune stain (LN 10442-2) is not in the marker table" in caplog.text
+
+
+def test_immunostain_that_names_no_marker(sdpi_context, caplog):
+    # MSB-04347
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_context, immunostain_step(("UMLS", "C4317108", "Immunohistochemical stain")))
+    assert code_of(staining.has_code) == ("SNOMED", "13269000")
+    assert staining.has_antibody_list is None
+    assert "Immunohistochemical stain (UMLS C4317108)" in caplog.text and "the marker is missing" in caplog.text
+    assert "not in the marker table" not in caplog.text
+
+
+def test_p40_gets_a_code_and_no_antibody(sdpi_context, caplog):
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_context, immunostain_step(("LN", "99086-1", "p40 Ag Immune stain")))
+    assert code_of(staining.has_code) == ("SNOMED", "13269000")
+    assert staining.has_antibody_list is None
+    assert "the ΔNp63 form of p63" in caplog.text and "no SDPI Antibody" in caplog.text
+
+
+def test_none_used_gives_no_staining(sdpi_context, caplog):
+    # MSB-00440: an unstained slide
+    store = sdpi_context.data_store
+    with caplog.at_level(logging.INFO):
+        stainings = read_slide(sdpi_context, immunostain_step(("SCT", "262001002", "None used")))
+    assert stainings == []
+    assert store.sphn_imaging_series.has_slide is not None
+    assert "the slide is not stained: no SDPI Staining" in caplog.text
+    assert antibody_warnings(caplog) == []
+
+
+def test_none_used_with_another_substance_gives_a_staining(sdpi_context):
+    step = specimen_step("X1", STAINING, code_content_item(USING_SUBSTANCE_NAME, ("SCT", "262001002", "None used")),
+                         code_content_item(USING_SUBSTANCE_NAME, ("LN", "10519-7", "Vimentin Ag Immune stain")))
+    [staining] = read_slide(sdpi_context, step)
+    assert code_of(staining.has_code) == ("SNOMED", "13269000")
+
+
+@pytest.mark.parametrize("marker, substance, accession", [
+    (("SCT", "54237000", "CD8"), ("NCIt", "C112888", "Anti-CD8 Monoclonal Antibody"), "P01732"),
+    (("LN", "LP37239-8", "BCL2 Antigen"), ("NCIt", "C118801", "Anti-BCL2 Antibody"), "P10415"),
+    (("NCIt", "C17069", "Estrogen Receptor"), ("NCIt", "C118805", "Anti-Estrogen Receptor Antibody"), "P03372"),
+    (("NCIt", "C17319", "ERBB2"), ("NCIt", "C129670", "ERBB2 Antibody"), "P04626"),
+    (("SCT", "86960007", "Epidermal growth factor-urogastrone receptor"), ("NCIt", "C122777", "EGFR Antibody"), "P00533"),
+])
+def test_new_antibody_substances(sdpi_snomed_context, caplog, marker, substance, accession):
+    # The CyCIF series of HTA9_1
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_snomed_context, channel_step(marker, marker[2], substance=substance))
+    [antibody] = staining.has_antibody_list
+    assert antibody.has_target.has_code.has_identifier == accession
+    assert antibody.has_product_code is None
+    assert antibody_warnings(caplog) == []
+
+
+def test_anti_ds_dna_antibody_gives_a_warning(sdpi_context, caplog):
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_context, channel_step(("SCT", "13925004", "Double stranded DNA"), "ds DNA",
+                                                           substance=("NCIt", "C114565", "Anti-ds DNA Antibody")))
+    assert staining.has_antibody_list is None
+    assert "double-stranded DNA, not a protein" in caplog.text
+
+
+def text_antibody_step(marker: tuple[str, str, str], text: str, clone: str | None, channel: str = "1"):
+    """A channel of the multiplex IHC series of HTA9_1: the antibody as a text in Using substance, with a Clone"""
+    items = [text_content_item(CHANNEL_NAME, channel), code_content_item(COMPONENT_NAME, marker),
+             text_content_item(USING_SUBSTANCE_NAME, text), code_content_item(TECHNIQUE_NAME, FLUORESCENT_STAINING),
+             text_content_item(MANUFACTURER_NAME, "Cell Signaling Technology"), text_content_item(BRAND_NAME, "13684")]
+    if clone is not None:
+        items.append(text_content_item(CLONE_NAME, clone))
+    return specimen_step("X1", STAINING, *items)
+
+
+def test_antibody_named_in_text_with_a_clone(sdpi_snomed_context, caplog):
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_snomed_context, text_antibody_step(("NCIt", "C96024", "PD-L1"), "anti PD-L1", "E1L3N"))
+    [antibody] = staining.has_antibody_list
+    assert antibody.has_target.has_code.has_identifier == "Q9NZQ7"
+    assert (antibody.has_clone, antibody.has_vendor_name, antibody.has_identifier) == ("E1L3N", "Cell Signaling Technology", "13684")
+    assert antibody.has_product_code is None
+    assert antibody_warnings(caplog) == []
+
+
+@pytest.mark.parametrize("clone", ["NA", "na", None])
+def test_text_without_a_clone_is_no_antibody(sdpi_snomed_context, caplog, clone):
+    # The hematoxylin step of HTA9_1 has the Clone "NA"
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_snomed_context, text_antibody_step(("NCIt", "C96024", "PD-L1"), "anti PD-L1", clone))
+    assert staining.has_antibody_list is None
+    assert code_of(staining.has_code) == ("SNOMED", "406858009")
+    assert antibody_warnings(caplog) == []
+
+
+def test_polyclonal_is_not_stored_as_clone(sdpi_context):
+    [staining] = read_slide(sdpi_context, text_antibody_step(("SCT", "44706009", "CD3"), "anti CD3", "polyclonal"))
+    [antibody] = staining.has_antibody_list
+    assert antibody.has_target.has_code.has_identifier == "P07766"
+    assert antibody.has_clone is None
+
+
+def test_text_antibody_with_a_marker_not_in_the_table(sdpi_context, caplog):
+    # EOMES of HTA9_1 (Clone "polyclonal"); the code here is only an example of a marker that is not in the table
+    with caplog.at_level(logging.WARNING):
+        [staining] = read_slide(sdpi_context, text_antibody_step(("NCIt", "C104397", "EOMES"), "anti EOMES", "polyclonal"))
+    assert staining.has_antibody_list is None
+    assert "the marker EOMES (NCIt C104397) is not in the marker table" in caplog.text
+
+
+def test_the_two_epcam_clones_are_two_antibodies(sdpi_context):
+    # HTMCP-03-06-02026: MOC-31 and Ber-EP4 on two slides; the clone comes from the code
+    store = sdpi_context.data_store
+    [first] = read_slide(sdpi_context, immunostain_step(("99PMP", "315001", "MOC-31 anti-EpCAM Ag Immune stain"), specimen_identifier="X1"),
+                         container_identifier="S1", specimen_identifier="X1")
+    [second] = read_slide(sdpi_context, immunostain_step(("LN", "47010-4", "Ber-EP4 Ag Immune stain"), specimen_identifier="X2"),
+                          container_identifier="S2", specimen_identifier="X2")
+    assert first.has_antibody_list[0] is not second.has_antibody_list[0]
+    assert len(store.sdpi_antibody_list) == 2
+    assert {antibody.has_clone for antibody in store.sdpi_antibody_list} == {"MOC-31", "Ber-EP4"}
+    assert {antibody.has_target.has_code.has_identifier for antibody in store.sdpi_antibody_list} == {"P16422"}
 
 
 # -----------------------------------------------------------------------------------------------------------------

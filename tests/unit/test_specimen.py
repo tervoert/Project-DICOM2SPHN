@@ -1050,3 +1050,32 @@ def test_the_instance_datasets_are_not_changed(sdpi_context):
     read_series(sdpi_context, [first, second])
     assert len(first.SpecimenDescriptionSequence[0].SpecimenPreparationSequence) == 1
     assert len(second.SpecimenDescriptionSequence[0].SpecimenPreparationSequence) == 1
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Step 11: the fixatives PAXgene and formalin
+# -----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("fixative, fixation_type", [
+    (("SCT", "434162003", "Neutral Buffered Formalin"), "NeutralBufferedFormalin"),
+    (("SCT", "431510009", "Formalin"), "AldehydeBased"),
+    (("NCIt", "C185113", "PAXgene Tissue System"), "PAXgeneTissue"),
+    (("NCIT", "C185113", "PAXgene Tissue System"), "PAXgeneTissue"),
+])
+def test_fixation_type(sdpi_snomed_context, caplog, fixative, fixation_type):
+    fixed = specimen_step("C1", PROCESSING, code_content_item(FIXATIVE_NAME, fixative),
+                          code_content_item(EMBEDDING_NAME, ("SCT", "311731000", "Paraffin wax")))
+    with caplog.at_level(logging.WARNING):
+        sample = slide_sample(sdpi_snomed_context, collected(fixed))
+    assert sample.has_fixation_type == fixation_type
+    assert "has no SPHN fixation type" not in caplog.text
+
+
+def test_fixative_without_fixation_type(sdpi_snomed_context, caplog):
+    fixed = specimen_step("C1", PROCESSING, code_content_item(FIXATIVE_NAME, ("SCT", "256184008", "Ethanol")),
+                          code_content_item(EMBEDDING_NAME, ("SCT", "311731000", "Paraffin wax")))
+    with caplog.at_level(logging.WARNING):
+        sample = slide_sample(sdpi_snomed_context, collected(fixed))
+    assert sample.has_fixation_type is None
+    assert "has no SPHN fixation type; not stored" in caplog.text
