@@ -607,6 +607,27 @@ Points to watch:
 - The Numerical Aperture in the same file is `075`, probably meant as 0.75. Do not correct it silently: an aperture above 1.7 is not plausible and gives a warning (immersion oil allows up to about 1.52, special objectives up to about 1.7; limit raised from 1.5 on 2026-12-22).
 - In HTAN the slide is made by Block sectioning, but its parent is the collected specimen itself (type "Gross specimen", no cassette). That parent is not a Tissue Block but a general SPHN Sample, because there is no cassette (see [Decisions already made](#decisions-already-made)).
 
+### More IDC slides to download (proposed 2026-12-31)
+
+None of these slides is on Orthanc (checked over DICOMweb on 2026-12-31). The CT of `MSB-00440` and the CT and PET of `MSB-07686` are already there, so only their slide is missing. The list comes from the slide index of IDC (release v26, API v3) on 2026-12-31. **The headers of these slides were not read**, so check them before you write code for them. All are CC BY 4.0.
+
+| Patient (collection) | Size | What it adds |
+|---|---|---|
+| `HTMCP-02-06-01032` (`cgci_htmcp_lc`) | 0.5 GB | 5 slides: H&E, TTF-1, p40, synaptophysin, chromogranin |
+| `HTMCP-03-06-02026` (`cgci_htmcp_cc`) | 4.6 GB | 13 slides: H&E, ER, PR, p16, p53, p63, p40, CEA, EpCAM (MOC-31 and Ber-EP4), vimentin |
+| `MSB-04347` (`cmb_lca`) | 0.06 GB | "Immunohistochemical stain" without a marker |
+| `MSB-00440` (`cmb_mml`) | 0.2 GB for the slide | A slide with "None used" as stain; the CT is already on Orthanc |
+| `MSB-07686` (`cmb_lca`) | 0.2 GB for the slide | A slide of a patient whose CT and PET are already on Orthanc; the index gives no fixative for the slide |
+| `GTEX-17HHY` (`gtex`) | 11 MB for the smallest slide, 7.3 GB for all 31 | PAXgene as fixative |
+| `HTA9_1` (`htan_ohsu`) | from 0.13 GB per series, 332 GB for all | Fluorescence with other antibodies, e.g. against ER |
+
+- Start with the first five, about 5.6 GB. For `GTEX-17HHY` and `HTA9_1`, download single series only. For `MSB-00440` and `MSB-07686`, download only the slide series: `1.3.6.1.4.1.5962.99.1.3900475390.676943277.1756247164926.4.0` and `1.3.6.1.4.1.5962.99.1.4005369985.556154057.1756352059521.4.0`.
+- **Expect warnings and no Antibody** for most markers of the two CGCI patients: they are not in the marker table of `data_converter.py`. Several (e.g. ER, PR, p40, p63, TTF1, synaptophysin, chromogranin A) are in the marker database v0.2.
+- Not chosen: the other H&E collections (more of the same), `cgci_blgsp` (almost only markers that are already tested), and more of `htan_hms` and `htan_tnp_sardana` (43 GB or more per fluorescence series, similar to `HTA7_940`).
+- These slides do not add scanner variety: nearly all IDC slides were converted with the same software (PixelMed). The slide index has no collection date and no block or section details.
+- Once these two slides are on Orthanc, the output of `MSB-00440` and `MSB-07686` changes. If they are in a radiology list, the regression comparison must expect that.
+- Download with the Python package `idc-index` in a separate environment, to a folder outside the repository, e.g. `idc download HTMCP-02-06-01032`. This command was not tried.
+
 ## Later, not in this brief
 
 **Probe and Marker Panel**: not built in [step 10](#10-antibody-probe-and-marker-panel-done-2026-12-23). Probe waits for a code for the EBER target, Marker Panel for a file that names a panel.
