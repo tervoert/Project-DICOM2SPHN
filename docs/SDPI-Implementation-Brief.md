@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned on 2026-12-31 and not started.
 
 ## Goal
 
@@ -22,7 +22,7 @@ Before step 2 a whole-slide instance gave one SPHN ImagingFrame per tile, and no
 | SDPI schema (classes, properties, cardinalities, value sets) | `C:\Users\Edwin\myData\UZH\BMI2\Project-Pathology\SDPI - docs - 2026-12-18\SDPI_dataset_2027_2_v01.ttl` |
 | SDPI dataset workbook (descriptions, standards, value sets) | `...\SDPI - docs - 2026-12-18\SPHN-v2027-1-prerelease-template-and-SDPI-dataset_2026-12-18_v06.xlsx` |
 | SPHN schema | the official `sphn_rdf_schema_pre2027-1.ttl`, path in `config.toml` |
-| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of eight collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1`, `HTA7_940` and three blood and bone marrow smears (see [step 5](#5-sample-retrieval-and-cytology-slides-done-2026-12-22)); patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)) |
+| Test data | 1. The DICOM WG-26 (Pathology) connectathon and sample data on the Orthanc server of `config.toml`; patient lists in `scripts/patient_ids_wsi.txt` and `scripts/patient_ids_wsi_subset.txt` (git-ignored, see [below](#test-data-on-orthanc)). The same files are on the Orthanc workstation. 2. Slides of eight collections of the NCI Imaging Data Commons (IDC) on the same Orthanc server, all there since 2026-12-22: CPTAC-LUAD, `TCGA-38-4628`, `HTMCP-01-16-00266`, `HTA12_1`, `HTA7_940` and three blood and bone marrow smears (see [step 5](#5-sample-retrieval-and-cytology-slides-done-2026-12-22)); patient list in `scripts/patient_ids_wsi_idc.txt` (git-ignored, see [Other IDC collections](#other-idc-collections)). 3. Slides of 7 more IDC patients, since 2026-12-31 (see [More IDC slides](#more-idc-slides-added-2026-12-31)) |
 
 The files in the SDPI docs folder are read-only: the user edits them. The TTL is the reference for the classes; when it and a doc disagree, report it to the user instead of choosing.
 
@@ -524,6 +524,126 @@ Asked by the user on 2026-12-23. It has two parts: **part A** corrects an error 
 
 **Docs**: "Current state" in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn), the DICOM chapter of [Staining-and-Markers.md](Staining-and-Markers.md#dicom), [CLAUDE.md](../CLAUDE.md) (the list of classes that are not implemented), [README.md](../README.md) and [tests/README.md](../tests/README.md).
 
+### 11. Immunostains, unstained slides and antibodies in the new IDC slides (planned 2026-12-31)
+
+Not started. The user added 7 IDC patients to Orthanc on 2026-12-31 (see [More IDC slides](#more-idc-slides-added-2026-12-31)). All 7 are exported without an error, but the output has four gaps (parts A to D). Part E is a small addition. The user decided the open questions on 2026-12-31 (see the table below), so all parts can be built.
+
+**What the output has now** (normal configuration, code of commit `17ed3a1`):
+
+| Patient | Stainings | With a code | With an Antibody |
+|---|---|---|---|
+| `HTMCP-02-06-01032` | 5 | 1 (H&E) | 0 |
+| `HTMCP-03-06-02026` | 13 | 3 (2 H&E, p53) | 1 (p53) |
+| `MSB-04347` | 1 | 0 | 0 |
+| `MSB-00440` | 1 (wrong, the slide is not stained) | 0 | 0 |
+| `MSB-07686` | 1 | 1 (H&E) | 0 |
+| `GTEX-17HHY` | 31 | 31 (H&E) | 0 |
+| `HTA9_1` | 79 (55 CyCIF, 24 multiplex IHC) | 79 (406858009) | 11 (7 and 4) |
+
+#### Part A: every immunostain gets a staining code
+
+**What happens now**: `staining_immunostain_codes` has only the 9 immunostains of the marker table. Any other immunostain gives a Staining without a code, also when its target is known by another code (vimentin). This affects 15 of the 16 single-marker immunostains of the new slides.
+
+**Rule**: the list of immunostain codes does not depend on the marker table. A code in this list gives 13269000 \|Immunocytochemical stain\|, with or without a target. Add:
+
+- LOINC: `49556-4` p16INK4a, `47010-4` Ber-EP4, `99086-1` p40, `40557-1` progesterone receptor, `40556-3` estrogen receptor, `10519-7` vimentin, `10469-5` carcinoembryonic antigen, `10514-8` synaptophysin, `10472-9` chromogranin, `40564-7` TTF-1;
+- the private codes of the CGCI files: `99PMP:315001` MOC-31 anti-EpCAM, `99PMP:315002` p63;
+- `UMLS:C4317108` Immunohistochemical stain, which names no marker (`MSB-04347`);
+- LOINC codes of other CGCI patients in the IDC index, not on Orthanc: `10442-2` CD56, `29603-8` CD5, `50309-4` CD138.
+
+Match on the codes, not on the text "Immune stain". An immunostain without a target gives no Antibody and the existing warning "not in the marker table". For `C4317108` the warning must say that the marker is missing. The EBER probe stays as it is.
+
+#### Part B: no Staining for an unstained slide
+
+`MSB-00440` has a staining step with "Using substance" = `SCT:262001002 None used`; its series description is "FF PE Unstained". The output has a Staining without a code and a warning.
+
+**Rule**: a staining step whose only substance is 262001002 gives no Staining, and an info message instead of the warning. The slide, the sample and the other steps stay the same.
+
+#### Part C: more antibody codes and marker codes
+
+**What happens now**: `HTA9_1` names antibodies with NCIt codes that are not in `staining_antibody_substance_codes`. The step then counts as a step without an antibody, which is only a debug message. The marker codes of these channels are not in the marker table either.
+
+Add the antibody substances (only to recognize the antibody, as in step 10) and the marker codes:
+
+| Antibody substance (NCIt) | Marker code in "Component investigated" | UniProtKB |
+|---|---|---|
+| C112888 Anti-CD8 Monoclonal Antibody | SCT 54237000 CD8 | P01732 (CD8a, as in the table) |
+| C118801 Anti-BCL2 Antibody | LN LP37239-8 BCL2 Antigen | P10415 (as in the table) |
+| C118805 Anti-Estrogen Receptor Antibody | NCIt C17069 Estrogen Receptor | P03372 |
+| C129670 ERBB2 Antibody | NCIt C17319 ERBB2 | P04626 |
+| C122777 EGFR Antibody | SCT 86960007 Epidermal growth factor-urogastrone receptor | P00533 |
+
+`NCIt:C114565 Anti-ds DNA Antibody` is an antibody against DNA, not against a protein: no Antibody. Add it to the substances and its marker SCT 13925004 to `staining_marker_without_target`, with a warning.
+
+The immunostains of part A need a target too:
+
+| Immunostain | UniProtKB | Source |
+|---|---|---|
+| Vimentin | P08670 | in the marker table |
+| Estrogen receptor | P03372 | marker database v0.2 |
+| Progesterone receptor | P06401 | marker database v0.2 |
+| p63 | Q9H3D4 | marker database v0.2 |
+| TTF-1 (NKX2-1) | P43699 | marker database v0.2 |
+| Synaptophysin | P08247 | marker database v0.2 |
+| Chromogranin (as chromogranin A) | P10645 | marker database v0.2 |
+| p16INK4a (CDKN2A) | P42771 | UniProt |
+| Carcinoembryonic antigen (CEACAM5) | P06731 | UniProt |
+| MOC-31, Ber-EP4 (EpCAM) | P16422 | UniProt |
+| p40 | none, see decision 2 | |
+
+HER2 (P04626) is in the marker database v0.2, EGFR (P00533) is not. All accessions of both tables were looked up at UniProt on 2026-12-31 (gene name, human, reviewed). The user approved them on the same day.
+
+#### Part D: an antibody that is named only in text
+
+**What happens now**: in the multiplex IHC series of `HTA9_1` most channels name the antibody as text in "Using substance" (e.g. `anti PD-L1`), with a Clone (`E1L3N`), a Manufacturer Name and a catalog number, but without a code. The step gives no Antibody and only a debug message.
+
+**Rule**: a staining step also names an antibody when "Using substance" has a text and the step has a Clone (NCIt C37925) with a value other than `NA`. The target still comes from the coded marker, never from the text. Steps without a Clone stay as they are.
+
+- The hematoxylin step has the Clone `NA` and must give no Antibody.
+- EOMES has the Clone `polyclonal`. That is not a clone: do not store it as *clone*. (EOMES is not in the marker table, so there is no Antibody now.)
+- The pan-cytokeratin channel (AE1/AE3) gives the warning of step 10 and no Antibody.
+- **CD169 has the wrong code**: the file uses `UMLS:C0142251` for both CD208 and CD169. Do not add this code to the marker table.
+
+#### Part E: the fixatives PAXgene and formalin
+
+`GTEX-17HHY` has the fixative `NCIt:C185113 PAXgene Tissue System`. The SPHN value set `sphn:Sample_fixationType` has the member `PAXgeneTissue`, but `SPECIMEN_FIXATIVE_2_FIXATION_TYPE` has only SNOMED CT codes. Add the coding system to its key and map this code. Map the general formalin `SCT 431510009` to `AldehydeBased` (decision 5). Both are only visible in the output when there is a sample, so with a (fallback) collection date.
+
+**Decisions** (the user agreed with all five on 2026-12-31)
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Is the rule of part D enough to create an Antibody? | Yes: the file names the product, and nothing is guessed |
+| 2 | Does p40 get the target p63 (Q9H3D4)? | No. p40 is the ΔNp63 form of p63. In these files nothing else tells the two antibodies apart, so they would become one object, as with CD45RO (step 10). It gets 13269000 and a warning, no Antibody |
+| 3 | MOC-31 and Ber-EP4 are two clones against EpCAM, but the file gives them only in the code. Is the clone filled from the code? | Yes, for these two codes. Without it the two antibodies become one object |
+| 4 | Are the accessions of part C correct? | Yes, approved |
+| 5 | Formalin without "buffered" (`SCT 431510009`) is not stored now. Is it `AldehydeBased`? | Yes: it is true for both kinds of formalin, and the value set has no general formalin |
+
+**What to expect**:
+
+| Patient | Stainings | With a code | With an Antibody |
+|---|---|---|---|
+| `HTMCP-02-06-01032` | 5 | 5 | 3 (TTF-1, synaptophysin, chromogranin A) |
+| `HTMCP-03-06-02026` | 13 | 13 | 10 of the 11 immunostains (not p40; p16 is on two slides) |
+| `MSB-04347` | 1 | 1 | 0 |
+| `MSB-00440` | 0 | – | – |
+| `HTA9_1` | 79 | 79 | 25: 13 CyCIF (CD8 is in two channels) and 12 multiplex IHC |
+
+The 12 of the multiplex IHC series are CD45, CD20, CD3, Ki-67 and CD8 (with a code), and PD-L1, granzyme B, CD68, FOXP3, PD-1, CD163 and CD11b (part D). `MSB-07686` and `GTEX-17HHY` do not change without a collection date.
+
+**Tests**
+
+- Synthetic: an immunostain without a target; `C4317108`; "None used" alone; each new antibody code; a text with a Clone, with the Clone `NA`, and without a Clone; the two EpCAM clones on two slides (two Antibodies); p40; PAXgene and the general formalin with a collection date.
+- Real data: the 7 new patients. Add them to `scripts/patient_ids_wsi_idc.txt` (git-ignored).
+- Regression against step 10 (`output/step10/b_wg26_all` and `output/step10/b_idc`): no change is expected, except the fixation type of samples with the general formalin (decision 5): only patients with a collection date have samples. Check that nothing else differs in them, and report every patient that differs. `MSB-07686` is also in the radiology list `scripts/patient_ids.txt`.
+
+**Docs**: "Current state" in [Whole-Slide-Imaging.md](Whole-Slide-Imaging.md#current-state-in-dicom2sphn) (also the fixation type), and the DICOM chapter of [Staining-and-Markers.md](Staining-and-Markers.md#dicom).
+
+**Not part of this step**
+
+- All slides of a CGCI patient have the same Specimen Identifier. With a fallback collection date, the 13 slides of `HTMCP-03-06-02026` share one Tissue Section, although they are 13 sections. The file does not say more.
+- The Illumination Color `SCT 134223000 Narrow` of `HTA9_1` is not in the SDPI value set: a warning, not stored.
+- `HTA9_1` calls the multiplex IHC series fluorescent (Staining Technique 406858009). The code writes what the file says.
+
 ## Test data
 
 ### Test data on Orthanc
@@ -607,9 +727,9 @@ Points to watch:
 - The Numerical Aperture in the same file is `075`, probably meant as 0.75. Do not correct it silently: an aperture above 1.7 is not plausible and gives a warning (immersion oil allows up to about 1.52, special objectives up to about 1.7; limit raised from 1.5 on 2026-12-22).
 - In HTAN the slide is made by Block sectioning, but its parent is the collected specimen itself (type "Gross specimen", no cassette). That parent is not a Tissue Block but a general SPHN Sample, because there is no cassette (see [Decisions already made](#decisions-already-made)).
 
-### More IDC slides to download (proposed 2026-12-31)
+### More IDC slides (added 2026-12-31)
 
-None of these slides is on Orthanc (checked over DICOMweb on 2026-12-31). The CT of `MSB-00440` and the CT and PET of `MSB-07686` are already there, so only their slide is missing. The list comes from the slide index of IDC (release v26, API v3) on 2026-12-31. **The headers of these slides were not read**, so check them before you write code for them. All are CC BY 4.0.
+The user added these slides to Orthanc on 2026-12-31: 54 slide series, each with the number of instances of the IDC index (release v26), except `HTA9_1`, which has the two parts below. `GTEX-17HHY` has all 31 slides. The headers were read on the same day (one instance per series, 6 of the 31 GTEx slides, all channels of `HTA9_1`); what they show is in [step 11](#11-immunostains-unstained-slides-and-antibodies-in-the-new-idc-slides-planned-2026-12-31). No slide gives a collection date. All are CC BY 4.0. The text below is the plan for the download.
 
 | Patient (collection) | Size | What it adds |
 |---|---|---|
@@ -628,7 +748,7 @@ None of these slides is on Orthanc (checked over DICOMweb on 2026-12-31). The CT
 - **Expect warnings and no Antibody** for most markers of the two CGCI patients: they are not in the marker table of `data_converter.py`. Several (e.g. ER, PR, p40, p63, TTF1, synaptophysin, chromogranin A) are in the marker database v0.2.
 - Not chosen: the other H&E collections (more of the same), `cgci_blgsp` (almost only markers that are already tested), and more of `htan_hms` and `htan_tnp_sardana` (43 GB or more per fluorescence series, similar to `HTA7_940`).
 - These slides do not add scanner variety: nearly all IDC slides were converted with the same software (PixelMed). The slide index has no collection date and no block or section details.
-- Once these two slides are on Orthanc, the output of `MSB-00440` and `MSB-07686` changes. If they are in a radiology list, the regression comparison must expect that.
+- The output of `MSB-00440` and `MSB-07686` now also has their slide. `MSB-07686` is in the radiology list `scripts/patient_ids.txt`, so a regression comparison must expect that.
 - Download with the Python package `idc-index` in a separate environment, to a folder outside the repository, e.g. `idc download HTMCP-02-06-01032`. This command was not tried. The AWS command line tool also works without an account: `aws s3 cp --recursive --no-sign-request` with the `series_aws_url` of the IDC index (tried as a dry run for `HTA9_1`).
 
 ## Later, not in this brief
