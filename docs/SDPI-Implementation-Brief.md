@@ -481,7 +481,7 @@ Asked by the user on 2026-12-23. It has two parts: **part A** corrects an error 
 
 **The main problem is the target.** It is required and needs a code, e.g. UniProtKB, but no file has one. The files name the marker with LOINC, SNOMED CT, NCIt, UMLS or FMA codes, or as text. So a **marker table** is needed: the code in the file → the UniProtKB accession.
 
-- The marker database v0.1 (see [Staining-and-Markers.md](Staining-and-Markers.md#version-02-draft-2026-12-31)) has the accession for 15 of the markers in these files: BCL2, BCL6, CD3, CD10, CD20, CD45, CD68, CDX2, desmin, IRF4/MUM1, Ki-67, p53, PD-L1, smooth muscle actin and vimentin.
+- The marker database v0.1 (see [Staining-and-Markers.md](Staining-and-Markers.md#version-03-draft-2026-12-31)) has the accession for 15 of the markers in these files: BCL2, BCL6, CD3, CD10, CD20, CD45, CD68, CDX2, desmin, IRF4/MUM1, Ki-67, p53, PD-L1, smooth muscle actin and vimentin.
 - 13 are not in it, but have one protein: CD4, CD8a, CD11b, CD31, CD79a, CD163, E-cadherin, FOXP3, granzyme B, lamin B1, PCNA, PD-1 and PD-L2. Take the reviewed human entry of UniProtKB and give the list to the user to check. Do not fill them in from memory.
 - Pan-cytokeratin (AE1/AE3), collagen type IV and histone H3 are not one protein: they get no Antibody.
 - Look up the code first. Lamin B1 needs the text as well: its code is the general `NCIt:C17307 Lamin`, only the text says "Lamin B1" (and the Optical Path Description says "Lamin-A/B/C"). Include it in the list for the user.
@@ -612,7 +612,7 @@ The immunostains of part A need a target too:
 | MOC-31, Ber-EP4 (EpCAM) | P16422 | UniProt |
 | p40 | none, see decision 2 | |
 
-HER2 (P04626) is in the marker database v0.2, EGFR (P00533) is not. All accessions of both tables were looked up at UniProt on 2026-12-31 (gene name, human, reviewed). The user approved them on the same day.
+HER2 (P04626) is in the marker database v0.2, EGFR (P00533) is not (it was added in v0.3). All accessions of both tables were looked up at UniProt on 2026-12-31 (gene name, human, reviewed). The user approved them on the same day.
 
 #### Part D: an antibody that is named only in text
 

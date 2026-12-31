@@ -360,7 +360,7 @@ So a label code needs:
 * SNOMED CT where a code exists (CID 8112);
 * plus ChEBI as an extra coding system with a listed value set, or a request to SNOMED International for DAB, AEC, DAPI, FITC, and the Alexa and Cy dyes.
 
-A first label value set, with these codes for 50 labels, is in the marker database (sheet *Labels*, see [Version 0.2](#version-02-draft-2026-12-31)).
+A first label value set, with these codes for 50 labels, is in the marker database (sheet *Labels*, see [Version 0.3](#version-03-draft-2026-12-31)).
 
 
 ## Results and scoring: not on the staining step
@@ -679,17 +679,20 @@ The marker HER2 shows why both tables are needed: the marker entry says "predict
    * converted to **SKOS** (RDF) for use with the SPHN RDF data: each marker a `skos:Concept`, the groups as `skos:Collection` or a `skos:broader` hierarchy, and the target code as a mapping (`skos:exactMatch` to the UniProt or HGNC IRI).
 6. **Version it** (date or release number) and keep it in a repository, with a change log. Patient data does not depend on its version, because it only uses the external codes.
 
-### Version 0.2 (draft, 2026-12-31)
+### Version 0.3 (draft, 2026-12-31)
 
-Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.2.xlsx`. It is kept with the SDPI documents, outside this repository, together with CSV files of the Markers and Labels sheets.
+Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.3.xlsx`. It is kept with the SDPI documents, outside this repository, together with CSV files of the Markers and Labels sheets. The documents that were sent to the SDPI team on 2026-12-31 describe version 0.2, with 107 markers.
 
-* **Markers:** 107 in total, with ids `SDPI-MK-0001` to `SDPI-MK-0107`:
+* **Markers:** 130 in total, with ids `SDPI-MK-0001` to `SDPI-MK-0130`:
   * VK's 103 entries, merged into 93 markers;
   * CD68, from the worked example in the same email;
-  * 13 markers from the DICOM test data, added in version 0.2: CD4, CD8a, CD11b, CD31, CD79a, CD163, E-cadherin, FOXP3, granzyme B, lamin B1, PCNA, PD-1 and PD-L2. They are not in groups A–H.
+  * 13 markers from the DICOM test data, added in version 0.2: CD4, CD8a, CD11b, CD31, CD79a, CD163, E-cadherin, FOXP3, granzyme B, lamin B1, PCNA, PD-1 and PD-L2;
+  * 23 often-used markers, added in version 0.3: 22 from the NordiQC marker list (CK5, CK19, EpCAM, CEA, claudin-4, AMACR, p16, calretinin, podoplanin, ERG, smooth muscle myosin, CD138, CD23, CD15, MYC, Ig kappa, Ig lambda, OCT3/4, SALL4, GFAP, folate receptor alpha and MTAP), and EGFR from the DICOM test data.
+
+  The markers added in versions 0.2 and 0.3 are not in groups A–H.
 * **Each marker has:**
-  * its HGNC symbol, HGNC ID, gene name and UniProtKB accession, all checked against the HGNC REST service; all 108 different symbols are *Approved*;
-  * its groups A–H and the application text from the email (not for CD68 and the 13 added markers, which have no group);
+  * its HGNC symbol, HGNC ID, gene name and UniProtKB accession, all checked against the HGNC REST service; all 133 different symbols are *Approved*. The four markers without a single gene (below) and CD15 are exceptions;
+  * its groups A–H and the application text from the email (not for CD68 and the 36 added markers, which have no group);
   * HGNC aliases for text mining;
   * a mapping note.
 * **Filled from the email only:** the primary use is set to *predictive* for group H, as the email asks. All other knowledge columns are empty, for the pathologists.
@@ -706,6 +709,7 @@ Steps 1 and 2 are done, as a spreadsheet: `SDPI-pathology-marker-database-v0.2.x
     Each label has its SNOMED CT, NCIT and ChEBI codes, checked on 2026-12-20, and a recommended code: SNOMED CT if it exists (12 labels), else NCIT (3), else ChEBI (20). 15 labels have no code in any of the three: AEC, Permanent Red, APC, Alexa Fluor 750, and the vendor Opal and Spectrum dyes. The excitation and emission maxima are left empty, to be filled in from vendor data; they are needed to link a label to an Optical Path. The sheet is also saved as a separate CSV.
 * **Need a decision:**
   * markers without a single gene: AE1/AE3 and OSCAR (keratin cocktails), H3K27me3 (a histone modification) and EBER (viral RNA, detected by ISH);
+  * CD15, a carbohydrate and not a protein, so it has no gene or protein code; Ig lambda, which has four genes and four UniProtKB accessions;
   * isoform-specific markers: p40, Claudin 18.2 and FGFR2b;
   * the mutation-specific antibodies IDH1 R132H, H3 K27M and BRAF V600E, which map to a Variant Descriptor in SDPI data.
 
@@ -780,7 +784,7 @@ What a LIS fills in is not known; no LIS data was checked. See [Whole-Slide-Imag
 | 4 | Ask SPHN whether a project schema can reuse another project's concepts | SPHN FAIR data team |
 | 5 | Align Pathology Image Digitization and Whole Slide Imaging Series | SPO, SDPI |
 | 6 | Fluorophore / chromogen and the link to the Optical Path (options B and C in [Fluorophore and chromogen](#fluorophore-and-chromogen)). DICOM has no such link. For the codes: SNOMED CT and NCIT have only a few; ChEBI has most (DAB, DAPI, FITC, Cy3/Cy5, Alexa Fluor 488) but is no SPHN coding system. Decide: add ChEBI to SDPI, or request the codes from SNOMED International | SDPI; SNOMED International for the codes |
-| 7 | Marker database: draft v0.2 built from VK's list and the DICOM test data (107 markers with HGNC and UniProtKB codes, see [Version 0.2](#version-02-draft-2026-12-31)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
+| 7 | Marker database: draft v0.3 built from VK's list, the DICOM test data and the NordiQC marker list (130 markers with HGNC and UniProtKB codes, see [Version 0.3](#version-03-draft-2026-12-31)). Next: pathologists review the mapping and fill in the knowledge columns and the reagents | SDPI, pathologists |
 | 8 | FHIR mapping table once the model is stable | SDPI |
 | 9 | Ask SPO to add a clone to spo:Antibody (until the SPHN core has it) | SPO |
 | 10 | May the *target* of an Antibody be a UniProtKB isoform? CD45RO is P08575-4; CD45RA has no single exact isoform. Until then DICOM2SPHN writes no Antibody for CD45RA and CD45RO | SDPI |

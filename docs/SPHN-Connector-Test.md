@@ -24,7 +24,7 @@ The output files were then compared with the new JSON schemas, with a small vali
 | 97 radiology patients (step 6, 2026-12-23) | SPHN only | 97 of 97 |
 | 97 radiology patients (step 6, 2026-12-23) | SPHN + SDPI | 83 of 97 |
 | 387 whole-slide patients (step 10) | SPHN + SDPI | 350 of 387 |
-| 7 patients with the new IDC slides (step 11, tests still running) | SPHN + SDPI | 6 of 7 |
+| 394 whole-slide patients (step 11; 396 files, 2 patients also with the fallback date) | SPHN + SDPI | 358 of 396 |
 
 All files that are not valid have the same single error, the target concept described below. The files with a clinical trial study (13 patients of step 9, setting on) have the second error. The codes with the coding system `UniProtKB` are accepted by the JSON schema.
 
