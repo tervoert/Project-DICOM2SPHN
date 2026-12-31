@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned on 2026-12-31 and not started.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned on 2026-12-31. Step 12 (two errors in the JSON for the SPHN Connector) is planned on 2026-12-31 and not started; do it after step 11.
 
 ## Goal
 
@@ -377,7 +377,7 @@ Done:
   - No value looks like a placeholder. The values name collections of TCIA and IDC, not trials of a hospital.
   - No study with two protocols was found.
 - Setting off: the 13 patients are identical to step 6, and their logs have no trial lines.
-- Whether the SPHN Connector accepts the concept is not checked.
+- The JSON schema of the SPHN Connector does not accept the concept in `content` (checked 2026-12-31): see step 12, part B.
 
 The plan was:
 
@@ -441,7 +441,7 @@ Done:
   - **CD45RA and CD45RO** stay without an Antibody, with the warning. They are not mapped to CD45 (P08575): without a product, clone or vendor, the three antibodies would become one object. Open point for the SDPI team: may a target be a UniProtKB isoform? CD45RO is P08575-4; CD45RA has no single exact isoform. See open point 10 in [Staining-and-Markers.md](Staining-and-Markers.md#open-points).
   - **Has type code** stays empty, and NCIT is not added to `SPHNCode` for it. The value set is ncit:C16295 \|Antibody\| or snomed:68498002 \|Antibody\|, but the NCIt concepts of `HTA12_1` C70798, C112883, C112884 and C158687 are children of ncit:C20401 \|Monoclonal Antibody\|, which is not under C16295.
   - **SCT 21122009** \|Smooth muscle antibody\| stays in `staining_antibody_substance_codes`, only to recognize the antibody in the input. It is never written to the output. It is not in the SNOMED CT CH release nor in the SNOMED CT International Edition 2026-07.
-- **Not checked**: whether the SPHN Connector accepts UniProtKB and RRID codes.
+- The JSON schema of the SPHN Connector accepts the UniProtKB and RRID codes (checked 2026-12-31). **Not checked**: its validation of the RDF.
 
 The plan was:
 
@@ -643,6 +643,38 @@ The 12 of the multiplex IHC series are CD45, CD20, CD3, Ki-67 and CD8 (with a co
 - All slides of a CGCI patient have the same Specimen Identifier. With a fallback collection date, the 13 slides of `HTMCP-03-06-02026` share one Tissue Section, although they are 13 sections. The file does not say more.
 - The Illumination Color `SCT 134223000 Narrow` of `HTA9_1` is not in the SDPI value set: a warning, not stored.
 - `HTA9_1` calls the multiplex IHC series fluorescent (Staining Technique 406858009). The code writes what the file says.
+
+### 12. JSON format for the SPHN Connector (planned 2026-12-31)
+
+The output was compared with the JSON schema that the SPHN Connector makes for SPHN 2027.1 and SDPI (how: [SPHN-Connector-Test.md](SPHN-Connector-Test.md#checked-without-the-connector)). Two errors were found. The Connector rejects a file with one of them. **Start after step 11 is finished and committed**, so that its regression run is not disturbed.
+
+#### Part A: target concept of the frames in a general imaging series
+
+- **Error**: with SDPI, *has imaging frame* of `sphn:ImagingSeries` can point to `sphn:ImagingFrame` or to its child `sdpi:WholeSlideImagingFrame`. The Connector then requires `target_concept` in each frame. We do not write it.
+- **Fix**: in `get_json_dict` of `sphn_concepts/sphn_imaging_series.py`, call the `get_json_dict` of the frames with `write_target_concept=self.sphn_schema.has_sdpi_schema()`. The frame class already supports this argument.
+- **Only with SDPI**: without the SDPI schema the field is not allowed, so the output must stay as it is now.
+- **Do not change** the CT, MR, PET, X-ray and whole-slide series. Their frames have one possible class, and the field is not allowed there.
+
+#### Part B: the clinical trial study is a supporting concept
+
+- **Error**: `sphn:ClinicalTrialStudy` is written in `content`. No concept of the patient points to it and it has no *has subject pseudo identifier*, so the Connector expects it in `supporting_concepts`. That is a separate object next to `content`, with the same form: a list per concept. This error is there with and without SDPI, but only when `add_clinical_trial_study` is on (default: off).
+- **Fix**: in `generate_json_string_for_sphn_connector` of `data_store.py`, write the trials to a dict `supporting_concepts`, and add it to the output after `content` only when it is not empty.
+- **Keep the references clean**: `get_json_dict` of the trial also passes its dict to the Imaging Procedures. They must not be written a second time in `supporting_concepts`; there the trial has only their `id`.
+
+**What to expect** (both fixes were tested on copies of the output files, not in the code):
+
+| Files | Project | Valid now | Valid with both fixes |
+|---|---|---|---|
+| Step 9 with the setting on (104), step 10 (387) and step 11 (7) | SPHN + SDPI | 437 of 498 | 498 |
+| The 97 radiology patients of step 9 with the setting on | SPHN only | 91 of 97 | 97 |
+
+**Tests**
+
+- Synthetic: a general imaging series with and without the SDPI schema; a CT series with the SDPI schema (no `target_concept` in its frames); the output with a trial (in `supporting_concepts`, not in `content`, and each Imaging Procedure written once); the output without a trial (no `supporting_concepts`).
+- Regression against step 11: the only difference is the `target_concept` in the frames of `sphn:ImagingSeries`. With the setting on, also the place of the trial. Report every other difference.
+- The new files are then compared with the JSON schema of the Connector again.
+
+**Docs**: "Known errors" in [SPHN-Connector-Test.md](SPHN-Connector-Test.md#known-errors), and "The SPHN concept" and "Not checked" in [Clinical-Trial-Study.md](Clinical-Trial-Study.md).
 
 ## Test data
 

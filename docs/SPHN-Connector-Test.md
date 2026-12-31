@@ -1,0 +1,111 @@
+# SPHN Connector test
+
+This document describes how to test the DICOM2SPHN output with the SPHN Connector, for a project with the SPHN schema 2027.1 (pre-release) and the SDPI schema 2027.2 (draft).
+
+**State on 2026-12-31:** the JSON format was checked on the development computer, without the Connector. Two errors were found, see [Known errors](#known-errors). The test in the Connector itself is **not done yet**. The Connector on the workstation is reachable and has release 2.2.2.
+
+## What the Connector does
+
+| Step | What it checks |
+|---|---|
+| Create project | The project schema imports exactly the uploaded SPHN schema version. The Connector then builds the JSON schema, the RML mapping (JSON to RDF) and the SHACL rules |
+| Pre-check / De-ID | The JSON file against the JSON schema |
+| Integration | Makes the RDF |
+| Validation | The RDF against the SHACL rules, with the external terminologies |
+
+## Checked without the Connector
+
+The JSON schema was built with the schema generator of the Connector (source code of 2026-11-13, `lib/rml_generator.py`; the only differences from release 2.2.2 are two comment lines). `pyoxigraph` and the database class were replaced by small stand-ins. As a control, the same set-up gave exactly the JSON schema that the Connector ships for SPHN 2026.1, apart from the description texts, which were not compared.
+
+The output files were then compared with the new JSON schemas, with a small validator written for the keywords that these schemas use:
+
+| Files | Project | Valid |
+|---|---|---|
+| 97 radiology patients (step 6, 2026-12-23) | SPHN only | 97 of 97 |
+| 97 radiology patients (step 6, 2026-12-23) | SPHN + SDPI | 83 of 97 |
+| 387 whole-slide patients (step 10) | SPHN + SDPI | 350 of 387 |
+| 7 patients with the new IDC slides (step 11, tests still running) | SPHN + SDPI | 6 of 7 |
+
+All files that are not valid have the same single error, the target concept described below. The files with a clinical trial study (13 patients of step 9, setting on) have the second error. The codes with the coding system `UniProtKB` are accepted by the JSON schema.
+
+**Not checked:** the RDF, the SHACL rules and the terminologies. These need the Connector.
+
+## Known errors
+
+The fixes are planned in [step 12 of the brief](SDPI-Implementation-Brief.md#12-json-format-for-the-sphn-connector-planned-2026-12-31). They are **not in the code yet**. With both fixes, tested on copies in memory, all 498 files of steps 9, 10 and 11 are valid.
+
+### Imaging frames need a target concept
+
+In a project with SDPI, *has imaging frame* of the general `sphn:ImagingSeries` can point to two classes: `sphn:ImagingFrame` and its child `sdpi:WholeSlideImagingFrame`. The Connector then requires the field `target_concept` in each frame. DICOM2SPHN does not write it (`get_json_dict` in `sphn_concepts/sphn_imaging_series.py`).
+
+- **Affected:** patients with a general `sphn:ImagingSeries`. The CT, MR, PET, X-ray and whole-slide series are not affected.
+- **Fix:** write the `target_concept` of the frame in `sphn_imaging_series.py`, but only when the SDPI schema is loaded (`sphn_schema.has_sdpi_schema()`). Without SDPI the field is not allowed.
+
+### The clinical trial study is in the wrong place
+
+DICOM2SPHN writes `sphn:ClinicalTrialStudy` in `content`. The Connector expects it in `supporting_concepts`, because nothing on the level of the patient points to it. This is only the case when `add_clinical_trial_study` is on (default: off).
+
+## Files to upload
+
+| Field or type | File |
+|---|---|
+| `sphn_schema` | `sphn_rdf_schema_pre2027-1.ttl` (the official pre-release, not the copy in the SDPI docs folder) |
+| `project_specific_schema` | `SDPI_dataset_2027_2_v01.ttl` |
+| External Terminology | SNOMED CT CH 2025-12-07, UCUM 2026-1 and DCM 2025e. The files are in the `sphn-terminologies` folder |
+
+- The SDPI schema imports `sphn/2027/1`, which is the version of the SPHN file. The two files fit together.
+- In the checked whole-slide files (up to 1.2 MB), all codes with an IRI are from SNOMED CT, UCUM and DCM. The other terminologies in the import list can be left out for this first test. NCIT is in the import list of SDPI, but the file is not on the development computer.
+
+## Test patients
+
+Use public test data only.
+
+| Patient | Output | Why |
+|---|---|---|
+| `Pediatric-CT-SEG-354` | radiology | CT with contrast agent: a small file without SDPI concepts |
+| `TCGA-J2-A4AE` | radiology | PET/CT with radiopharmaceutical and contrast agent |
+| `MSB-04347` | step 11 | One slide with one staining: the smallest SDPI test |
+| `AN000000260` | step 10, WG-26 | Tissue section and sample processing |
+| `HTMCP-03-06-02026` | step 11 | 13 slides, 10 antibodies with UniProtKB targets |
+| `HTA7_940` | step 10 | Multiplexed fluorescence: 36 stainings, 19 antibodies |
+| `C3N-02672` | step 10 | Slides, CT and general imaging series. **Expected to fail** until the target concept is fixed |
+
+## Steps with the script
+
+[scripts/run_sphn_connector_test.py](../scripts/run_sphn_connector_test.py) does all the steps below:
+
+```powershell
+python scripts/run_sphn_connector_test.py --url https://my-server:1443 --project sdpi-test-01 --file_list output/sphn-connector-tests/files.txt
+```
+
+- The file list has one DICOM2SPHN output file per line. The schemas and terminologies come from `config.toml`; the DCM file is taken from the folder of the UCUM file.
+- The script shows what it will upload and asks for a confirmation. Then it asks for the user name and the password, which are not shown and not saved.
+- When the computer does not trust the certificate of the Connector, the script shows its fingerprint first. Compare it with the one on the Connector itself: `openssl s_client -connect localhost:1443 </dev/null | openssl x509 -noout -fingerprint -sha256`.
+- It stops when the project already exists. It deletes and resets nothing.
+- The results are in `output/sphn-connector-tests/<project>/<date>`: status, logs, validation report, JSON schema and RDF. With `--results_only`, it gets them again from an existing project.
+
+The script was tested against a small mock server on 2026-12-31, not yet against a real Connector.
+
+## Steps by hand
+
+The names are the endpoints on the API page of the Connector.
+
+1. `/Create_project`: a new project, e.g. `sdpi-test-01`, output format Turtle, with the two schema files. Leave `do_not_restrict_unit` off. Set `data_provider_id` to `CHE_888_888_888`, the test data provider in the output files.
+2. `/Get_json_schema`: download it, to compare it with the one that was built on the development computer.
+3. `/Upload_external_files`: type "External Terminology", the three files.
+4. `/Ingest_json`: one file per patient. The `patient_id` is an internal number, e.g. `sdpi-test-01-1`. It should not be the pseudo identifier of the patient.
+5. `/Start_pipeline` for the first patient only. When it is ready, load the others.
+6. `/Get_status`, `/Get_logs` and `/Get_qc_report`: the result per step.
+7. `/Download_data`: the RDF files.
+
+Do not upload a de-identification configuration in this test, so that the dates stay the same and can be compared.
+
+## What to check in the RDF
+
+- [ ] The numbers of slides, stainings and antibodies are the same as in the JSON.
+- [ ] Whole-slide series and frames have the SDPI class, not the SPHN parent class.
+- [ ] Slide → tissue section → sample processing is connected.
+- [ ] A staining is connected to its slide or section, and an antibody to its target protein.
+- [ ] The `UniProtKB` code is an `sphn:Code` with identifier and coding system.
+- [ ] SNOMED CT, UCUM and DCM codes are found in the terminologies.
+- [ ] Every SHACL message is listed, with its cause: DICOM2SPHN, the SDPI schema, the SPHN schema or the test data. Messages on units that are missing in SPHN UCUM are expected.
