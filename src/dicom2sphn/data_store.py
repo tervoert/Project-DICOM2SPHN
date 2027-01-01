@@ -44,7 +44,7 @@ from .sphn_concepts.sphn_software import SPHNSoftware
 from .sphn_concepts.sphn_source_system import SPHNSourceSystem
 from .sphn_concepts.sphn_subject_pseudo_identifier import SPHNSubjectPseudoIdentifier
 from .sphn_concepts.sphn_synchronization import SPHNSynchronization
-from .sphn_schema_graph import SPHNSchemaGraph
+from .sphn_schema_graph import SPHN, SPHNSchemaGraph
 from .tools import generate_id, is_valid_string
 
 
@@ -446,11 +446,13 @@ class DataStore:
     # -----------------------------------------------------------------------------------------------------------------
 
     #
-    # Edwin 2026-07-16
+    # Edwin 2026-07-16, 2026-12-31
     #
     def generate_json_string_for_sphn_connector(self, indent: int=0) -> str:
         """
         Generates a JSON string intended for the SPHN Connector.
+        The SPHN ClinicalTrialStudies are written in 'supporting_concepts', not in 'content':
+        no concept of the patient refers to them. 'supporting_concepts' is left out when it is empty.
         """
 
         # Checks
@@ -488,9 +490,15 @@ class DataStore:
         for sample_processing in self.sphn_sample_processing_list:
             sample_processing.get_json_dict(content, 'fake_id')
 
-        # The SPHN ClinicalTrialStudies: they refer to the Imaging Procedures written above (Edwin 2026-12-23)
+        # The SPHN ClinicalTrialStudies: they refer to the Imaging Procedures written above (Edwin 2026-12-23).
+        # They are written with 'content', so that the Imaging Procedures are not written a second time,
+        # and then moved to 'supporting_concepts' (Edwin 2026-12-31)
+        supporting_concepts = {}
         for clinical_trial_study in self.sphn_clinical_trial_study_dict.values():
             clinical_trial_study.get_json_dict(content, 'fake_id')
+        clinical_trial_study_subject = SPHN.ClinicalTrialStudy.n3(self.sphn_schema.namespace_manager())
+        if clinical_trial_study_subject in content:
+            supporting_concepts[clinical_trial_study_subject] = content.pop(clinical_trial_study_subject)
 
         # Create the final output dictionary
         output_dict = {
@@ -504,6 +512,8 @@ class DataStore:
             "sphn:SubjectPseudoIdentifier": subject_pseudo_identifier_dict,
             "content": content,
         }
+        if len(supporting_concepts)>0:
+            output_dict["supporting_concepts"] = supporting_concepts
 
         json_output_string = json.dumps(output_dict, indent=4)
         return json_output_string

@@ -170,12 +170,15 @@ class SPHNImagingSeries(SPHNConcept):
 
 
     #
-    # Edwin 2026-08-05
+    # Edwin 2026-08-05, 2026-12-31
     #
     # This is a Core Concept
     def get_json_dict(self, content: dict, source_concept_id: str|None=None, write_target_concept: bool=False) -> dict:
         """
-        Gets the dict for json output
+        Gets the dict for json output.
+        With the SDPI schema, the frames get a target_concept: there, has imaging frame of
+        sphn:ImagingSeries can also point to sdpi:WholeSlideImagingFrame, and the SPHN Connector
+        then requires it. Without SDPI the field is not allowed.
         """
         # Checks
         assert isinstance(content, dict)
@@ -209,7 +212,7 @@ class SPHNImagingSeries(SPHNConcept):
             json_dict_content[f"{SPHN.hasEndDateTime.n3(self.sphn_schema.namespace_manager())}"] = self.has_end_datetime.isoformat(timespec='milliseconds')
 
         if self.has_imaging_frame_list is not None and len(self.has_imaging_frame_list)>0:
-            json_dict_content[f"{SPHN.hasImagingFrame.n3(self.sphn_schema.namespace_manager())}"] = [imaging_frame.get_json_dict(content, self.id) for imaging_frame in self.has_imaging_frame_list]
+            json_dict_content[f"{SPHN.hasImagingFrame.n3(self.sphn_schema.namespace_manager())}"] = [imaging_frame.get_json_dict(content, self.id, write_target_concept=self.sphn_schema.has_sdpi_schema()) for imaging_frame in self.has_imaging_frame_list]
 
         if self.has_imaging_modality_code is not None:
             json_dict_content[f"{SPHN.hasImagingModalityCode.n3(self.sphn_schema.namespace_manager())}"] = self.has_imaging_modality_code.get_json_dict(content, self.id)

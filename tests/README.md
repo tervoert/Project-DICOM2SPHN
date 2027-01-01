@@ -81,6 +81,8 @@ tests/
 │   │                                    immunostains without a target or a marker, p40, "None used", the antibodies
 │   │                                    of HTA9_1 (NCIt codes, a text with a Clone), the two EpCAM clones
 │   ├── test_output_file.py              Writing the output JSON: missing folders are created, an existing file is not overwritten
+│   ├── test_connector_json.py           JSON form for the SPHN Connector: target_concept of the frames of a general imaging
+│   │                                    series (only with SDPI), the clinical trial study in supporting_concepts
 │   ├── test_patient_id.py               PatientID: no wildcards in -p, studies without the requested PatientID are skipped,
 │   │                                    scripts/find_studies_without_patient_id.py (without a server), and the comments
 │   │                                    in the patient list of scripts/run_patient_list.py

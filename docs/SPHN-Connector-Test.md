@@ -25,25 +25,61 @@ The output files were then compared with the new JSON schemas, with a small vali
 | 97 radiology patients (step 6, 2026-12-23) | SPHN + SDPI | 83 of 97 |
 | 387 whole-slide patients (step 10) | SPHN + SDPI | 350 of 387 |
 | 394 whole-slide patients (step 11; 396 files, 2 patients also with the fallback date) | SPHN + SDPI | 358 of 396 |
+| 394 whole-slide patients (step 12, 2027-01-01) | SPHN + SDPI | 394 of 394 |
+| 97 radiology patients (step 12), setting `add_clinical_trial_study` off | SPHN + SDPI | 97 of 97 |
+| 97 radiology patients (step 12), setting on | SPHN + SDPI | 97 of 97 |
+| 97 radiology patients (step 12), setting on | SPHN only | 97 of 97 |
 
-All files that are not valid have the same single error, the target concept described below. The files with a clinical trial study (13 patients of step 9, setting on) have the second error. The codes with the coding system `UniProtKB` are accepted by the JSON schema.
+Before step 12, all files that are not valid have the same single error, the target concept described below. The files with a clinical trial study (13 patients of step 9, setting on) have the second error. With the code of step 12, all files are valid. The codes with the coding system `UniProtKB` are accepted by the JSON schema.
 
-**Not checked:** the RDF, the SHACL rules and the terminologies. These need the Connector.
+The RDF, the SHACL rules and the terminologies need the Connector, see [Results of the first run](#results-of-the-first-run-2026-12-31).
 
 ## Known errors
 
-The fixes are planned in [step 12 of the brief](SDPI-Implementation-Brief.md#12-json-format-for-the-sphn-connector-planned-2026-12-31). They are **not in the code yet**. With both fixes, tested on copies in memory, all 498 files of steps 9, 10 and 11 are valid.
+Both errors are **fixed in the code** since [step 12 of the brief](SDPI-Implementation-Brief.md#12-json-format-for-the-sphn-connector-done-2027-01-01) (2027-01-01). The new output files are valid against the JSON schemas (table above). Files made before step 12 still have the errors. The upload of the new files to the Connector is not done yet.
 
 ### Imaging frames need a target concept
 
-In a project with SDPI, *has imaging frame* of the general `sphn:ImagingSeries` can point to two classes: `sphn:ImagingFrame` and its child `sdpi:WholeSlideImagingFrame`. The Connector then requires the field `target_concept` in each frame. DICOM2SPHN does not write it (`get_json_dict` in `sphn_concepts/sphn_imaging_series.py`).
+In a project with SDPI, *has imaging frame* of the general `sphn:ImagingSeries` can point to two classes: `sphn:ImagingFrame` and its child `sdpi:WholeSlideImagingFrame`. The Connector then requires the field `target_concept` in each frame. Before step 12, DICOM2SPHN did not write it (`get_json_dict` in `sphn_concepts/sphn_imaging_series.py`).
 
 - **Affected:** patients with a general `sphn:ImagingSeries`. The CT, MR, PET, X-ray and whole-slide series are not affected.
-- **Fix:** write the `target_concept` of the frame in `sphn_imaging_series.py`, but only when the SDPI schema is loaded (`sphn_schema.has_sdpi_schema()`). Without SDPI the field is not allowed.
+- **Fix:** `sphn_imaging_series.py` writes the `target_concept` of the frame, but only when the SDPI schema is loaded (`sphn_schema.has_sdpi_schema()`). Without SDPI the field is not allowed.
 
 ### The clinical trial study is in the wrong place
 
-DICOM2SPHN writes `sphn:ClinicalTrialStudy` in `content`. The Connector expects it in `supporting_concepts`, because nothing on the level of the patient points to it. This is only the case when `add_clinical_trial_study` is on (default: off).
+Before step 12, DICOM2SPHN wrote `sphn:ClinicalTrialStudy` in `content`. The Connector expects it in `supporting_concepts`, because nothing on the level of the patient points to it. This is only the case when `add_clinical_trial_study` is on (default: off).
+
+- **Fix:** `generate_json_string_for_sphn_connector` in `data_store.py` writes the trials in `supporting_concepts`, after `content`, and only when there is a trial. The Imaging Procedures stay in `content`; the trial refers to them by `id`.
+
+## Results of the first run (2026-12-31)
+
+Project `sdpi-test-01`, SPHN 2027.1 and SDPI, the six patients of the list below without `C3N-02672`, made with the code before step 12.
+
+| Check | Result |
+|---|---|
+| JSON schema of the Connector | Identical to the one built on the development computer |
+| Pre-check, integration and validation | All 6 patients passed, 0 errors |
+| SHACL report | Empty for all 6 patients: no errors, warnings or infos |
+| "Patients with warnings": 6 | Only because terminologies in the import list were not uploaded. This was expected |
+| Codes | All 49 different codes of the 6 patients exist in the uploaded SNOMED CT, UCUM and DCM files |
+| JSON compared with the RDF, every value and link | All are there, **except the type of the imaging frame**. No link points to a missing instance |
+
+The Connector adds the links to the patient and the data provider, and the schema version. That is normal.
+
+### The type of the imaging frame is lost (error in the Connector)
+
+*has type* of the imaging frame (e.g. `Derived`, `Primary`, `Volume`) is in the JSON, but not in the RDF. All 20 frames of the 6 patients lost it: CT, PET and whole-slide. There is **no error or warning**, because the property is optional (0:n).
+
+- **Cause:** `map_value_set` in `lib/rml_generator.py` of the Connector always writes the reference `sphn:hasType.iri`. This works for one value. A property with a list (0:n) needs `sphn:hasType[*].iri`. Lists of other kinds do get the `[*]`.
+- **Not an SDPI problem:** the mapping of SPHN 2027.1 alone has the same reference. In SPHN 2026.1 the property is also a list.
+- **DICOM2SPHN is correct:** the JSON schema of the Connector requires the list. No change in our code.
+- **Not tested:** the fix itself, because it has to be made in the Connector. A report for the Connector team is drafted, not sent.
+
+### Still open
+
+- The SHACL rules were only tested with correct data. A patient with a deliberate error would show that an error is found.
+- `C3N-02672` (general imaging series) and a patient with a clinical trial study, after step 12.
+- The type of an optical filter: the filters of `HTA7_940` are in the RDF, but DICOM2SPHN does not write their type yet (known issue of Dataset2RDF). This property is also a list (0:n).
 
 ## Files to upload
 
@@ -84,7 +120,7 @@ python scripts/run_sphn_connector_test.py --url https://my-server:1443 --project
 - It stops when the project already exists. It deletes and resets nothing.
 - The results are in `output/sphn-connector-tests/<project>/<date>`: status, logs, validation report, JSON schema and RDF. With `--results_only`, it gets them again from an existing project.
 
-The script was tested against a small mock server on 2026-12-31, not yet against a real Connector.
+The script was tested against a small mock server and used for the first real run on 2026-12-31.
 
 ## Steps by hand
 
@@ -102,10 +138,12 @@ Do not upload a de-identification configuration in this test, so that the dates 
 
 ## What to check in the RDF
 
-- [ ] The numbers of slides, stainings and antibodies are the same as in the JSON.
-- [ ] Whole-slide series and frames have the SDPI class, not the SPHN parent class.
-- [ ] Slide → tissue section → sample processing is connected.
-- [ ] A staining is connected to its slide or section, and an antibody to its target protein.
-- [ ] The `UniProtKB` code is an `sphn:Code` with identifier and coding system.
-- [ ] SNOMED CT, UCUM and DCM codes are found in the terminologies.
-- [ ] Every SHACL message is listed, with its cause: DICOM2SPHN, the SDPI schema, the SPHN schema or the test data. Messages on units that are missing in SPHN UCUM are expected.
+All points were checked in the first run.
+
+- [x] The numbers of slides, stainings and antibodies are the same as in the JSON.
+- [x] Whole-slide series and frames have the SDPI class, not the SPHN parent class.
+- [x] Slide → tissue section → sample processing is connected.
+- [x] A staining is connected to its tissue section when the file has one (`AN000000260`), and an antibody to its target protein.
+- [x] The `UniProtKB` code is an `sphn:Code` with identifier and coding system.
+- [x] SNOMED CT, UCUM and DCM codes are found in the terminologies.
+- [x] Every SHACL message is listed, with its cause: DICOM2SPHN, the SDPI schema, the SPHN schema or the test data. Messages on units that are missing in SPHN UCUM are expected.

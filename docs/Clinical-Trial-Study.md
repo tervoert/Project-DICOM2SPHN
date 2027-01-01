@@ -12,7 +12,7 @@ DICOM2SPHN can write an SPHN **ClinicalTrialStudy** for each clinical trial or r
 | *has name* | 0:1 | Clinical Trial Protocol Name (0012,0021), type 2, so it can be empty |
 | *has imaging procedure* | 0:n, SPHN ImagingProcedure | the Imaging Procedures of the DICOM studies that name this protocol |
 
-No other concept points to it, and it has no *has subject pseudo identifier* or *has source system*. It is linked to the patient only through its Imaging Procedures. In the JSON it is written at patient level, after the Imaging Procedures.
+No other concept points to it, and it has no *has subject pseudo identifier* or *has source system*. It is linked to the patient only through its Imaging Procedures. So the SPHN Connector expects it in `supporting_concepts`, not in `content` (since 2027-01-01, [step 12 of the brief](SDPI-Implementation-Brief.md#12-json-format-for-the-sphn-connector-done-2027-01-01)). `supporting_concepts` is an object after `content` with the same form, a list per concept, and it is only written when the patient has a trial. The trial refers to its Imaging Procedures in `content` by `id`.
 
 The attributes are in the DICOM Clinical Trial Subject Module (PS3.3 C.7.1.3). It is on patient level in the DICOM information model, but it is written in every instance. DICOM2SPHN reads it from every instance that it converts.
 
@@ -44,9 +44,10 @@ A value other than `true` or `false` (or the strings `"true"` and `"false"`) sto
 
 - [sphn_clinical_trial_study.py](../src/dicom2sphn/sphn_concepts/sphn_clinical_trial_study.py): the class `SPHNClinicalTrialStudy`.
 - [dicom_clinical_trial_reader.py](../src/dicom2sphn/dicom_clinical_trial_reader.py): `get_clinical_trial_metadata_from_dicom` collects the protocols per DICOM study, from each converted instance; `add_clinical_trial_studies_of_the_study` links the stored Imaging Procedure of the study at the end of the study.
-- Tests: [test_clinical_trial_study.py](../tests/unit/test_clinical_trial_study.py).
+- [data_store.py](../src/dicom2sphn/data_store.py): `generate_json_string_for_sphn_connector` writes the trials in `supporting_concepts`.
+- Tests: [test_clinical_trial_study.py](../tests/unit/test_clinical_trial_study.py), and the place in the output in [test_connector_json.py](../tests/unit/test_connector_json.py).
 
 ## Not checked
 
-- Whether the SPHN Connector accepts the concept.
+- Whether the SPHN Connector accepts the concept. The JSON files with a trial are valid against the JSON schema of the Connector (97 radiology patients, with and without SDPI, see [SPHN-Connector-Test.md](SPHN-Connector-Test.md#checked-without-the-connector)), but they were not uploaded to the Connector yet.
 - Which values the protocols on other PACS have. The check on Orthanc is in step 9 of [SDPI-Implementation-Brief.md](SDPI-Implementation-Brief.md#9-clinical-trial-study-done-2026-12-23).

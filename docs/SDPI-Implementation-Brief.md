@@ -1,6 +1,6 @@
 # Implementation brief: whole-slide imaging and the SDPI classes
 
-This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned and done on 2026-12-31. Step 12 (two errors in the JSON for the SPHN Connector) is planned on 2026-12-31 and not started; do it after step 11.
+This is the plan for implementing the whole-slide imaging (WSI) support and the Python classes of the SDPI pathology extension in DICOM2SPHN. It was written on 2026-12-21 for the Claude session that implements it; read [CLAUDE.md](../CLAUDE.md) first. Steps 1 to 5 are done (2026-12-22), step 6 (check with real data), step 7 (optional fallback collection date), step 8 (preparation steps without a Value Type) and step 9 (clinical trial study, for all image types) on 2026-12-23. Step 10 (antibody, probe and marker panel) is done on 2026-12-23: the Antibody is built, the Probe and the Marker Panel are not. Step 11 (gaps found with new IDC slides) is planned and done on 2026-12-31. Step 12 (two errors in the JSON for the SPHN Connector) is planned on 2026-12-31 and done on 2027-01-01.
 
 ## Goal
 
@@ -665,7 +665,24 @@ The 12 of the multiplex IHC series are CD45, CD20, CD3, Ki-67 and CD8 (with a co
 - The Illumination Color `SCT 134223000 Narrow` of `HTA9_1` is not in the SDPI value set: a warning, not stored.
 - `HTA9_1` calls the multiplex IHC series fluorescent (Staining Technique 406858009). The code writes what the file says.
 
-### 12. JSON format for the SPHN Connector (planned 2026-12-31)
+### 12. JSON format for the SPHN Connector (done 2027-01-01)
+
+Done:
+
+- **Part A**: `get_json_dict` of `sphn_concepts/sphn_imaging_series.py` writes the frames with `write_target_concept=self.sphn_schema.has_sdpi_schema()`. The CT, MR, PET, X-ray and whole-slide series are not changed.
+- **Part B**: `generate_json_string_for_sphn_connector` of `data_store.py` writes the trials with `content` as before, so that the Imaging Procedures are written once, and then moves the list `sphn:ClinicalTrialStudy` to `supporting_concepts`. This object comes after `content`, and only when it is not empty.
+- 6 tests in `tests/unit/test_connector_json.py`. 888 tests in all.
+- **Regression against step 11** (outputs in the git-ignored `output/step12/`; `tests/regression/compare_outputs.py` always ignores `target_concept`, so it was counted separately):
+  - WG-26: 140 patients, 136 exported, 4 with nothing to export, no errors: 136 identical. IDC: 258 patients, all exported, no errors: 258 identical. In the IDC output, all 1,984 frames of general imaging series (38 files) now have a `target_concept`; in step 11 none had one.
+  - The 97 radiology patients of `scripts/patient_ids_subset.txt`, each run with the committed code of step 11 (a baseline, in a temporary worktree) and with the new code, all exported without an error:
+    - Normal configuration (SPHN + SDPI, setting off): 97 identical. All 58 frames of general imaging series (14 files) now have a `target_concept`.
+    - SPHN + SDPI with `add_clinical_trial_study` on: 91 identical. The 6 that differ (`ACRIN-6698-284443`, `ACRIN-6698-412296`, `ACRIN-NSCLC-FDG-PET-082`, `ACRIN-NSCLC-FDG-PET-131`, `ISPY1_1002`, `ISPY1_1147`) have their one trial in `supporting_concepts` instead of `content`, with the same identifier, name and Imaging Procedures. The references point to the Imaging Procedures in `content`.
+    - SPHN only with the setting on: the same 6 patients, the same difference. No frame has a `target_concept`.
+  - The full radiology list `scripts/patient_ids.txt` (8,390 patients, about 65 hours per run) was not run. The user chose the subset on 2027-01-01.
+- **JSON schema of the Connector** (the schemas and the validator of [SPHN-Connector-Test.md](SPHN-Connector-Test.md#checked-without-the-connector)): all files of step 12 are valid. The 394 whole-slide files (SPHN + SDPI): 394. The 97 radiology files: 97 in each of the three configurations (before: 83, 81 and 91).
+- **Not checked**: the upload of these files to the Connector.
+
+The plan was:
 
 The output was compared with the JSON schema that the SPHN Connector makes for SPHN 2027.1 and SDPI (how: [SPHN-Connector-Test.md](SPHN-Connector-Test.md#checked-without-the-connector)). Two errors were found. The Connector rejects a file with one of them. **Start after step 11 is finished and committed**, so that its regression run is not disturbed.
 
