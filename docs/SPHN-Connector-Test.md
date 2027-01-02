@@ -2,7 +2,7 @@
 
 This document describes how to test the DICOM2SPHN output with the SPHN Connector, for a project with the SPHN schema 2027.1 (pre-release) and the SDPI schema 2027.2 (draft).
 
-**State on 2026-12-31:** the JSON format was checked on the development computer, without the Connector. Two errors were found, see [Known errors](#known-errors). The test in the Connector itself is **not done yet**. The Connector on the workstation is reachable and has release 2.2.2.
+**State on 2027-01-02:** the JSON format was checked on the development computer, without the Connector. Two errors were found and are fixed since step 12 (2027-01-01), see [Known errors](#known-errors). All output files of step 12 are valid against the JSON schemas. The first run in the Connector (release 2.2.2, on the workstation) passed for 6 patients, with files made before step 12, see [Results of the first run](#results-of-the-first-run-2026-12-31). It found one error in the Connector: the type of the imaging frame is lost. Files made with step 12 were **not uploaded yet**; what is still open is listed in [Still open](#still-open).
 
 ## What the Connector does
 
